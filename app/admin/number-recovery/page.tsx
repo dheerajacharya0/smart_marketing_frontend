@@ -1,7 +1,7 @@
 "use client"
 
-import { useRef, useState } from "react"
-import { AlertTriangle, CheckCircle2, Loader2, Phone, RefreshCw, ShieldCheck } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
+import { AlertTriangle, CheckCircle2, Loader2, Phone, RefreshCw, Search, ShieldCheck } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -15,12 +15,58 @@ import {
   getAdminOrphanedWabaPhoneNumbers,
   getAdminOrphanedWhatsappAccounts,
   getAdminRecoveryEvidence,
+  searchAdminAccounts,
+  type AdminAccountHint,
   type AdminOrphanedWabaPhoneNumber,
   type AdminOrphanedWabaSummary,
   type AdminRecoveryEvidence,
 } from "@/services/api"
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function formatSeen(iso: string | null): string {
+  if (!iso) return "date unknown"
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? "date unknown" : d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })
+}
+
+/** "Asha Shop · asha@shop.test" — whichever of the two are known. */
+function accountLabel(a: Pick<AdminAccountHint, "accountName" | "ownerEmail" | "ownerName" | "accountId">): string {
+  const who = a.ownerEmail || a.ownerName
+  const name = a.accountName
+  if (name && who) return `${name} · ${who}`
+  return name || who || a.accountId
+}
+
+/**
+ * Who a WABA belongs to, as far as we can tell: the accounts that used it here
+ * before (from its chats, templates and rules) and its owner at Meta. An
+ * orphan has no account link by definition, so these are hints for the
+ * admin, not proof.
+ */
+function WabaPeople({ waba }: { waba: AdminOrphanedWabaSummary }) {
+  const previous = waba.previousAccounts ?? []
+  return (
+    <div className="space-y-1 text-xs">
+      {waba.ownerBusiness?.name && (
+        <p className="text-muted-foreground">
+          Owner at Meta: <span className="text-foreground">{waba.ownerBusiness.name}</span>
+        </p>
+      )}
+      {previous.length === 0 ? (
+        <p className="text-muted-foreground">Never used here</p>
+      ) : (
+        previous.slice(0, 3).map((a) => (
+          <p key={a.accountId} className="break-all">
+            <span className="font-medium">{accountLabel(a)}</span>
+            <span className="text-muted-foreground"> · last seen {formatSeen(a.lastSeenAt)}</span>
+          </p>
+        ))
+      )}
+      {previous.length > 3 && <p className="text-muted-foreground">+{previous.length - 3} more</p>}
+    </div>
+  )
+}
 
 /** One line of evidence: what was checked, and what Meta said. */
 function EvidenceRow({
@@ -123,6 +169,15 @@ export default function AdminNumberRecoveryPage() {
 
   const [selectedNumber, setSelectedNumber] = useState<AdminOrphanedWabaPhoneNumber | null>(null)
   const [accountId, setAccountId] = useState("")
+  // Who the target account id is: picked from a search or a hint, or looked
+  // up when an id is pasted. Shown next to the confirm button, so the admin
+  // reads a name and an email instead of trusting a UUID.
+  const [targetAccount, setTargetAccount] = useState<AdminAccountHint | null>(null)
+  const [targetLookup, setTargetLookup] = useState<"idle" | "loading" | "missing" | "error">("idle")
+  const [accountQuery, setAccountQuery] = useState("")
+  const [accountResults, setAccountResults] = useState<AdminAccountHint[] | null>(null)
+  const [searchingAccounts, setSearchingAccounts] = useState(false)
+  const [accountSearchError, setAccountSearchError] = useState<string | null>(null)
   const [pin, setPin] = useState("")
   const [confirming, setConfirming] = useState(false)
   const [confirmError, setConfirmError] = useState<string | null>(null)
@@ -137,6 +192,66 @@ export default function AdminNumberRecoveryPage() {
   // against the new one — "confirmed" for the wrong account is the one result
   // this panel must never show.
   const evidenceRequest = useRef(0)
+
+  // Account search, debounced. The latest query wins.
+  const searchRequest = useRef(0)
+  useEffect(() => {
+    const q = accountQuery.trim()
+    if (q.length < 2) {
+      setAccountResults(null)
+      setAccountSearchError(null)
+      return
+    }
+    const id = ++searchRequest.current
+    const timer = setTimeout(async () => {
+      setSearchingAccounts(true)
+      setAccountSearchError(null)
+      try {
+        const results = await searchAdminAccounts(q)
+        if (id === searchRequest.current) setAccountResults(results)
+      } catch (err) {
+        if (id === searchRequest.current) setAccountSearchError(getErrorMessage(err, "Couldn't search accounts"))
+      } finally {
+        if (id === searchRequest.current) setSearchingAccounts(false)
+      }
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [accountQuery])
+
+  // An id typed or pasted by hand is looked up, so it still shows whose it is.
+  const lookupRequest = useRef(0)
+  useEffect(() => {
+    const id = accountId.trim()
+    const req = ++lookupRequest.current
+    if (!UUID_RE.test(id)) {
+      setTargetAccount(null)
+      setTargetLookup("idle")
+      return
+    }
+    if (targetAccount?.accountId.toLowerCase() === id.toLowerCase()) return
+    // A different id: the previous name must go now, not when the lookup
+    // lands, or the page names one account while the box holds another.
+    setTargetAccount(null)
+    setTargetLookup("loading")
+    searchAdminAccounts(id)
+      .then((results) => {
+        if (req !== lookupRequest.current) return
+        const match = results.find((a) => a.accountId.toLowerCase() === id.toLowerCase()) ?? null
+        setTargetAccount(match)
+        setTargetLookup(match ? "idle" : "missing")
+      })
+      .catch(() => {
+        if (req === lookupRequest.current) setTargetLookup("error")
+      })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accountId])
+
+  const pickAccount = (a: AdminAccountHint) => {
+    setTargetAccount(a)
+    setTargetLookup("idle")
+    setAccountId(a.accountId)
+    resetEvidence()
+  }
 
   const resetEvidence = () => {
     evidenceRequest.current++
@@ -280,6 +395,7 @@ export default function AdminNumberRecoveryPage() {
                 <TableRow>
                   <TableHead>Name</TableHead>
                   <TableHead>WABA id</TableHead>
+                  <TableHead>Used here by</TableHead>
                   <TableHead className="text-right">Numbers</TableHead>
                 </TableRow>
               </TableHeader>
@@ -291,6 +407,9 @@ export default function AdminNumberRecoveryPage() {
                   >
                     <TableCell>{waba.name || "—"}</TableCell>
                     <TableCell className="font-mono text-xs">{waba.id}</TableCell>
+                    <TableCell className="max-w-[320px]">
+                      <WabaPeople waba={waba} />
+                    </TableCell>
                     <TableCell className="text-right">
                       <Button size="sm" variant="ghost" onClick={() => selectWaba(waba)}>
                         {loadingNumbers && selectedWaba?.id === waba.id ? (
@@ -385,6 +504,62 @@ export default function AdminNumberRecoveryPage() {
               </Alert>
             ) : (
               <>
+                {(selectedWaba.previousAccounts?.length ?? 0) > 0 && (
+                  <div className="space-y-2 rounded-md border p-3">
+                    <p className="text-sm font-medium">Used this WhatsApp account before</p>
+                    {selectedWaba.previousAccounts!.map((a) => (
+                      <div key={a.accountId} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                        <span className="min-w-0 break-all">
+                          {accountLabel(a)}
+                          <span className="text-xs text-muted-foreground">
+                            {" "}
+                            · last seen {formatSeen(a.lastSeenAt)}
+                            {a.sources?.length ? ` (${a.sources.join(", ")})` : ""}
+                          </span>
+                        </span>
+                        <Button size="sm" variant="outline" onClick={() => pickAccount(a)}>
+                          Use this account
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div className="grid gap-2">
+                  <Label htmlFor="admin-recovery-search">Find account by email or name</Label>
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      id="admin-recovery-search"
+                      value={accountQuery}
+                      onChange={(e) => setAccountQuery(e.target.value)}
+                      placeholder="Email from the support ticket"
+                      className="pl-8"
+                    />
+                  </div>
+                  {searchingAccounts && <p className="text-xs text-muted-foreground">Searching…</p>}
+                  {accountSearchError && <p className="text-xs text-destructive">{accountSearchError}</p>}
+                  {accountResults && !searchingAccounts && accountResults.length === 0 && (
+                    <p className="text-xs text-muted-foreground">No account matches.</p>
+                  )}
+                  {accountResults && accountResults.length > 0 && (
+                    <div className="divide-y rounded-md border">
+                      {accountResults.map((a) => (
+                        <div key={a.accountId} className="flex flex-wrap items-center justify-between gap-2 p-2 text-sm">
+                          <span className="min-w-0 break-all">
+                            {accountLabel(a)}
+                            <span className="text-xs text-muted-foreground">
+                              {" "}
+                              · {a.numbers ?? 0} number{a.numbers === 1 ? "" : "s"} linked
+                            </span>
+                          </span>
+                          <Button size="sm" variant="ghost" onClick={() => pickAccount(a)}>
+                            Use
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
                 <div className="grid gap-2">
                   <Label htmlFor="admin-recovery-account">Target account id</Label>
                   <Input
@@ -397,6 +572,21 @@ export default function AdminNumberRecoveryPage() {
                     placeholder="UUID of the account from the support ticket"
                     className="font-mono text-xs"
                   />
+                  {targetAccount && targetAccount.accountId.toLowerCase() === accountId.trim().toLowerCase() && (
+                    <p className="text-sm">
+                      Linking to <span className="font-medium">{accountLabel(targetAccount)}</span>
+                      {targetAccount.ownerName && targetAccount.ownerEmail && (
+                        <span className="text-muted-foreground"> ({targetAccount.ownerName})</span>
+                      )}
+                    </p>
+                  )}
+                  {targetLookup === "loading" && <p className="text-xs text-muted-foreground">Looking up this account…</p>}
+                  {targetLookup === "missing" && (
+                    <p className="text-xs text-destructive">No account has this id. Check the ticket.</p>
+                  )}
+                  {targetLookup === "error" && (
+                    <p className="text-xs text-muted-foreground">Couldn&apos;t look up whose account this is.</p>
+                  )}
                 </div>
                 <div className="space-y-2">
                   <Button
@@ -442,7 +632,12 @@ export default function AdminNumberRecoveryPage() {
                     <AlertDescription>{confirmError}</AlertDescription>
                   </Alert>
                 )}
-                <Button onClick={submitConfirm} disabled={confirming || !accountId.trim()}>
+                <Button
+                  onClick={submitConfirm}
+                  // Not for an id that matches no account: the server refuses it
+                  // anyway, and a live button reads as "this id is fine".
+                  disabled={confirming || !accountId.trim() || targetLookup === "missing"}
+                >
                   {confirming && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Confirm recovery
                 </Button>
