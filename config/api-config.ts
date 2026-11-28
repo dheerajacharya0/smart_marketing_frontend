@@ -177,6 +177,8 @@ export const FACEBOOK_ENDPOINTS = {
   // dead end in RECOVER_NUMBER_CONFIRM, for an orphaned WABA that's VERIFIED
   // at Meta but the customer's own Facebook business doesn't list it.
   ADMIN_ORPHANED_ACCOUNTS: `${API_BASE_URL}/business/orphaned-whatsapp-accounts`,
+  ADMIN_ACCOUNT_SEARCH: (q: string) =>
+    `${API_BASE_URL}/business/admin/accounts?${new URLSearchParams({ q }).toString()}`,
   ADMIN_ORPHANED_WABA_NUMBERS: (wabaId: string) =>
     `${API_BASE_URL}/business/admin/orphaned-whatsapp-accounts/${wabaId}/numbers`,
   ADMIN_NUMBER_RECOVERY_CONFIRM: `${API_BASE_URL}/business/admin/number-recovery/confirm`,

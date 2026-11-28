@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
   getAdminOrphanedWabaPhoneNumbers: vi.fn(),
   getAdminRecoveryEvidence: vi.fn(),
   adminConfirmNumberRecovery: vi.fn(),
+  searchAdminAccounts: vi.fn(),
 }))
 
 vi.mock("@/services/api", () => api)
@@ -42,7 +43,10 @@ function enterAccount(id = ACCOUNT) {
 }
 
 describe("admin number recovery — ownership evidence", () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => {
+    vi.clearAllMocks()
+    api.searchAdminAccounts.mockResolvedValue([])
+  })
   afterEach(cleanup)
 
   it("only checks once a full account id is entered", async () => {
@@ -147,5 +151,111 @@ describe("admin number recovery — PIN", () => {
   it("never asks for a PIN for a number on the WhatsApp Business app", async () => {
     await pickNumber({ platform_type: "NOT_APPLICABLE", is_on_biz_app: true })
     expect(screen.queryByLabelText(/6-digit PIN/)).toBeNull()
+  })
+})
+
+describe("admin number recovery — who the account belongs to", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    api.searchAdminAccounts.mockResolvedValue([])
+  })
+  afterEach(cleanup)
+
+  const ASHA = {
+    accountId: ACCOUNT,
+    accountName: "Asha Shop",
+    ownerEmail: "asha@shop.test",
+    ownerName: "Asha R",
+    lastSeenAt: "2026-10-05T00:00:00.000Z",
+    sources: ["chats", "templates"],
+  }
+
+  async function loadWith(waba: Record<string, unknown>) {
+    api.getAdminOrphanedWhatsappAccounts.mockResolvedValue({ checked: 1, orphaned: [waba] })
+    api.getAdminOrphanedWabaPhoneNumbers.mockResolvedValue([
+      { id: "200000000000002", display_phone_number: "+1 555-010-0199", platform_type: "CLOUD_API" },
+    ])
+    render(<AdminNumberRecoveryPage />)
+    fireEvent.click(screen.getByRole("button", { name: /load/i }))
+    await screen.findByRole("button", { name: "View numbers" })
+  }
+
+  it("lists who used each WABA here and its owner at Meta", async () => {
+    await loadWith({
+      id: "100000000000001",
+      name: "Example Business",
+      ownerBusiness: { id: "b1", name: "Asha Pvt Ltd" },
+      previousAccounts: [ASHA],
+    })
+    expect(screen.getByText("Asha Pvt Ltd")).toBeTruthy()
+    expect(screen.getByText("Asha Shop · asha@shop.test")).toBeTruthy()
+    expect(screen.getByText(/last seen/)).toBeTruthy()
+  })
+
+  it("says plainly when a WABA was never used here", async () => {
+    await loadWith({ id: "100000000000001", name: "Example Business", previousAccounts: [] })
+    expect(screen.getByText("Never used here")).toBeTruthy()
+  })
+
+  it("fills the target from a previous account in one click and names it", async () => {
+    await loadWith({ id: "100000000000001", name: "Example Business", previousAccounts: [ASHA] })
+    fireEvent.click(screen.getByRole("button", { name: "View numbers" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Select" }))
+    fireEvent.click(screen.getByRole("button", { name: "Use this account" }))
+    expect((screen.getByLabelText("Target account id") as HTMLInputElement).value).toBe(ACCOUNT)
+    expect(screen.getByText(/Linking to/).textContent).toContain("Asha Shop · asha@shop.test")
+  })
+
+  it("searches accounts by email and uses the one picked", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      api.searchAdminAccounts.mockResolvedValue([{ ...ASHA, lastSeenAt: null, numbers: 0 }])
+      await loadWith({ id: "100000000000001", name: "Example Business" })
+      fireEvent.click(screen.getByRole("button", { name: "View numbers" }))
+      fireEvent.click(await screen.findByRole("button", { name: "Select" }))
+      fireEvent.change(screen.getByLabelText("Find account by email or name"), { target: { value: "asha@" } })
+      await act(async () => {
+        vi.advanceTimersByTime(350)
+      })
+      expect(api.searchAdminAccounts).toHaveBeenCalledWith("asha@")
+      fireEvent.click(await screen.findByRole("button", { name: "Use" }))
+      expect((screen.getByLabelText("Target account id") as HTMLInputElement).value).toBe(ACCOUNT)
+      expect(screen.getByText(/0 numbers linked/)).toBeTruthy()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("drops the previous name as soon as the id is changed", async () => {
+    await loadWith({ id: "100000000000001", name: "Example Business", previousAccounts: [ASHA] })
+    fireEvent.click(screen.getByRole("button", { name: "View numbers" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Select" }))
+    fireEvent.click(screen.getByRole("button", { name: "Use this account" }))
+    expect(screen.getByText(/Linking to/)).toBeTruthy()
+    let resolve: (v: unknown) => void = () => {}
+    api.searchAdminAccounts.mockReturnValueOnce(new Promise((r) => (resolve = r)))
+    fireEvent.change(screen.getByLabelText("Target account id"), {
+      target: { value: "22222222-2222-4222-8222-222222222222" },
+    })
+    // Lookup still in flight: the old account is no longer named.
+    expect(screen.queryByText(/Linking to/)).toBeNull()
+    expect(screen.getByText("Looking up this account…")).toBeTruthy()
+    await act(async () => resolve([]))
+    expect(screen.getByText("No account has this id. Check the ticket.")).toBeTruthy()
+  })
+
+  it("looks up a pasted id, and flags one that matches no account", async () => {
+    await loadWith({ id: "100000000000001", name: "Example Business" })
+    fireEvent.click(screen.getByRole("button", { name: "View numbers" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Select" }))
+    api.searchAdminAccounts.mockResolvedValueOnce([ASHA])
+    fireEvent.change(screen.getByLabelText("Target account id"), { target: { value: ACCOUNT } })
+    expect((await screen.findByText(/Linking to/)).textContent).toContain("Asha Shop")
+    api.searchAdminAccounts.mockResolvedValueOnce([])
+    fireEvent.change(screen.getByLabelText("Target account id"), {
+      target: { value: "22222222-2222-4222-8222-222222222222" },
+    })
+    expect(await screen.findByText("No account has this id. Check the ticket.")).toBeTruthy()
+    expect((screen.getByRole("button", { name: /confirm recovery/i }) as HTMLButtonElement).disabled).toBe(true)
   })
 })

@@ -1354,9 +1354,32 @@ export async function getPartnerAccessStatus(
 // a platform admin (AdminGuard) — these are not account-scoped the way
 // everything else in this file is.
 
+/** An account the admin recovery tool shows next to a WABA, or offers as the target. */
+export interface AdminAccountHint {
+  accountId: string
+  accountName: string | null
+  ownerEmail: string | null
+  ownerName: string | null
+  /** Latest activity on the WABA for this account (history hints only). */
+  lastSeenAt: string | null
+  /** Where the WABA was seen for this account: chats, templates, automation. */
+  sources?: string[]
+  /** WhatsApp numbers linked to the account now (search results only). */
+  numbers?: number
+}
+
 export interface AdminOrphanedWabaSummary {
   id: string
   name?: string
+  /** The Facebook business that owns the WABA at Meta, when Meta says. */
+  ownerBusiness?: { id: string | null; name: string | null } | null
+  /** Accounts that used this WABA here before, most recent first. */
+  previousAccounts?: AdminAccountHint[]
+}
+
+/** Accounts by owner email, name or exact id, for the recovery tool's target. */
+export async function searchAdminAccounts(q: string): Promise<AdminAccountHint[]> {
+  return apiRequest(FACEBOOK_ENDPOINTS.ADMIN_ACCOUNT_SEARCH(q))
 }
 
 export async function getAdminOrphanedWhatsappAccounts(): Promise<{
