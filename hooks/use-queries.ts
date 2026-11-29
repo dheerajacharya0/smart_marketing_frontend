@@ -8,6 +8,7 @@
  * app. Add one per read as you migrate a page; mutations use `useMutation` with
  * `queryClient.invalidateQueries` to refresh affected lists.
  */
+import { useEffect, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
   listSegments,
@@ -57,6 +58,9 @@ import {
   getLedgerBreakdown,
   getLedgerSettings,
   listStores,
+  getMe,
+  getUserDataFromCookie,
+  getAdminDirectory,
   listAds,
   listAdClicks,
   type LedgerBreakdownBy,
@@ -104,6 +108,8 @@ export const queryKeys = {
   metaPaymentStatus: (accountId: string) => ["meta-payment-status", accountId] as const,
   alerts: (accountId: string) => ["alerts", accountId] as const,
   supportTickets: (accountId: string) => ["support-tickets", accountId] as const,
+  adminDirectory: ["admin-directory"] as const,
+  me: (userId: string) => ["me", userId] as const,
   adminSupportTickets: (filters: Record<string, string | undefined>) =>
     ["admin-support-tickets", filters] as const,
   subscriptionInvoices: (accountId: string) => ["subscription-invoices", accountId] as const,
@@ -474,6 +480,48 @@ export function useAdminSupportTickets(
     queryKey: queryKeys.adminSupportTickets(filters),
     queryFn: () => listAdminSupportTickets(filters as Parameters<typeof listAdminSupportTickets>[0]),
     enabled,
+  })
+}
+
+/**
+ * Whether the signed-in user is a platform admin: `role = 'admin'` on the
+ * backend, the same flag AdminGuard checks. Drives admin-only navigation and
+ * the mid-build pages (Revenue, Store sync). Replaces an email list in the
+ * frontend's env that had to be kept in step with the role by hand.
+ *
+ * `resolved` is false until the answer is in: a gate should render nothing
+ * until then, so neither a customer nor an admin sees the wrong screen flash.
+ * Any failure reads as "not an admin": menus hide, the backend still decides.
+ */
+export function useIsPlatformAdmin(): { isPlatformAdmin: boolean; resolved: boolean } {
+  // The session cookie is client-only; read it after mount so SSR matches.
+  const [userId, setUserId] = useState<string | null>(null)
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => {
+    setUserId(getUserDataFromCookie()?.id ?? null)
+    setMounted(true)
+  }, [])
+  const query = useQuery({
+    queryKey: queryKeys.me(userId ?? ""),
+    queryFn: () => getMe(),
+    enabled: mounted && Boolean(userId),
+    // The role changes rarely; one request per session is plenty.
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  })
+  return {
+    isPlatformAdmin: query.data?.isPlatformAdmin === true,
+    resolved: mounted && (!userId || query.isSuccess || query.isError),
+  }
+}
+
+/** Platform-admin directory: every account, owner and number. 403 for non-admins. */
+export function useAdminDirectory() {
+  return useQuery({
+    queryKey: queryKeys.adminDirectory,
+    queryFn: () => getAdminDirectory(),
+    // A 403 is the page's access gate, not a blip worth retrying.
+    retry: false,
   })
 }
 

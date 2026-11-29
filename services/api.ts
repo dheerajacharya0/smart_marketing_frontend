@@ -76,6 +76,18 @@ export interface AuthUser {
   accounts: Array<Record<string, unknown>>
 }
 
+/** `GET /auth/me`: the signed-in user, with the platform-admin flag (`role = 'admin'`). */
+export interface Me {
+  id: string
+  email: string
+  name: string
+  isPlatformAdmin: boolean
+}
+
+export async function getMe(): Promise<Me> {
+  return apiRequest<Me>(AUTH_ENDPOINTS.ME)
+}
+
 /** `POST /auth/signup` — the controller returns only these three fields. */
 export interface SignupResponse {
   id: string
@@ -1375,6 +1387,49 @@ export interface AdminOrphanedWabaSummary {
   ownerBusiness?: { id: string | null; name: string | null } | null
   /** Accounts that used this WABA here before, most recent first. */
   previousAccounts?: AdminAccountHint[]
+}
+
+export interface AdminDirectoryNumber {
+  phoneNumberId: string
+  wabaId: string
+  displayPhoneNumber: string | null
+  verifiedName: string | null
+  /** Our row's status: "registered" (live), "verified" (code confirmed, not registered yet), "disconnected". */
+  status: string
+  /** Also on the WhatsApp Business app. */
+  coexistence: boolean
+  qualityRating: string | null
+  messagingTier: string | null
+  /** When the number was linked here. */
+  connectedAt: string | null
+}
+
+export interface AdminDirectoryAccount {
+  accountId: string
+  accountName: string | null
+  type: string
+  plan: string | null
+  /** Meta rejected the stored token; the owner has to reconnect Facebook. */
+  needsReauth: boolean
+  /** The Facebook step was completed (a token is stored). */
+  facebookConnected: boolean
+  owner: { userId: string; email: string | null; name: string | null; emailVerified: boolean } | null
+  /** Teammates (not the owner). */
+  members: { email: string | null; name: string | null; role: string }[]
+  numbers: AdminDirectoryNumber[]
+}
+
+export interface AdminDirectory {
+  accounts: AdminDirectoryAccount[]
+  /** Signed up, but own no account and belong to none. */
+  usersWithoutAccount: { userId: string; email: string; name: string | null; emailVerified: boolean }[]
+  /** A list hit its cap; the page must not look complete. */
+  truncated: boolean
+}
+
+/** Every account with owner and numbers, plus signups with no account. Admin only. */
+export async function getAdminDirectory(): Promise<AdminDirectory> {
+  return apiRequest(FACEBOOK_ENDPOINTS.ADMIN_DIRECTORY)
 }
 
 /** Accounts by owner email, name or exact id, for the recovery tool's target. */

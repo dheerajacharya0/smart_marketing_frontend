@@ -48,7 +48,6 @@ import {
 import { toast } from "react-hot-toast"
 import Link from "next/link"
 import {
-  getUserDataFromCookie,
   getSegment,
   cancelCampaign,
   pauseCampaign,
@@ -57,7 +56,6 @@ import {
   type CampaignRecipientStatus,
   type Segment,
 } from "@/services/api"
-import { isPlatformAdminEmail } from "@/lib/platform-admin"
 import { NewCampaignDialog } from "../new-campaign-dialog"
 import {
   duplicatePrefill,
@@ -83,7 +81,7 @@ import {
   REPLY_BENCHMARK,
   rateInfoLines,
 } from "@/lib/benchmarks"
-import { useCampaign, useCampaignAnalytics, useCampaignRecipients } from "@/hooks/use-queries"
+import { useCampaign, useCampaignAnalytics, useCampaignRecipients, useIsPlatformAdmin } from "@/hooks/use-queries"
 import { useActiveNumber } from "@/hooks/use-active-number"
 import { Explain } from "@/components/explain"
 import { formatMoney } from "@/lib/money"
@@ -136,10 +134,7 @@ export default function CampaignDetailPage() {
   const [audienceSegment, setAudienceSegment] = useState<Segment | null>(null)
   // Revenue/ROAS surfaces the same ledger data as /dashboard/revenue, which
   // is platform-admin-only while mid-build — see lib/platform-admin.ts.
-  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false)
-  useEffect(() => {
-    setIsPlatformAdmin(isPlatformAdminEmail(getUserDataFromCookie()?.email))
-  }, [])
+  const { isPlatformAdmin } = useIsPlatformAdmin()
 
   // Three reads that used to be one Promise.all. Split because they fail
   // separately and always did — the analytics call carried a `.catch(() => null)`

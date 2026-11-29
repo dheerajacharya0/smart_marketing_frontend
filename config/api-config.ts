@@ -16,6 +16,7 @@ export const AUTH_ENDPOINTS = {
   LOGIN: `${API_BASE_URL}/auth/login`,
   SIGNUP: `${API_BASE_URL}/auth/signup`,
   LOGOUT: `${API_BASE_URL}/auth/logout`,
+  ME: `${API_BASE_URL}/auth/me`,
   REFRESH_TOKEN: `${API_BASE_URL}/auth/refresh-token`,
   FACEBOOK_LOGIN_URL: `${API_BASE_URL}/auth/facebook/login-url`,
   FACEBOOK_CALLBACK: `${API_BASE_URL}/auth/facebook/callback`,
@@ -177,6 +178,7 @@ export const FACEBOOK_ENDPOINTS = {
   // dead end in RECOVER_NUMBER_CONFIRM, for an orphaned WABA that's VERIFIED
   // at Meta but the customer's own Facebook business doesn't list it.
   ADMIN_ORPHANED_ACCOUNTS: `${API_BASE_URL}/business/orphaned-whatsapp-accounts`,
+  ADMIN_DIRECTORY: `${API_BASE_URL}/business/admin/directory`,
   ADMIN_ACCOUNT_SEARCH: (q: string) =>
     `${API_BASE_URL}/business/admin/accounts?${new URLSearchParams({ q }).toString()}`,
   ADMIN_ORPHANED_WABA_NUMBERS: (wabaId: string) =>
