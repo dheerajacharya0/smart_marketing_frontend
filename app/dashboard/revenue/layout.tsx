@@ -1,24 +1,21 @@
 "use client"
 
-import { useEffect, useState } from "react"
 import { Lock } from "lucide-react"
 import { EmptyState } from "@/components/empty-state"
-import { getUserDataFromCookie } from "@/services/api"
-import { isPlatformAdminEmail } from "@/lib/platform-admin"
+import { useIsPlatformAdmin } from "@/hooks/use-queries"
 
 /**
  * Revenue ledger is mid-build — hidden from customers, visible only to
- * NEXT_PUBLIC_PLATFORM_ADMIN_EMAILS until development finishes and pricing is
- * decided (see lib/platform-admin.ts). Starts in the "not admin" state so a
- * customer never sees a flash of real content before the cookie check runs.
+ * platform admins (`role = 'admin'`, via useIsPlatformAdmin) until development
+ * finishes and pricing is decided (see lib/platform-admin.ts). Renders nothing
+ * until the role is known, so no one sees a flash of the wrong screen.
  */
 export default function RevenueLayout({ children }: { children: React.ReactNode }) {
-  const [admin, setAdmin] = useState(false)
-  useEffect(() => {
-    setAdmin(isPlatformAdminEmail(getUserDataFromCookie()?.email))
-  }, [])
+  const { isPlatformAdmin, resolved } = useIsPlatformAdmin()
 
-  if (!admin) {
+  // Nothing until the answer is in, so neither side sees the other's screen.
+  if (!resolved) return null
+  if (!isPlatformAdmin) {
     return (
       <EmptyState
         icon={Lock}

@@ -1,26 +1,19 @@
-import { env } from "@/lib/env"
-
 /**
- * Routes for features still mid-build (Revenue ledger, Store sync) — hidden
- * from customers and shown only to the emails in
- * NEXT_PUBLIC_PLATFORM_ADMIN_EMAILS until development finishes and pricing
- * is decided. Not a security boundary: the backend doesn't gate these routes
- * the way AdminGuard gates app/admin/** , it's a nav/page visibility switch
- * only. Remove the gate (and this list) once the feature ships for real.
+ * Routes shown only to platform admins (`role = 'admin'`, read through
+ * useIsPlatformAdmin in hooks/use-queries.ts): features still mid-build
+ * (Revenue ledger, Store sync) and the admin pages. A nav/page visibility
+ * switch, not a security boundary: AdminGuard gates app/admin/** on the
+ * backend, and the mid-build routes aren't gated there at all. Drop a
+ * mid-build entry once that feature ships for real.
  */
-export const PLATFORM_ADMIN_ONLY_PREFIXES = ["/dashboard/revenue", "/dashboard/integrations"]
-
-const adminEmails = new Set(
-  (env.NEXT_PUBLIC_PLATFORM_ADMIN_EMAILS ?? "")
-    .split(",")
-    .map((email) => email.trim().toLowerCase())
-    .filter(Boolean)
-)
-
-export function isPlatformAdminEmail(email: string | null | undefined): boolean {
-  if (!email) return false
-  return adminEmails.has(email.toLowerCase())
-}
+export const PLATFORM_ADMIN_ONLY_PREFIXES = [
+  "/dashboard/revenue",
+  "/dashboard/integrations",
+  // The platform-admin pages (accounts, number recovery, support queue). Here
+  // only so their nav entry shows for admins alone; AdminGuard on every
+  // backend call is what actually protects them.
+  "/admin",
+]
 
 export function isPlatformAdminOnlyRoute(pathname: string): boolean {
   return PLATFORM_ADMIN_ONLY_PREFIXES.some(

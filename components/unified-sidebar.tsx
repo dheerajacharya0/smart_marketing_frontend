@@ -9,7 +9,7 @@ import { logout, getUserDataFromCookie, type AuthUser } from "@/services/api"
 import { useAccountId } from "@/hooks/use-account-id"
 import { useAccountRole } from "@/hooks/use-account-role"
 import { canOpen } from "@/lib/access"
-import { isPlatformAdminEmail, isPlatformAdminOnlyRoute } from "@/lib/platform-admin"
+import { isPlatformAdminOnlyRoute } from "@/lib/platform-admin"
 import { UserMenu } from "@/components/layout/user-menu"
 import {
   queryKeys,
@@ -17,6 +17,7 @@ import {
   useFacebookAccounts,
   useUnreadTotal,
   useWhatsappPhoneNumbers,
+  useIsPlatformAdmin,
 } from "@/hooks/use-queries"
 import { useNavPrefetch } from "@/hooks/use-nav-prefetch"
 import { useChatSocket } from "@/hooks/use-chat-socket"
@@ -55,6 +56,7 @@ import {
   Phone,
   Target,
   Workflow,
+  ShieldCheck,
 } from "lucide-react"
 
 type BadgeKey = "unread" | "alerts" | "missedCalls"
@@ -120,6 +122,9 @@ const NAV: NavGroup[] = [
     label: "Account",
     items: [
       { href: "/dashboard/whatsapp", label: "WhatsApp setup", icon: MessageSquare, hint: "Numbers, templates, onboarding" },
+      // Platform admins only (role = 'admin'): the admin pages live
+      // outside the dashboard and were reachable only by typing the URL.
+      { href: "/admin/accounts", label: "Admin", icon: ShieldCheck, hint: "Accounts, number recovery, support tickets" },
     ],
   },
   {
@@ -168,6 +173,7 @@ export default function UnifiedSidebar() {
   // reads — the badge used to be a hardcoded 3 that never moved.
   const { accountId } = useAccountId()
   const { role, can } = useAccountRole()
+  const { isPlatformAdmin } = useIsPlatformAdmin()
   const { data: alerts } = useAlerts(accountId, can("manager"))
   const alertCount = (alerts ?? []).filter((a) => !a.acknowledged).length
 
@@ -238,10 +244,10 @@ export default function UnifiedSidebar() {
   // Hide what this role can't open. Nothing is hidden until the role is
   // known, so an owner — the usual case — never watches items pop in.
   // Revenue/Store sync are additionally platform-admin-only while mid-build
-  // (NEXT_PUBLIC_PLATFORM_ADMIN_EMAILS) — see lib/platform-admin.ts.
+  // (role = 'admin', via useIsPlatformAdmin) — see lib/platform-admin.ts.
   const visible = (item: NavItem) =>
     (!role || canOpen(role, item.href)) &&
-    (!isPlatformAdminOnlyRoute(item.href) || isPlatformAdminEmail(user?.email))
+    (!isPlatformAdminOnlyRoute(item.href) || isPlatformAdmin)
 
   const isActive = (item: NavItem) =>
     item.exact ? pathname === item.href : pathname === item.href || pathname?.startsWith(`${item.href}/`)

@@ -2,8 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
-import { getUserDataFromCookie } from "@/services/api"
-import { isPlatformAdminEmail, isPlatformAdminOnlyRoute } from "@/lib/platform-admin"
+import { isPlatformAdminOnlyRoute } from "@/lib/platform-admin"
+import { useIsPlatformAdmin } from "@/hooks/use-queries"
 import {
   BarChart3,
   Bot,
@@ -22,6 +22,7 @@ import {
   Upload,
   Users,
   Workflow,
+  ShieldCheck,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -65,6 +66,7 @@ const NAVIGATE: PaletteEntry[] = [
   { label: "Glossary", href: "/dashboard/glossary", icon: FileText, keywords: "jargon meaning waba tier" },
   { label: "Support", href: "/dashboard/support", icon: LifeBuoy, keywords: "help ticket contact" },
   { label: "Settings", href: "/dashboard/settings", icon: Settings, keywords: "preferences account config" },
+  { label: "Admin: accounts & numbers", href: "/admin/accounts", icon: ShieldCheck, keywords: "admin users customers numbers recovery support" },
 ]
 
 const ACTIONS: PaletteEntry[] = [
@@ -102,11 +104,7 @@ export function useCommandPalette() {
 export function CommandPaletteProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
-  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false)
-
-  useEffect(() => {
-    setIsPlatformAdmin(isPlatformAdminEmail(getUserDataFromCookie()?.email))
-  }, [])
+  const { isPlatformAdmin } = useIsPlatformAdmin()
 
   // Revenue/Store sync are platform-admin-only while mid-build — see
   // lib/platform-admin.ts.

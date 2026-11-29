@@ -1,5 +1,6 @@
 "use client"
 
+import { AdminNav } from "@/components/admin/admin-nav"
 import { useEffect, useRef, useState } from "react"
 import { AlertTriangle, CheckCircle2, Loader2, Phone, RefreshCw, Search, ShieldCheck } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -349,6 +350,7 @@ export default function AdminNumberRecoveryPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 p-6">
+      <AdminNav />
       <div>
         <h1 className="text-xl font-semibold tracking-tight">Number recovery (admin)</h1>
         <p className="mt-1 text-sm text-muted-foreground">

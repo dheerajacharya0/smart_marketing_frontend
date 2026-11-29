@@ -39,7 +39,6 @@ import {
   rateHint,
   rateInfoLines,
 } from "@/lib/benchmarks"
-import { isPlatformAdminEmail } from "@/lib/platform-admin"
 import {
   getUserDataFromCookie,
   getActiveWhatsappContext,
@@ -56,7 +55,7 @@ import { MessagingVolumeChart } from "./messaging-volume-chart"
 import { intervalForRange } from "./analytics-utils"
 import { formatMoney, FALLBACK_CURRENCY } from "@/lib/money"
 import { useQueryClient } from "@tanstack/react-query"
-import { useAlerts, useCampaigns } from "@/hooks/use-queries"
+import { useAlerts, useCampaigns, useIsPlatformAdmin } from "@/hooks/use-queries"
 import { useAccountRole } from "@/hooks/use-account-role"
 import { canOpen } from "@/lib/access"
 import { cn } from "@/lib/utils"
@@ -125,10 +124,7 @@ export default function DashboardPage() {
 
   // The Revenue card below mirrors /dashboard/revenue, which is
   // platform-admin-only while mid-build — see lib/platform-admin.ts.
-  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false)
-  useEffect(() => {
-    setIsPlatformAdmin(isPlatformAdminEmail(getUserDataFromCookie()?.email))
-  }, [])
+  const { isPlatformAdmin } = useIsPlatformAdmin()
 
   // Re-run after a first connect from the welcome screen, so the dashboard
   // swaps to the connected view without a reload.

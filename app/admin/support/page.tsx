@@ -1,5 +1,6 @@
 "use client"
 
+import { AdminNav } from "@/components/admin/admin-nav"
 import { useState } from "react"
 import { AlertTriangle, Loader2, RefreshCw } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -69,6 +70,7 @@ export default function AdminSupportPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-6">
+      <AdminNav />
       <div>
         <h1 className="text-xl font-semibold tracking-tight">Support tickets (admin)</h1>
         <p className="mt-1 text-sm text-muted-foreground">
