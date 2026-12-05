@@ -4,6 +4,7 @@ import Link from "next/link"
 import { Clock, AlertTriangle, Ban } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { MetaBillingHoldBanner } from "@/components/meta-billing-hold-banner"
+import { MetaHealthBanner } from "@/components/meta-health-banner"
 import type { Campaign } from "@/services/api"
 
 /**
@@ -50,7 +51,8 @@ export function CampaignDeferredBanner({
   accountId,
   onResolved,
 }: {
-  campaign: Pick<Campaign, "status" | "deferredReason" | "deferredAt" | "deferredUntil" | "cancelReason">
+  campaign: Pick<Campaign, "status" | "deferredReason" | "deferredAt" | "deferredUntil" | "cancelReason"> &
+    Partial<Pick<Campaign, "phoneNumberId">>
   /** Needed only for the Meta-payment hold's "I've fixed it" button. */
   accountId?: string | null
   /** Called after the customer says billing is fixed, to refetch the campaign. */
@@ -69,6 +71,25 @@ export function CampaignDeferredBanner({
   }
 
   if (campaign.status !== "running" || !campaign.deferredReason) return null
+
+  // Meta's health check says the number can't send. The account-wide banner
+  // explains why and how to fix it; this says what it means for the campaign.
+  if (campaign.deferredReason === "meta_blocked") {
+    return (
+      <div className="space-y-3">
+        <Alert className="border-destructive/40 bg-destructive-soft">
+          <AlertTriangle className="h-4 w-4 text-destructive" />
+          <AlertTitle className="text-destructive">Held: Meta is blocking this number</AlertTitle>
+          <AlertDescription className="text-destructive/80">
+            Meta isn&apos;t letting this number send campaigns right now. Nothing was sent while it
+            was blocked, the rest of this campaign is queued, and nobody has been dropped. It
+            resumes by itself within a few minutes of Meta allowing it again.
+          </AlertDescription>
+        </Alert>
+        {accountId && <MetaHealthBanner accountId={accountId} phoneNumberId={campaign.phoneNumberId} />}
+      </div>
+    )
+  }
 
   if (campaign.deferredReason === "meta_payment") {
     return <MetaBillingHoldBanner subject="campaign" accountId={accountId} onResolved={onResolved} />

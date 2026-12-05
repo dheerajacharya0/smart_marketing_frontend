@@ -565,12 +565,55 @@ export interface MetaPaymentStatus {
    * someone who already added a card is told they haven't.
    */
   hasPaymentMethod: boolean | null
-  basis: "billed_message" | "payment_failure" | "confirmed" | "none"
+  /** `health`: Meta's own health check answered (see WabaHealth). */
+  basis: "billed_message" | "payment_failure" | "confirmed" | "none" | "health"
   evidenceAt: string | null
 }
 
 export async function getMetaPaymentStatus(accountId: string): Promise<MetaPaymentStatus> {
   return apiRequest<MetaPaymentStatus>(WHATSAPP_ENDPOINTS.PAYMENT_METHOD(accountId))
+}
+
+/** "Check again": the backend asks Meta now (health_status), then answers. */
+export async function checkMetaPayment(accountId: string): Promise<MetaPaymentStatus> {
+  return apiRequest<MetaPaymentStatus>(WHATSAPP_ENDPOINTS.CHECK_PAYMENT_METHOD, {
+    method: "POST",
+    body: JSON.stringify({ accountId }),
+  })
+}
+
+/** One thing Meta reports against a number, account, business or app. */
+export interface WabaHealthProblem {
+  /** PHONE_NUMBER, WABA, BUSINESS, APP. */
+  entity: string
+  entityId: string | null
+  code: number | null
+  /** Stops sending (vs only limits it). */
+  blocks: boolean
+  label: string
+  hint: string
+  fixUrl?: string
+  category: string
+}
+
+/**
+ * Meta's health_status for one number: whether Meta lets it send right now.
+ * `status` null: never read yet (treat as unknown, never as a problem).
+ * BLOCKED stops campaigns, drips and templates; LIMITED only slows them.
+ */
+export interface WabaHealth {
+  phoneNumberId: string
+  displayPhoneNumber: string | null
+  wabaId: string
+  status: "AVAILABLE" | "LIMITED" | "BLOCKED" | null
+  problems: WabaHealthProblem[]
+  notes: string[]
+  checkedAt: string | null
+  changedAt: string | null
+}
+
+export async function getWabaHealth(accountId: string, refresh = false): Promise<WabaHealth[]> {
+  return apiRequest<WabaHealth[]>(WHATSAPP_ENDPOINTS.HEALTH(accountId, refresh))
 }
 
 /** The customer says they added a payment method. A later payment failure overrides it. */
@@ -1403,6 +1446,11 @@ export interface AdminDirectoryNumber {
   messagingTier: string | null
   /** When the number was linked here. */
   connectedAt: string | null
+  /** Meta's health_status (AVAILABLE / LIMITED / BLOCKED); null if never read. */
+  healthStatus?: string | null
+  /** Short labels of what Meta reports, blocking ones first. */
+  healthProblems?: string[]
+  healthCheckedAt?: string | null
 }
 
 export interface AdminDirectoryAccount {
@@ -3438,7 +3486,7 @@ export interface Campaign {
    * (`confirmMetaPayment`). Recipients Meta refused are queued again, not
    * failed.
    */
-  deferredReason?: "tier_cap" | "insufficient_balance" | "meta_payment" | "template_paused" | null
+  deferredReason?: "tier_cap" | "insufficient_balance" | "meta_payment" | "template_paused" | "meta_blocked" | null
   /**
    * Deferred *since* — stamped once when deferral starts, not per dispatcher
    * tick. For `meta_payment` it is the last probe instead.

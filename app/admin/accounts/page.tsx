@@ -116,7 +116,19 @@ function AccountCard({ account }: { account: AdminDirectoryAccount }) {
                         {n.qualityRating && n.qualityRating !== "UNKNOWN" && (
                           <Badge variant="outline">{n.qualityRating.toLowerCase()}</Badge>
                         )}
+                        {/* Meta's own health check: why a customer's sends fail. */}
+                        {n.healthStatus === "BLOCKED" && (
+                          <Badge className="bg-destructive-soft text-destructive hover:bg-destructive-soft">
+                            Meta blocking
+                          </Badge>
+                        )}
+                        {n.healthStatus === "LIMITED" && (
+                          <Badge className="bg-warning-soft text-warning hover:bg-warning-soft">Meta limited</Badge>
+                        )}
                       </div>
+                      {n.healthStatus && n.healthStatus !== "AVAILABLE" && (n.healthProblems?.length ?? 0) > 0 && (
+                        <p className="mt-1 text-xs text-muted-foreground">{n.healthProblems?.join(" · ")}</p>
+                      )}
                     </TableCell>
                     <TableCell className="whitespace-nowrap">{formatDate(n.connectedAt)}</TableCell>
                     <TableCell className="font-mono text-xs">{n.wabaId}</TableCell>

@@ -5,7 +5,7 @@ import { toast } from "react-hot-toast"
 import { AlertTriangle, ExternalLink } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { confirmMetaPayment } from "@/services/api"
+import { checkMetaPaymentNow } from "@/lib/meta-payment-check"
 import { queryKeys } from "@/hooks/use-queries"
 import { getErrorMessage } from "@/lib/errors"
 
@@ -31,9 +31,10 @@ const COPY = {
  * sequence (one probe message every 30 minutes) and puts back whoever Meta
  * refused, so nobody is lost while the customer fixes it.
  *
- * "I've fixed it" records the customer's word, which lifts the hold on the
- * next dispatcher run. If Meta refuses again, the hold comes back and the
- * refused people are put back again, so a mistaken click costs nothing.
+ * "Check again" asks Meta (the number's health_status). If Meta says billing
+ * works, the hold lifts on the next dispatcher run; if not, the customer is
+ * told so. Only when Meta can't be asked does it record the customer's word,
+ * as the button did before (see checkMetaPaymentNow).
  */
 export function MetaBillingHoldBanner({
   subject,
@@ -46,15 +47,22 @@ export function MetaBillingHoldBanner({
 }) {
   const copy = COPY[subject]
   const queryClient = useQueryClient()
-  const { mutate, isPending, isSuccess } = useMutation({
-    mutationFn: () => confirmMetaPayment(accountId as string),
+  const { mutate, isPending } = useMutation({
+    mutationFn: () => checkMetaPaymentNow(accountId as string),
     onSuccess: (status) => {
       queryClient.setQueryData(queryKeys.metaPaymentStatus(accountId ?? ""), status)
+      void queryClient.invalidateQueries({ queryKey: queryKeys.wabaHealth(accountId ?? "") })
+      if (status.hasPaymentMethod === false) {
+        toast.error(
+          "Meta still reports a payment problem on this WhatsApp Business account. After you add a card, Meta can take a few minutes to update."
+        )
+        return
+      }
       toast.success(copy.resumed)
       onResolved?.()
     },
     onError: (error) => {
-      toast.error(`Couldn't save that: ${getErrorMessage(error)}. Try again in a moment.`)
+      toast.error(`Couldn't check with Meta: ${getErrorMessage(error)}. Try again in a moment.`)
     },
   })
 
@@ -69,8 +77,8 @@ export function MetaBillingHoldBanner({
           dropped.
         </p>
         <p className="mt-2">
-          Complete them in Meta&apos;s billing settings. We try one message every 30 minutes and
-          resume by ourselves as soon as one is delivered.
+          Complete them in Meta&apos;s billing settings. We check with Meta every few minutes and
+          resume by ourselves as soon as Meta allows it.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Button asChild size="sm" variant="outline">
@@ -80,8 +88,8 @@ export function MetaBillingHoldBanner({
             </a>
           </Button>
           {accountId && (
-            <Button size="sm" onClick={() => mutate()} disabled={isPending || isSuccess}>
-              {isPending ? "Saving…" : "I've fixed it, resume now"}
+            <Button size="sm" onClick={() => mutate()} disabled={isPending}>
+              {isPending ? "Asking Meta…" : "I've fixed it, check again"}
             </Button>
           )}
         </div>

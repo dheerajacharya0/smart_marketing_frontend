@@ -232,6 +232,10 @@ export const WHATSAPP_ENDPOINTS = {
   DISCONNECT_PHONE_NUMBER: `${API_BASE_URL}/whatsapp/phone-numbers/disconnect`,
   PAYMENT_METHOD: (accountId: string) => `${API_BASE_URL}/whatsapp/payment-method?accountId=${accountId}`,
   CONFIRM_PAYMENT_METHOD: `${API_BASE_URL}/whatsapp/payment-method/confirm`,
+  CHECK_PAYMENT_METHOD: `${API_BASE_URL}/whatsapp/payment-method/check`,
+  /** Meta's health_status per number; `refresh` asks Meta now. */
+  HEALTH: (accountId: string, refresh = false) =>
+    `${API_BASE_URL}/whatsapp/health?${new URLSearchParams({ accountId, ...(refresh ? { refresh: "true" } : {}) }).toString()}`,
   REQUEST_CODE: `${API_BASE_URL}/whatsapp/request-code`,
   VERIFY_CODE: `${API_BASE_URL}/whatsapp/verify-code`,
   EVENTS: (accountId: string, wabaId?: string, phoneNumberId?: string) => {

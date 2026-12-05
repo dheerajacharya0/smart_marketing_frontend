@@ -4,9 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "react-hot-toast"
 import { getErrorMessage } from "@/lib/errors"
+import { checkMetaPaymentNow } from "@/lib/meta-payment-check"
 import { celebrate } from "@/lib/celebrate"
 import {
-  confirmMetaPayment,
   getAnalyticsOverview,
   getUserDataFromCookie,
   type AnalyticsOverview,
@@ -83,13 +83,21 @@ export function useSetupChecklist(accountId: string | null | undefined) {
   // Destructured, not the whole result: `mutate` is referentially stable, while
   // the result object is new every render and would rebuild `steps` each time.
   const { mutate: confirmPayment, isPending: confirmPending } = useMutation({
-    mutationFn: () => confirmMetaPayment(accountId as string),
+    // Asks Meta (health_status); records the customer's word only when Meta
+    // can't be asked. See checkMetaPaymentNow.
+    mutationFn: () => checkMetaPaymentNow(accountId as string),
     onSuccess: (status) => {
       queryClient.setQueryData(queryKeys.metaPaymentStatus(accountId ?? ""), status)
+      void queryClient.invalidateQueries({ queryKey: queryKeys.wabaHealth(accountId ?? "") })
+      if (status.hasPaymentMethod === false) {
+        toast.error(
+          "Meta still reports no working payment method. After you add a card, Meta can take a few minutes to update."
+        )
+      }
     },
     // Without this the button just re-enables and the click looks ignored.
     onError: (error) => {
-      toast.error(`Couldn't save that: ${getErrorMessage(error)}. Try again in a moment.`)
+      toast.error(`Couldn't check with Meta: ${getErrorMessage(error)}. Try again in a moment.`)
     },
   })
 
@@ -215,14 +223,10 @@ export function useSetupChecklist(accountId: string | null | undefined) {
         external: true,
         cta: "Open Meta billing",
         blocked: !wabaId,
-        // Meta won't tell us about the card directly; until a message proves it
-        // either way, the customer's word is the only signal there is. Offered
-        // after a failure too: it is what releases campaigns held on billing
-        // (otherwise they wait for the half-hourly probe), and a wrong click
-        // costs nothing, since a fresh 131042 holds them again and re-queues
-        // whoever Meta refused.
+        // Asks Meta's health check now, so the step ticks over without waiting
+        // for the next sweep, and releases campaigns held on billing.
         secondary: {
-          label: paymentFailed ? "I've fixed it" : "I've added it",
+          label: paymentFailed ? "I've fixed it, check again" : "I've added it, check",
           onClick: () => confirmPayment(),
           pending: confirmPending,
         },
