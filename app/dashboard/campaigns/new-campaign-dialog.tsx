@@ -187,6 +187,7 @@ export function NewCampaignDialog({
   const [importOpen, setImportOpen] = useState(false)
   // Contacts in the audience with no value for a column the message uses.
   const [missingAttributes, setMissingAttributes] = useState<Record<string, number>>({})
+  const [unreachableCount, setUnreachableCount] = useState(0)
   const [fallbackDrafts, setFallbackDrafts] = useState<Record<string, string>>({})
   // `labelsTouched` stops the suggested label from coming back after the user
   // removed it, when they step back and forward again.
@@ -251,6 +252,7 @@ export function NewCampaignDialog({
     setBreakdown(null)
     setBreakdownTotal(null)
     setMissingAttributes({})
+    setUnreachableCount(0)
     setFallbackDrafts({})
     setLabels([])
     setLabelsTouched(false)
@@ -451,6 +453,7 @@ export function NewCampaignDialog({
           if (!live) return
           setAudienceCount(res.total)
           setMissingAttributes(res.missingAttributes ?? {})
+          setUnreachableCount(res.unreachable ?? 0)
         })
         .catch(() => live && setAudienceCount(null))
         .finally(() => live && setAudienceLoading(false))
@@ -938,6 +941,13 @@ export function NewCampaignDialog({
                   <span className="block text-xs text-muted-foreground">
                     People who opted out are never messaged.
                   </span>
+                  {unreachableCount > 0 && (
+                    <span className="mt-1 block text-xs text-muted-foreground">
+                      <span className="font-medium text-foreground">{unreachableCount.toLocaleString()}</span> of them{" "}
+                      {unreachableCount === 1 ? "is" : "are"} skipped: Meta couldn&apos;t deliver the last 2 messages
+                      to {unreachableCount === 1 ? "that number" : "those numbers"} (not reachable on WhatsApp).
+                    </span>
+                  )}
                 </span>
               )}
             </div>
