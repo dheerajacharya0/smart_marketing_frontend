@@ -33,7 +33,7 @@ import { DataTable, type Column } from "@/components/data-table"
 import { EmptyState } from "@/components/empty-state"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+import { SendFailureCell } from "@/components/send-failure-cell"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -383,24 +383,18 @@ export default function CampaignDetailPage() {
       key: "error",
       header: "Error",
       card: "body",
-      className: "max-w-64",
-      cell: (r) =>
-        !r.error ? (
-          <span className="text-muted-foreground">-</span>
-        ) : r.status === "skipped" ? (
-          // Skip reasons (e.g. "Contact opted out before send") matter to
-          // marketers — show them inline, not behind a tooltip.
-          <span className="block text-sm text-muted-foreground">{r.error}</span>
-        ) : (
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="block truncate text-sm text-destructive cursor-help">{r.error}</span>
-              </TooltipTrigger>
-              <TooltipContent className="max-w-sm whitespace-pre-wrap">{r.error}</TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-        ),
+      className: "max-w-72",
+      cell: (r) => (
+        // Skip reasons (e.g. "Contact opted out before send") are muted: a
+        // reason, not a failure. A pending row with an error is a held or
+        // retrying send.
+        <SendFailureCell
+          error={r.error}
+          errorCode={r.errorCode}
+          errorCategory={r.errorCategory}
+          muted={r.status === "skipped" || r.status === "pending"}
+        />
+      ),
     },
     ...(
       [

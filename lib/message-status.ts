@@ -13,6 +13,8 @@
  * message un-reading itself.
  */
 
+import { META_ERRORS } from "@/lib/meta-errors"
+
 /** `sent < delivered < read < failed`. Everything else is "not yet handed over". */
 const STATUS_RANK: Record<string, number> = {
   sent: 1,
@@ -57,20 +59,14 @@ export interface MessageFailure {
 }
 
 /**
- * Plain-language replacements for the codes that come up often enough that
- * Meta's own wording ("Message undeliverable") leaves the user with nothing to
- * act on. Anything not listed falls back to the raw code plus whatever text
- * came with it — never to a bare "failed".
+ * Plain-language replacements for Meta's codes, from the shared catalogue
+ * (lib/meta-errors.ts, mirrored from the backend), so a failure reads the same
+ * in the inbox, on a campaign and on a drip. A code it doesn't know falls back
+ * to the raw code plus whatever text came with it — never to a bare "failed".
  */
-export const META_ERROR_HINTS: Record<number, string> = {
-  131026: "Not delivered: that number isn't on WhatsApp, or it isn't a valid number.",
-  131047: "The 24-hour window has closed. An approved template is the only way to reach them now.",
-  // Meta refuses paid sends until the WhatsApp Business account's payment or
-  // tax details are complete. Nothing on our side can fix it; the account
-  // owner has to, in Meta's billing settings (Meta's details carry the link).
-  131042:
-    "Meta blocked this send: the payment or tax details on your WhatsApp Business account are incomplete. Complete them in Meta's billing settings, then send again.",
-}
+export const META_ERROR_HINTS: Readonly<Record<number, string>> = Object.fromEntries(
+  Object.entries(META_ERRORS).map(([code, e]) => [Number(code), e.hint])
+)
 
 // Hosts a failure's link may point at. Meta's text is passed through as data,
 // so only Meta's own sites become clickable.
@@ -137,7 +133,7 @@ export function failureReason(failure: MessageFailure): string {
 
   // When Meta's details are just "go to this link", the hint already says it
   // and the link is rendered on its own (failureLink): a pasted URL is noise.
-  if (hint) return details && !failureLink(failure) ? `${hint}: ${details}` : hint
+  if (hint) return details && !failureLink(failure) ? `${hint} Meta says: ${details}` : hint
 
   // `errorDetails` is the specific half and `errorTitle` the generic one, so
   // prefer details and fall back to the title.
