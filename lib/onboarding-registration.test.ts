@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { isNumberConnectedHere, isNumberRegistered } from "./onboarding-registration"
+import { findOtherHolder, isNumberConnectedHere, isNumberRegistered } from "./onboarding-registration"
 
 describe("isNumberConnectedHere", () => {
   it("is true only when our own row is registered", () => {
@@ -47,5 +47,31 @@ describe("isNumberRegistered", () => {
   it("is false without a number id", () => {
     expect(isNumberRegistered(undefined, { platform_type: "CLOUD_API" }, [])).toBe(false)
     expect(isNumberRegistered("", null, [{ phoneNumberId: "", status: "registered" }])).toBe(false)
+  })
+})
+
+describe("findOtherHolder", () => {
+  const here = { id: "acc-here", name: "System User" }
+  const other = { id: "acc-other", name: "Tarun Patel" }
+
+  // The bug: a number connected under the user's other login read as "not
+  // connected here", and Finish setup would have moved it across.
+  it("finds the other login that has the number registered", () => {
+    expect(
+      findOtherHolder("72410", here.id, [
+        { account: here, numbers: [{ phoneNumberId: "71292", status: "registered" }] },
+        { account: other, numbers: [{ phoneNumberId: "72410", status: "registered" }] },
+      ])
+    ).toBe(other)
+  })
+
+  it("ignores the current login, unregistered rows and missing ids", () => {
+    const rows = [{ phoneNumberId: "72410", status: "registered" }]
+    expect(findOtherHolder("72410", here.id, [{ account: here, numbers: rows }])).toBeNull()
+    expect(
+      findOtherHolder("72410", here.id, [{ account: other, numbers: [{ phoneNumberId: "72410", status: "disconnected" }] }])
+    ).toBeNull()
+    expect(findOtherHolder(undefined, here.id, [{ account: other, numbers: rows }])).toBeNull()
+    expect(findOtherHolder("72410", here.id, [{ account: other, numbers: undefined }])).toBeNull()
   })
 })
