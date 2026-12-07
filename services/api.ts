@@ -3505,6 +3505,14 @@ export interface Campaign {
   /** Set while `status === "paused"`, cleared on resume. */
   pausedAt?: string | null
   /**
+   * Why it is paused when no person paused it. `high_failure_rate`: at least
+   * 20 messages failed and they were half or more of the known outcomes.
+   * Null for a human pause; cleared on resume.
+   */
+  pauseReason?: "high_failure_rate" | null
+  /** Set once the owner resumed past a failure-rate pause; it won't pause for that again. */
+  failurePauseOff?: boolean
+  /**
    * Why the dispatcher auto-cancelled a scheduled campaign — nobody matched
    * its audience at send time. Null on a campaign a person cancelled; that
    * already has its own per-recipient reason.
@@ -4063,6 +4071,48 @@ export async function resumeCampaign(campaignId: string, accountId: string): Pro
   return apiRequest<Campaign>(CAMPAIGNS_ENDPOINTS.RESUME(campaignId), {
     method: "POST",
     body: JSON.stringify({ accountId }),
+  })
+}
+
+/**
+ * A campaign's failed messages, grouped by Meta's code. Biggest group first,
+ * failures Meta never answered ("Other errors", `code: null`) last.
+ */
+export interface CampaignFailureGroup {
+  code: number | null
+  category: string | null
+  label: string
+  hint: string
+  fixUrl: string | null
+  count: number
+  /** Whether a later send can work (billing fixed, throttle over...). */
+  resendable: boolean
+  /** How many of `count` can be resent now (131049 waits 24h after failing). */
+  readyCount: number
+  /** When the next waiting one becomes resendable. */
+  readyAt: string | null
+}
+
+export async function getCampaignFailures(
+  campaignId: string,
+  accountId: string
+): Promise<CampaignFailureGroup[]> {
+  return apiRequest<CampaignFailureGroup[]>(CAMPAIGNS_ENDPOINTS.FAILURES(campaignId, accountId))
+}
+
+/**
+ * Send again to the recipients that failed with `code`, on the same campaign:
+ * they go back to `pending` and a completed campaign runs again. 400 when the
+ * code isn't resendable, Meta is blocking the number, or none are ready.
+ */
+export async function resendCampaignFailures(
+  campaignId: string,
+  accountId: string,
+  code: number
+): Promise<{ resent: number; campaign: Campaign }> {
+  return apiRequest<{ resent: number; campaign: Campaign }>(CAMPAIGNS_ENDPOINTS.RESEND(campaignId), {
+    method: "POST",
+    body: JSON.stringify({ accountId, code }),
   })
 }
 
