@@ -24,10 +24,21 @@ export function isCampaignDeferred(campaign: Pick<Campaign, "status" | "deferred
 export function CampaignStatusBadge({
   status,
   deferredReason,
+  pauseReason,
 }: {
   status: CampaignStatus
   deferredReason?: Campaign["deferredReason"]
+  pauseReason?: Campaign["pauseReason"]
 }) {
+  // Paused by the failure-rate rule, not by a person: red, so it reads as a
+  // problem to look at rather than a choice someone made.
+  if (status === "paused" && pauseReason === "high_failure_rate") {
+    return (
+      <Badge className="bg-destructive-soft text-destructive hover:bg-destructive-soft">
+        Paused: most failing
+      </Badge>
+    )
+  }
   // A deferred campaign is still `running`, but showing a pulsing "Running"
   // badge for something that is sending nothing reads as a lie.
   // `insufficient_balance` can't be produced anymore (see isCampaignDeferred's

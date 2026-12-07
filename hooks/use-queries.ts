@@ -49,6 +49,7 @@ import {
   getCampaign,
   getCampaignAnalytics,
   listCampaignRecipients,
+  getCampaignFailures,
   getSegment,
   listSegmentContacts,
   listDripEnrollments,
@@ -124,6 +125,8 @@ export const queryKeys = {
   campaigns: (accountId: string) => ["campaigns", accountId] as const,
   campaignSeries: (accountId: string) => ["campaign-series", accountId] as const,
   campaign: (accountId: string, campaignId: string) => ["campaign", accountId, campaignId] as const,
+  campaignFailures: (accountId: string, campaignId: string) =>
+    ["campaign-failures", accountId, campaignId] as const,
   campaignAnalytics: (accountId: string, campaignId: string, interval: string) =>
     ["campaign-analytics", accountId, campaignId, interval] as const,
   campaignRecipients: (
@@ -654,6 +657,20 @@ export function useCampaignRecipients(
         offset: params.offset,
       }),
     enabled: Boolean(accountId && campaignId),
+    refetchInterval: refetchIntervalMs ?? false,
+  })
+}
+
+/** A campaign's failed messages grouped by Meta's code. */
+export function useCampaignFailures(
+  accountId: string | null | undefined,
+  campaignId: string | null | undefined,
+  { enabled = true, refetchIntervalMs }: { enabled?: boolean; refetchIntervalMs?: number | false } = {},
+) {
+  return useQuery({
+    queryKey: queryKeys.campaignFailures(accountId ?? "", campaignId ?? ""),
+    queryFn: () => getCampaignFailures(campaignId as string, accountId as string),
+    enabled: Boolean(accountId && campaignId) && enabled,
     refetchInterval: refetchIntervalMs ?? false,
   })
 }

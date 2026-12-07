@@ -542,6 +542,11 @@ export const CAMPAIGNS_ENDPOINTS = {
   /** Back to `running` if it had started, else `scheduled`. Only from `paused`. */
   RESUME: (campaignId: string) => `${API_BASE_URL}/campaigns/${campaignId}/resume`,
   CANCEL: (campaignId: string) => `${API_BASE_URL}/campaigns/${campaignId}/cancel`,
+  /** GET — failed messages grouped by Meta's code, with what can be resent. */
+  FAILURES: (campaignId: string, accountId: string) =>
+    `${API_BASE_URL}/campaigns/${campaignId}/failures?accountId=${accountId}`,
+  /** POST { accountId, code } — send again to one resendable group. */
+  RESEND: (campaignId: string) => `${API_BASE_URL}/campaigns/${campaignId}/resend`,
   /** POST — who an audience would reach now, plus the tags those people carry. */
   AUDIENCE_PREVIEW: `${API_BASE_URL}/campaigns/audience-preview`,
 }

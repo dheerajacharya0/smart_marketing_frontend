@@ -273,7 +273,11 @@ function CampaignsPageInner() {
       card: "meta",
       sortValue: (c) => c.status,
       cell: (campaign) => (
-        <CampaignStatusBadge status={campaign.status} deferredReason={campaign.deferredReason} />
+        <CampaignStatusBadge
+          status={campaign.status}
+          deferredReason={campaign.deferredReason}
+          pauseReason={campaign.pauseReason}
+        />
       ),
     },
     {

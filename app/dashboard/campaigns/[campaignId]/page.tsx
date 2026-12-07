@@ -81,12 +81,19 @@ import {
   REPLY_BENCHMARK,
   rateInfoLines,
 } from "@/lib/benchmarks"
-import { useCampaign, useCampaignAnalytics, useCampaignRecipients, useIsPlatformAdmin } from "@/hooks/use-queries"
+import {
+  useCampaign,
+  useCampaignAnalytics,
+  useCampaignFailures,
+  useCampaignRecipients,
+  useIsPlatformAdmin,
+} from "@/hooks/use-queries"
 import { useActiveNumber } from "@/hooks/use-active-number"
 import { Explain } from "@/components/explain"
 import { formatMoney } from "@/lib/money"
 import { describeStoredRules } from "@/lib/audience-tags"
 import { CampaignTimelineChart } from "./campaign-timeline-chart"
+import { CampaignFailureGroups, FailurePauseBanner } from "./failure-groups"
 import { BroadcastLoader } from "@/components/broadcast-loader"
 
 const POLL_INTERVAL_MS = 5000
@@ -200,11 +207,18 @@ export default function CampaignDetailPage() {
       ? "Couldn't load your WhatsApp number"
       : null
 
+  // Only fetched once something failed; follows the campaign's polling.
+  const { data: failureGroups, refetch: refetchFailures } = useCampaignFailures(accountId, campaignId, {
+    enabled: (campaign?.failedCount ?? 0) > 0,
+    refetchIntervalMs: pollMs,
+  })
+
   const fetchAll = useCallback(() => {
     refetchCampaign()
     refetchAnalytics()
     refetchRecipients()
-  }, [refetchCampaign, refetchAnalytics, refetchRecipients])
+    if ((campaign?.failedCount ?? 0) > 0) refetchFailures()
+  }, [refetchCampaign, refetchAnalytics, refetchRecipients, refetchFailures, campaign?.failedCount])
 
   // The segment name behind the audience chip. Declared after the campaign
   // query because it reads `campaign.segmentId` — it used to sit above it, back
@@ -439,7 +453,11 @@ export default function CampaignDetailPage() {
           }`}
           actions={
             <>
-              <CampaignStatusBadge status={campaign.status} deferredReason={campaign.deferredReason} />
+              <CampaignStatusBadge
+                status={campaign.status}
+                deferredReason={campaign.deferredReason}
+                pauseReason={campaign.pauseReason}
+              />
               {/* A follow-up needs people the campaign reached; before the
                   first send there is nobody to follow up. */}
               {campaign.sentCount > 0 && (
@@ -533,6 +551,7 @@ export default function CampaignDetailPage() {
 
       {/* Why the counters below have stopped moving. Self-hiding. */}
       <CampaignDeferredBanner campaign={campaign} accountId={accountId} onResolved={() => refetchCampaign()} />
+      <FailurePauseBanner campaign={campaign} />
 
       <MetricRow>
         <MetricCard
@@ -726,6 +745,15 @@ export default function CampaignDetailPage() {
           </CardContent>
         </Card>
       </div>
+
+      {campaign.failedCount > 0 && (
+        <CampaignFailureGroups
+          campaign={campaign}
+          accountId={accountId}
+          groups={failureGroups}
+          onResent={fetchAll}
+        />
+      )}
 
       <Card>
         <CardHeader>
