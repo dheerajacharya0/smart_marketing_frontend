@@ -26,6 +26,7 @@ import {
   getMetaSpend,
   getTemplateSpend,
   getMetaPaymentStatus,
+  getWabaHealth,
   getUnreadTotal,
   listAlerts,
   listSupportTickets,
@@ -106,6 +107,7 @@ export const queryKeys = {
   adClicks: (accountId: string, adKey: string, days: number) =>
     ["ads", accountId, "clicks", adKey, days] as const,
   metaPaymentStatus: (accountId: string) => ["meta-payment-status", accountId] as const,
+  wabaHealth: (accountId: string) => ["waba-health", accountId] as const,
   alerts: (accountId: string) => ["alerts", accountId] as const,
   supportTickets: (accountId: string) => ["support-tickets", accountId] as const,
   adminDirectory: ["admin-directory"] as const,
@@ -344,6 +346,21 @@ export function useMetaPaymentStatus(accountId: string | null | undefined) {
   return useQuery({
     queryKey: queryKeys.metaPaymentStatus(accountId ?? ""),
     queryFn: () => getMetaPaymentStatus(accountId as string),
+    enabled: Boolean(accountId),
+    staleTime: 60 * 1000,
+    refetchOnWindowFocus: true,
+  })
+}
+
+/**
+ * Meta's health_status for every number on the account (stored reads, a few
+ * minutes old at most). Refetched on focus for the same reason as above: the
+ * fix happens in Meta's tab.
+ */
+export function useWabaHealth(accountId: string | null | undefined) {
+  return useQuery({
+    queryKey: queryKeys.wabaHealth(accountId ?? ""),
+    queryFn: () => getWabaHealth(accountId as string),
     enabled: Boolean(accountId),
     staleTime: 60 * 1000,
     refetchOnWindowFocus: true,

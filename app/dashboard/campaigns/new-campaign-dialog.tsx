@@ -18,6 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { MetaHealthBanner } from "@/components/meta-health-banner"
 import { Separator } from "@/components/ui/separator"
 import { Switch } from "@/components/ui/switch"
 import { TemplateHeaderMediaField } from "@/components/template-header-media-field"
@@ -658,6 +659,14 @@ export function NewCampaignDialog({
             Step {step + 1} of {STEPS.length}: {STEPS[step]}
           </DialogDescription>
         </DialogHeader>
+
+        {/* Before the customer builds a campaign Meta would refuse: the backend
+            also refuses to send it now, with the same reason. */}
+        <MetaHealthBanner
+          accountId={context.accountId}
+          phoneNumberId={context.phoneNumberId}
+          showLimited
+        />
 
         {/* Step indicator */}
         <div className="flex items-center gap-1">

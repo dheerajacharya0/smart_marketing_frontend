@@ -25,6 +25,7 @@ import { LoadFailed } from "@/components/load-failed"
 import { AnimatedNumber } from "@/components/ui/animated-number"
 import { AuroraBackdrop } from "@/components/ui/surface"
 import { SetupChecklist } from "@/components/setup-checklist"
+import { MetaHealthBanner } from "@/components/meta-health-banner"
 import { FirstRunWelcome } from "@/components/onboarding/first-run-welcome"
 import { MetaSpendCard } from "@/components/billing/meta-spend-card"
 import { TemplateSpendCard } from "@/components/billing/template-spend-card"
@@ -448,6 +449,11 @@ export default function DashboardPage() {
           brand-new account and flash "0 of 7 done" at an established one. */}
       {/* Setup is the owner's or an admin's job; an agent can't act on most
           of its steps (Meta payment, number registration, plan). */}
+      {/* Meta blocking a number (no payment method, account locked) stops
+          every campaign; say so before anything else. Everyone sees it: an
+          agent's sends fail too, and they can tell the owner. */}
+      {accountResolved && <MetaHealthBanner accountId={accountId} />}
+
       {accountResolved && can("manager") && <SetupChecklist accountId={accountId} />}
 
       {/* ---------------- Key metrics ----------------
