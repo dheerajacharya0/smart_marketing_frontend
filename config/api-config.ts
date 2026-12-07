@@ -179,6 +179,9 @@ export const FACEBOOK_ENDPOINTS = {
   // at Meta but the customer's own Facebook business doesn't list it.
   ADMIN_ORPHANED_ACCOUNTS: `${API_BASE_URL}/business/orphaned-whatsapp-accounts`,
   ADMIN_DIRECTORY: `${API_BASE_URL}/business/admin/directory`,
+  /** GET — what one account's saved Facebook token can do (never the token itself). */
+  ADMIN_TOKEN_SCOPES: (accountId: string) =>
+    `${API_BASE_URL}/business/admin/token-scopes?${new URLSearchParams({ accountId }).toString()}`,
   ADMIN_ACCOUNT_SEARCH: (q: string) =>
     `${API_BASE_URL}/business/admin/accounts?${new URLSearchParams({ q }).toString()}`,
   ADMIN_ORPHANED_WABA_NUMBERS: (wabaId: string) =>

@@ -10,6 +10,7 @@ import {
   getFacebookAccounts,
   getFacebookBusinessManagers,
   isFacebookReconnectError,
+  isBusinessListingRefused,
   setWhatsappBusinessDetails,
   syncBusiness,
 } from "@/services/api"
@@ -97,11 +98,17 @@ function BusinessSelectionPage({ params }: { params: Promise<{ wabaId: string }>
   // something "Try again" can fix — only a fresh Facebook login can.
   const needsReconnect =
     isFacebookReconnectError(loadError) || (loginExpired && !isLoading && businesses.length === 0)
+  // Meta won't list businesses for our app yet (business_management still at
+  // Standard Access) and the login granted no WhatsApp account to work from.
+  // Reconnecting doesn't change that; the number check below does.
+  const listingRefused = isBusinessListingRefused(loadError)
   const readError =
     loadError || needsReconnect
     ? needsReconnect
       ? "Your Facebook connection has expired, so we can't read your businesses. Reconnect Facebook to continue."
-      : "We couldn't load your businesses from Facebook."
+      : listingRefused
+        ? "Meta isn't letting Converszio list the businesses on this Facebook login yet, so we can't show them here. Your connection is fine. If your number is already set up on WhatsApp, use \"Check your number\" below."
+        : "We couldn't load your businesses from Facebook."
     : null
   const [saveError, setSaveError] = useState<string | null>(null)
 
@@ -151,7 +158,13 @@ function BusinessSelectionPage({ params }: { params: Promise<{ wabaId: string }>
           // to Facebook to create a Business Manager they already have.
           <StatusNote
             tone="error"
-            title={needsReconnect ? "Facebook connection expired" : "Couldn't load businesses"}
+            title={
+              needsReconnect
+                ? "Facebook connection expired"
+                : listingRefused
+                  ? "Meta won't list your businesses yet"
+                  : "Couldn't load businesses"
+            }
             action={
               needsReconnect ? (
                 <ConnectWhatsAppButton
@@ -176,9 +189,9 @@ function BusinessSelectionPage({ params }: { params: Promise<{ wabaId: string }>
         ) : null}
 
         {/* Reconnecting fixes an expired login, but not the
-            business_management Standard Access gap (Meta Graph error 100) —
-            that reads as the same "expired" message above but a fresh login
-            hits the same wall. This is the way out until App Review clears:
+            business_management Standard Access gap (Meta Graph error 100,
+            shown above as "Meta won't list your businesses yet") — a fresh
+            login hits the same wall. This is the way out until App Review clears:
             already finished on Meta's side, so prove it with the number's
             own OTP instead of Facebook discovery. */}
         {readError && !isLoading ? (
