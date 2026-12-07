@@ -37,3 +37,23 @@ export function isNumberRegistered(
   if (typeof metaDetails?.platform_type === "string") return metaDetails.platform_type === "CLOUD_API"
   return isNumberConnectedHere(phoneNumberId, ourNumbers)
 }
+
+/**
+ * The other login (account) this number is already connected under, if any.
+ * The signed-in user can hold several Facebook logins; step 2 only lists the
+ * current one's rows, so a number connected under another login read as "not
+ * connected here" — and finishing setup would move its row to this login,
+ * away from the chats and campaigns that live under the other one.
+ */
+export function findOtherHolder<T extends { id: string; name?: string | null }>(
+  phoneNumberId: string | null | undefined,
+  currentAccountId: string,
+  others: { account: T; numbers: Pick<WhatsappPhoneNumber, "phoneNumberId" | "status">[] | null | undefined }[]
+): T | null {
+  if (!phoneNumberId) return null
+  for (const { account, numbers } of others) {
+    if (account.id === currentAccountId) continue
+    if (isNumberConnectedHere(phoneNumberId, numbers)) return account
+  }
+  return null
+}

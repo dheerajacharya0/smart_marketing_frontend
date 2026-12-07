@@ -26,6 +26,7 @@ import {
   isFacebookReconnectError,
   isPlanLimitError,
   linkWhatsappPhone,
+  listWhatsappPhoneNumbers,
   type WhatsappBusinessAccountItem,
   registerWhatsappPhone,
   addWhatsappPhoneNumber,
@@ -33,8 +34,9 @@ import {
   subscribeWhatsappWaba,
   verifyWhatsappCode,
 } from "@/services/api"
-import { useWhatsappPhoneNumbers } from "@/hooks/use-queries"
-import { isNumberConnectedHere, isNumberRegistered } from "@/lib/onboarding-registration"
+import { useQueries } from "@tanstack/react-query"
+import { queryKeys, useFacebookAccounts, useWhatsappPhoneNumbers } from "@/hooks/use-queries"
+import { findOtherHolder, isNumberConnectedHere, isNumberRegistered } from "@/lib/onboarding-registration"
 import { phoneDetailRows } from "@/lib/phone-details"
 import { optionKey, wabaNumberOptions } from "@/lib/waba-number-options"
 import { cn } from "@/lib/utils"
@@ -129,6 +131,27 @@ export default function WABASelectionPage({ params }: { params: Promise<{ wabaId
   // Our own rows for this account's numbers, to tell a number we already
   // registered from one that still needs it.
   const { data: ourNumbers } = useWhatsappPhoneNumbers(unwrappedParams.wabaId)
+
+  // The same rows for the user's other logins: a number connected under one
+  // of them is connected, just not under this login — see findOtherHolder.
+  const { data: allAccounts, isPending: accountsPending } = useFacebookAccounts()
+  const otherAccounts = useMemo(
+    () => (allAccounts ?? []).filter((a) => a.id !== unwrappedParams.wabaId),
+    [allAccounts, unwrappedParams.wabaId]
+  )
+  const otherNumbers = useQueries({
+    queries: otherAccounts.map((a) => ({
+      queryKey: queryKeys.phoneNumbers(a.id),
+      queryFn: () => listWhatsappPhoneNumbers(a.id),
+      staleTime: 60 * 1000,
+    })),
+  })
+  const otherHolders = otherAccounts.map((account, i) => ({ account, numbers: otherNumbers[i]?.data }))
+  // Until those rows are in, Finish could still move a number held elsewhere.
+  // A failed read doesn't hold the page: it falls back to this login's rows.
+  const othersLoading = accountsPending || otherNumbers.some((q) => q.isPending)
+  const otherHolderOf = (phoneNumberId: string | null | undefined) =>
+    findOtherHolder(phoneNumberId, unwrappedParams.wabaId, otherHolders)
 
   const handleWabaSelection = (wabaItem: WhatsappBusinessAccountItem) => {
     // Clicking the WABA that is already picked used to start it over, which
@@ -313,7 +336,14 @@ export default function WABASelectionPage({ params }: { params: Promise<{ wabaId
     !newPhoneNumberId && isNumberRegistered(selectedWaba?.details?.id, selectedWaba?.details, ourNumbers)
   // Registered with Meta is not the same as connected here — see isNumberConnectedHere.
   const alreadyConnectedHere = alreadyRegistered && isNumberConnectedHere(selectedWaba?.details?.id, ourNumbers)
-  const canContinue = Boolean(selectedWaba) && (isRegistered || alreadyRegistered)
+  // Live at Meta and connected under the user's other login. Finishing here
+  // would move the number's row to this login (the backend re-points an
+  // existing row), so its chats and campaigns would stay behind — not offered.
+  // Only when Meta has it live: a number Meta dropped needs its PIN again
+  // whichever login it's under, and that flow stays as it was.
+  const heldElsewhere =
+    alreadyRegistered && !isRegistered && !alreadyConnectedHere ? otherHolderOf(selectedWaba?.details?.id) : null
+  const canContinue = Boolean(selectedWaba) && !heldElsewhere && (isRegistered || alreadyRegistered)
 
   const needsNewPhoneNumber = selectedWaba && !selectedWaba.details
   const needsVerification =
@@ -382,7 +412,11 @@ export default function WABASelectionPage({ params }: { params: Promise<{ wabaId
             {options.map((item) => {
               const selected = optionKey(selectedWaba) === optionKey(item)
               const registered = isNumberRegistered(item.details?.id, item.details, ourNumbers)
-              const connectedHere = isNumberConnectedHere(item.details?.id, ourNumbers)
+              // Same rule as heldElsewhere: another login's row counts only
+              // while Meta still has the number live.
+              const connectedHere =
+                isNumberConnectedHere(item.details?.id, ourNumbers) ||
+                (registered && Boolean(otherHolderOf(item.details?.id)))
               const details = phoneDetailRows(item.details).filter((r) => !SUMMARY_FIELDS.has(r.label))
               return (
                 <OptionCard
@@ -419,7 +453,23 @@ export default function WABASelectionPage({ params }: { params: Promise<{ wabaId
       {/* Meta's is_on_biz_app: this number is also live in the WhatsApp
           Business app. Connecting it here works, but in app mode — and the
           chat/contact import only comes with the app flow, so say where. */}
-      {selectedWaba?.details?.is_on_biz_app && !alreadyConnectedHere ? (
+      {heldElsewhere ? (
+        <StatusNote
+          tone="success"
+          title="Already connected"
+          action={
+            <Button asChild size="sm" variant="outline">
+              <Link href="/dashboard/whatsapp">Go to WhatsApp numbers</Link>
+            </Button>
+          }
+        >
+          This number is already connected, under the{" "}
+          {heldElsewhere.name ? <strong>{heldElsewhere.name}</strong> : "other"} account in your dashboard. Nothing to
+          set up here.
+        </StatusNote>
+      ) : null}
+
+      {selectedWaba?.details?.is_on_biz_app && !alreadyConnectedHere && !heldElsewhere ? (
         <StatusNote tone="info" title="This number is also on the WhatsApp Business app">
           It will connect alongside the app: your phone keeps working, and Meta limits sending to 20 messages a
           second. To also bring over your existing chats and contacts, connect it instead with{" "}
@@ -692,7 +742,11 @@ export default function WABASelectionPage({ params }: { params: Promise<{ wabaId
       <StepFooter
         backHref={GUIDED_SETUP_ENABLED ? `/dashboard/whatsapp/${unwrappedParams.wabaId}/step-1` : "/dashboard/whatsapp"}
       >
-        <Button className="w-full sm:w-auto" disabled={!canContinue || isActivating} onClick={() => activateAndFinish()}>
+        <Button
+          className="w-full sm:w-auto"
+          disabled={!canContinue || isActivating || othersLoading}
+          onClick={() => activateAndFinish()}
+        >
           {isActivating ? (
             <Busy>Activating…</Busy>
           ) : (
