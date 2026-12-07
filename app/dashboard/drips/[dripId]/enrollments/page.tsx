@@ -18,6 +18,7 @@ import { useActiveNumber } from "@/hooks/use-active-number"
 import { EmptyState } from "@/components/empty-state"
 import { DataTable, type Column } from "@/components/data-table"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+import { SendFailureCell } from "@/components/send-failure-cell"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -298,20 +299,16 @@ export default function DripEnrollmentsPage() {
       key: "issue",
       header: "Issue",
       cardLabel: "Issue",
-      className: "max-w-48 hide-on-lg",
-      cell: (e) =>
-        e.lastError ? (
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="block truncate text-sm text-destructive cursor-help">{e.lastError}</span>
-              </TooltipTrigger>
-              <TooltipContent className="max-w-sm whitespace-pre-wrap">{e.lastError}</TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-        ) : (
-          <span className="text-muted-foreground">-</span>
-        ),
+      className: "max-w-64 hide-on-lg",
+      cell: (e) => (
+        <SendFailureCell
+          error={e.lastError}
+          errorCode={e.lastErrorCode}
+          errorCategory={e.lastErrorCategory}
+          // Still active: a held or retrying step, not a final failure.
+          muted={e.status === "active"}
+        />
+      ),
     },
     {
       key: "actions",

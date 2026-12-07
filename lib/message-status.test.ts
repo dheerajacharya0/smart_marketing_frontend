@@ -159,7 +159,7 @@ describe("131042 and failure links", () => {
 
   it("explains 131042 in plain words without pasting Meta's URL", () => {
     const reason = failureReason({ code: 131042, details: taxDetails })
-    expect(reason).toMatch(/payment or tax details/)
+    expect(reason).toMatch(/payment method/)
     expect(reason).not.toMatch(/https:/)
   })
 

@@ -1,6 +1,7 @@
 import Cookies from "js-cookie" // If you use js-cookie, otherwise use document.cookie
 import { AUTH_ENDPOINTS, WEBHOOK_ENDPOINTS, LINKS_ENDPOINTS, ADS_ENDPOINTS, CONVERSIONS_ENDPOINTS, LEDGER_ENDPOINTS, INTEGRATIONS_ENDPOINTS, API_KEYS_ENDPOINTS, WHATSAPP_FLOWS_ENDPOINTS, FACEBOOK_ENDPOINTS, WHATSAPP_ENDPOINTS, CHAT_ENDPOINTS, AUTOMATION_ENDPOINTS, CONTACTS_ENDPOINTS, CAMPAIGNS_ENDPOINTS, CAMPAIGN_SERIES_ENDPOINTS, ANALYTICS_ENDPOINTS, SEGMENTS_ENDPOINTS, FLOWS_ENDPOINTS, TEAM_ENDPOINTS, DRIPS_ENDPOINTS, ALERTS_ENDPOINTS, SUPPORT_ENDPOINTS, BILLING_ENDPOINTS, ENTITLEMENTS_ENDPOINTS, PUSH_ENDPOINTS, CALL_ENDPOINTS } from "@/config/api-config"
 import type { TemplateComponent } from "@/lib/whatsapp-template"
+import type { MetaErrorCategory } from "@/lib/meta-errors"
 import { isPushActive, setPushActive } from "@/lib/push-state"
 import { clearCachedMedia } from "@/lib/media-device-cache"
 
@@ -2832,6 +2833,9 @@ export interface DripEnrollment {
   exitReason?: DripExitReason | null
   exitedAt?: string | null
   lastError: string | null
+  /** Meta's code for `lastError`, and its category (lib/meta-errors.ts). */
+  lastErrorCode?: number | null
+  lastErrorCategory?: MetaErrorCategory | null
   createdAt: string
   updatedAt: string
 }
@@ -3482,6 +3486,9 @@ export interface CampaignRecipient {
   contactName: string | null
   status: CampaignRecipientStatus
   error: string | null
+  /** Meta's code for `error`, and its category (lib/meta-errors.ts). */
+  errorCode?: number | null
+  errorCategory?: MetaErrorCategory | null
   attempts: number
   sentAt: string | null
   deliveredAt: string | null
