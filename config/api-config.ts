@@ -414,6 +414,7 @@ export const CONTACTS_ENDPOINTS = {
   },
   OPT_IN: (contactId: string) => `${API_BASE_URL}/contacts/${contactId}/opt-in`,
   OPT_OUT: (contactId: string) => `${API_BASE_URL}/contacts/${contactId}/opt-out`,
+  REACHABLE: (contactId: string) => `${API_BASE_URL}/contacts/${contactId}/reachable`,
   IMPORT: `${API_BASE_URL}/contacts/import`,
 }
 

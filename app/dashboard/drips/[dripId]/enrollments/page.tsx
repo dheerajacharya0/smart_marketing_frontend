@@ -87,6 +87,7 @@ const EXIT_REASON_LABELS: Record<DripExitReason, string> = {
   tag_removed: "A tag was removed",
   opted_out: "They opted out",
   contact_deleted: "Contact deleted",
+  unreachable: "Not reachable on WhatsApp",
   sequence_inactive: "Sequence turned off",
   send_failed: "A message failed",
 }
@@ -96,6 +97,7 @@ const EXIT_REASON_TONE: Partial<Record<DripExitReason, string>> = {
   button_clicked: "text-success",
   opted_out: "text-destructive",
   send_failed: "text-destructive",
+  unreachable: "text-destructive",
 }
 
 function relativeTime(iso: string): string {

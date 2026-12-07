@@ -2832,6 +2832,7 @@ export type DripExitReason =
   | "tag_removed"
   | "opted_out"
   | "contact_deleted"
+  | "unreachable"
   | "sequence_inactive"
   | "send_failed"
 
@@ -4084,6 +4085,13 @@ export interface Contact {
   optedInAt: string | null
   optedOutAt: string | null
   optInSource: string | null
+  /**
+   * Meta 131026 ("not reachable on WhatsApp") failures in a row. From
+   * UNREACHABLE_AFTER on, campaigns and drips skip the contact until a message
+   * gets through, they write in, or someone tries again (markContactReachable).
+   */
+  undeliverableCount?: number
+  undeliverableAt?: string | null
   createdAt: string
   updatedAt: string
 }
@@ -4249,6 +4257,14 @@ export async function optInContact(
   return apiRequest<Contact>(CONTACTS_ENDPOINTS.OPT_IN(contactId), {
     method: "POST",
     body: JSON.stringify({ accountId, source }),
+  })
+}
+
+/** "Try again": let campaigns and drips reach a contact marked not reachable. */
+export async function markContactReachable(contactId: string, accountId: string): Promise<Contact> {
+  return apiRequest<Contact>(CONTACTS_ENDPOINTS.REACHABLE(contactId), {
+    method: "POST",
+    body: JSON.stringify({ accountId }),
   })
 }
 
@@ -4907,6 +4923,8 @@ export interface CampaignAudiencePreview {
   tags: { tag: string; count: number }[]
   /** Per requested attribute: how many of those people have no value for it. */
   missingAttributes?: Record<string, number>
+  /** Of `total`, how many the send skips as not reachable on WhatsApp. */
+  unreachable?: number
 }
 
 /** Same audience query the send uses, so the count is the count messaged. */

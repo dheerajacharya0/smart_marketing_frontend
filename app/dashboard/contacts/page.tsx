@@ -11,6 +11,7 @@ import {
   MoreHorizontal,
   Pencil,
   Plus,
+  RotateCcw,
   Search,
   Trash2,
   ShieldCheck,
@@ -57,6 +58,7 @@ import {
   deleteContact,
   optInContact,
   optOutContact,
+  markContactReachable,
   type Contact,
   type ContactTag,
 } from "@/services/api"
@@ -68,6 +70,8 @@ import { CONTACTS_PAGE_SIZE, useContacts } from "@/hooks/use-queries"
 import { contactsInsight, type ContactsInsightInput } from "@/lib/insights"
 import { CONSENT_STATE_LABELS, consentState, optStatusTooltip, optedOutViaStop } from "@/lib/contact-consent"
 import { ConsentBadge } from "@/components/contacts/consent-badge"
+import { UnreachableBadge } from "@/components/contacts/unreachable-badge"
+import { isUnreachable, unreachableExplanation } from "@/lib/contact-reachability"
 import { cn } from "@/lib/utils"
 import { ContactFormDialog } from "./contact-form-dialog"
 import { BulkTagDialog } from "@/components/contacts/bulk-tag-dialog"
@@ -292,6 +296,22 @@ export default function ContactsPage() {
     }
   }
 
+  // "Try again" on a contact Meta couldn't reach: campaigns and drips include
+  // them again; two more failures mark them again.
+  const handleMarkReachable = async (contact: Contact) => {
+    if (!accountId) return
+    setBusyContactId(contact.id)
+    try {
+      await markContactReachable(contact.id, accountId)
+      toast.success(`${contact.name || contact.waId} will be included in campaigns again`)
+      fetchContacts()
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Couldn't update the contact"))
+    } finally {
+      setBusyContactId(null)
+    }
+  }
+
   const handleToggleOptIn = (contact: Contact) => {
     // STOP unsubscribes need an explicit consent confirmation before re-opt-in
     if (optedOutViaStop(contact)) {
@@ -376,7 +396,12 @@ export default function ContactsPage() {
       cell: (contact) => <span className="font-mono text-sm">{formatPhone(contact.waId)}</span>,
       // An unnamed contact's title is already the number; don't say it twice.
       cardCell: (contact) =>
-        contact.name ? <span className="font-mono">{formatPhone(contact.waId)}</span> : null,
+        contact.name || isUnreachable(contact) ? (
+          <span className="inline-flex flex-wrap items-center gap-2">
+            {contact.name && <span className="font-mono">{formatPhone(contact.waId)}</span>}
+            <UnreachableBadge contact={contact} />
+          </span>
+        ) : null,
     },
     {
       key: "tags",
@@ -426,6 +451,16 @@ export default function ContactsPage() {
             </TooltipTrigger>
             <TooltipContent>{optStatusTooltip(contact)}</TooltipContent>
           </Tooltip>
+          {isUnreachable(contact) && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="ml-1 inline-flex cursor-help">
+                  <UnreachableBadge contact={contact} />
+                </span>
+              </TooltipTrigger>
+              <TooltipContent className="max-w-xs">{unreachableExplanation(contact)}</TooltipContent>
+            </Tooltip>
+          )}
         </TooltipProvider>
       ),
     },
@@ -543,6 +578,12 @@ export default function ContactsPage() {
               )}
               {optedOutViaStop(contact) ? "Opted out by STOP" : contact.optedIn ? "Opt out" : "Opt in"}
             </DropdownMenuItem>
+            {isUnreachable(contact) && (
+              <DropdownMenuItem onSelect={() => handleMarkReachable(contact)}>
+                <RotateCcw className="mr-2 h-4 w-4" />
+                Include in campaigns again
+              </DropdownMenuItem>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem
               className="text-destructive focus:text-destructive"

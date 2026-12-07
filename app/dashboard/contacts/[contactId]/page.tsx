@@ -26,6 +26,7 @@ import {
 } from "@/lib/contact-consent"
 import { ContactTimeline } from "./contact-timeline"
 import { ContactActivity } from "./contact-activity"
+import { ReachabilityCard } from "./reachability-card"
 
 /**
  * Contact profile — one page holding everything the product actually knows
@@ -131,6 +132,8 @@ export default function ContactProfilePage({
 
       <div className="grid gap-6 md:grid-cols-3">
         <div className="space-y-6 md:col-span-1">
+          <ReachabilityCard contact={person} accountId={accountId} />
+
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
