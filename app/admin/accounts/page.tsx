@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { AdminNav } from "@/components/admin/admin-nav"
+import { TokenCheck } from "@/components/admin/token-check"
 import { useAdminDirectory } from "@/hooks/use-queries"
 import { getErrorMessage, getErrorStatus } from "@/lib/errors"
 import type { AdminDirectory, AdminDirectoryAccount } from "@/services/api"
@@ -78,6 +79,7 @@ function AccountCard({ account }: { account: AdminDirectoryAccount }) {
           </div>
         </div>
         <p className="font-mono text-[11px] text-muted-foreground">{account.accountId}</p>
+        {account.facebookConnected && <TokenCheck accountId={account.accountId} />}
         {account.members.length > 0 && (
           <p className="break-all text-xs text-muted-foreground">
             Teammates:{" "}

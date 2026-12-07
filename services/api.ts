@@ -145,8 +145,20 @@ export function isFacebookReconnectError(error: unknown): boolean {
   return (
     error instanceof ApiError &&
     (error.code === "FACEBOOK_NOT_LINKED" ||
-      error.code === "FACEBOOK_PERMISSION_MISSING")
+      error.code === "FACEBOOK_PERMISSION_MISSING") &&
+    !isBusinessListingRefused(error)
   )
+}
+
+/**
+ * Meta refused to list this login's Facebook businesses (code 100 on
+ * /me/businesses): our app's business_management permission is still at
+ * Standard Access, and the backend found no WhatsApp accounts granted to the
+ * login to fall back on. Not a reconnect case: a fresh login hits the same
+ * wall, so this is kept out of isFacebookReconnectError.
+ */
+export function isBusinessListingRefused(error: unknown): boolean {
+  return error instanceof ApiError && error.code === "FACEBOOK_PERMISSION_MISSING" && error.metaCode === 100
 }
 
 /**
@@ -1474,6 +1486,44 @@ export interface AdminDirectory {
   usersWithoutAccount: { userId: string; email: string; name: string | null; emailVerified: boolean }[]
   /** A list hit its cap; the page must not look complete. */
   truncated: boolean
+}
+
+/** One permission this app relies on, and whether the account's token has it. */
+export interface AdminTokenPermission {
+  scope: string
+  usedFor: string
+  granted: boolean
+  /** Ids the grant is limited to (WABAs, businesses), when Meta says. */
+  targetIds: string[]
+}
+
+/**
+ * Meta's debug_token on an account's saved Facebook token, for the admin
+ * accounts page. The token itself is never sent.
+ */
+export type AdminTokenScopes = {
+  accountId: string
+  accountName: string | null
+  needsReauth: boolean
+} & (
+  | {
+      checked: true
+      valid: boolean
+      /** Issued to this app. */
+      appMatches: boolean
+      /** USER, SYSTEM_USER, PAGE… */
+      tokenType: string | null
+      /** Null when Meta says it never expires. */
+      expiresAt: string | null
+      permissions: AdminTokenPermission[]
+      allScopes: string[]
+    }
+  | { checked: false; reason: "no_token" | "app_not_configured" | "meta_error" }
+)
+
+/** Platform admin only. */
+export async function getAdminTokenScopes(accountId: string): Promise<AdminTokenScopes> {
+  return apiRequest<AdminTokenScopes>(FACEBOOK_ENDPOINTS.ADMIN_TOKEN_SCOPES(accountId))
 }
 
 /** Every account with owner and numbers, plus signups with no account. Admin only. */
