@@ -115,6 +115,58 @@ describe("MetaHealthBanner", () => {
     expect(container.textContent).toBe("")
   })
 
+  // 2026-12-09: the customer's Facebook login had partial access and Meta
+  // only said "Access required". Explain it, and let them hand it to an admin.
+  it("explains admin access and offers a message for the admin", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.assign(navigator, { clipboard: { writeText } })
+    getWabaHealth.mockResolvedValue([
+      { ...blocked, wabaId: "4518286741721149", wabaName: "DieVision - The Dievision Infotech", businessId: "375823601592104", businessName: "DieVision" },
+    ])
+    render(wrap(<MetaHealthBanner accountId="acc-1" />))
+
+    expect(await screen.findByText(/Facebook and Instagram logins count as different people/)).toBeTruthy()
+    expect(screen.getByText("How to get access")).toBeTruthy()
+
+    const wa = screen.getByRole("link", { name: /Send on WhatsApp/ }).getAttribute("href") ?? ""
+    const text = decodeURIComponent(wa.replace("https://wa.me/?text=", ""))
+    expect(text).toContain("Meta is blocking WhatsApp messages from +91 63512 71292")
+    expect(text).toContain("DieVision - The Dievision Infotech (ID 4518286741721149)")
+    expect(text).toContain("1. No working payment method: https://business.facebook.com/billing_hub/payment_settings/?asset_id=4518286741721149")
+    expect(text).toContain("2. Business not verified: https://business.facebook.com/latest/settings/security_center/?business_id=375823601592104")
+
+    fireEvent.click(screen.getByRole("button", { name: /Copy message for my admin/ }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(text))
+  })
+
+  it("offers no admin help when nothing needs an admin", async () => {
+    getWabaHealth.mockResolvedValue([
+      {
+        ...blocked,
+        // Clears by itself: no admin to ask, even with a link to WhatsApp Manager.
+        problems: [
+          {
+            ...blocked.problems[0],
+            code: 368,
+            category: "account",
+            fixUrl: "https://business.facebook.com/wa/manage/home/",
+          },
+        ],
+      },
+    ])
+    render(wrap(<MetaHealthBanner accountId="acc-1" />))
+    await screen.findByText("Meta is blocking messages from +91 63512 71292")
+    expect(screen.queryByText(/Copy message for my admin/)).toBeNull()
+  })
+
+  it("keeps a LIMITED number free of admin help", async () => {
+    getWabaHealth.mockResolvedValue([limited])
+    render(wrap(<MetaHealthBanner accountId="acc-1" showLimited />))
+    await screen.findByText("Meta is limiting messages from +91 63535 72410")
+    expect(screen.getByText("Business not verified")).toBeTruthy()
+    expect(screen.queryByText(/Copy message for my admin/)).toBeNull()
+  })
+
   it("shows LIMITED numbers only where asked to", async () => {
     getWabaHealth.mockResolvedValue([limited])
     const { container } = render(wrap(<MetaHealthBanner accountId="acc-1" />))

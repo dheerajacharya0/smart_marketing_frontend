@@ -9,6 +9,8 @@ import { checkMetaPaymentNow } from "@/lib/meta-payment-check"
 import { queryKeys, useWabaHealth } from "@/hooks/use-queries"
 import { getErrorMessage } from "@/lib/errors"
 import { META_BILLING_URL, metaFixUrl } from "@/lib/meta-errors"
+import { adminMessage } from "@/lib/meta-admin-message"
+import { MetaAdminHelp } from "@/components/meta-admin-help"
 
 const COPY = {
   campaign: {
@@ -38,17 +40,22 @@ export function MetaBillingHoldBanner({
   subject,
   accountId,
   wabaId,
+  phoneNumberId,
   onResolved,
 }: {
   subject: keyof typeof COPY
   accountId?: string | null
   /** The sender's WhatsApp Business account: the link opens its billing, not the last one used. */
   wabaId?: string | null
+  /** The sender, so the message for the admin names the right number. */
+  phoneNumberId?: string | null
   onResolved?: () => void
 }) {
   const copy = COPY[subject]
   const health = useWabaHealth(accountId)
   const known = health.data?.find((n) => n.wabaId === wabaId)
+  // Only the sender itself: another number on the same WABA isn't the one held.
+  const sender = phoneNumberId ? health.data?.find((n) => n.phoneNumberId === phoneNumberId) : undefined
   const billingUrl = metaFixUrl(META_BILLING_URL, { wabaId, businessId: known?.businessId })
   const accountName = wabaId ? (known?.wabaName ? `${known.wabaName} (ID ${wabaId})` : `ID ${wabaId}`) : null
   const queryClient = useQueryClient()
@@ -105,6 +112,15 @@ export function MetaBillingHoldBanner({
             </Button>
           )}
         </div>
+        <MetaAdminHelp
+          message={adminMessage({
+            number: sender?.displayPhoneNumber ?? "our WhatsApp number",
+            wabaId,
+            wabaName: known?.wabaName,
+            businessName: known?.businessName,
+            fixes: [{ label: "Add a working payment method (and tax details)", url: billingUrl ?? META_BILLING_URL }],
+          })}
+        />
       </AlertDescription>
     </Alert>
   )
