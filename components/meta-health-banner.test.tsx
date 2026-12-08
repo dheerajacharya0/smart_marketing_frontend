@@ -76,9 +76,35 @@ describe("MetaHealthBanner", () => {
     expect(screen.getByText("Business not verified")).toBeTruthy()
     expect(screen.getByText("Your display name has not been approved yet.")).toBeTruthy()
     const links = screen.getAllByRole("link", { name: /Fix in Meta/ })
-    expect(links[0].getAttribute("href")).toBe("https://business.facebook.com/billing_hub/")
+    // No usable account id here: Meta's generic list, never the bare hub.
+    expect(links[0].getAttribute("href")).toBe("https://business.facebook.com/billing_hub/accounts")
     expect(links[0].getAttribute("rel")).toContain("noopener")
     expect(screen.queryByText(/\+91 63535 72410/)).toBeNull()
+  })
+
+  // 2026-12-08: DieVision has two WhatsApp Business accounts and the card
+  // went on the other one. Name the account and open its own pages.
+  it("names the WhatsApp Business account and links to its own pages", async () => {
+    getWabaHealth.mockResolvedValue([
+      {
+        ...blocked,
+        wabaId: "4518286741721149",
+        wabaName: "DieVision - The Dievision Infotech",
+        businessId: "375823601592104",
+        businessName: "DieVision",
+      },
+    ])
+    render(wrap(<MetaHealthBanner accountId="acc-1" />))
+
+    expect(await screen.findByText("DieVision - The Dievision Infotech (ID 4518286741721149)")).toBeTruthy()
+    expect(screen.getByText(/in business DieVision/)).toBeTruthy()
+    const [billing, security] = screen.getAllByRole("link", { name: /Fix in Meta/ })
+    expect(billing.getAttribute("href")).toBe(
+      "https://business.facebook.com/billing_hub/payment_settings/?asset_id=4518286741721149&business_id=375823601592104&placement=standalone"
+    )
+    expect(security.getAttribute("href")).toBe(
+      "https://business.facebook.com/latest/settings/security_center/?business_id=375823601592104"
+    )
   })
 
   // An unread or healthy number must never look broken.

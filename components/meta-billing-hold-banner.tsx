@@ -6,11 +6,9 @@ import { AlertTriangle, ExternalLink } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { checkMetaPaymentNow } from "@/lib/meta-payment-check"
-import { queryKeys } from "@/hooks/use-queries"
+import { queryKeys, useWabaHealth } from "@/hooks/use-queries"
 import { getErrorMessage } from "@/lib/errors"
-
-/** Where the WhatsApp Business account's card and tax details are managed. */
-export const META_BILLING_URL = "https://business.facebook.com/billing_hub/accounts"
+import { META_BILLING_URL, metaFixUrl } from "@/lib/meta-errors"
 
 const COPY = {
   campaign: {
@@ -39,13 +37,20 @@ const COPY = {
 export function MetaBillingHoldBanner({
   subject,
   accountId,
+  wabaId,
   onResolved,
 }: {
   subject: keyof typeof COPY
   accountId?: string | null
+  /** The sender's WhatsApp Business account: the link opens its billing, not the last one used. */
+  wabaId?: string | null
   onResolved?: () => void
 }) {
   const copy = COPY[subject]
+  const health = useWabaHealth(accountId)
+  const known = health.data?.find((n) => n.wabaId === wabaId)
+  const billingUrl = metaFixUrl(META_BILLING_URL, { wabaId, businessId: known?.businessId })
+  const accountName = wabaId ? (known?.wabaName ? `${known.wabaName} (ID ${wabaId})` : `ID ${wabaId}`) : null
   const queryClient = useQueryClient()
   const { mutate, isPending } = useMutation({
     mutationFn: () => checkMetaPaymentNow(accountId as string),
@@ -77,12 +82,19 @@ export function MetaBillingHoldBanner({
           dropped.
         </p>
         <p className="mt-2">
-          Complete them in Meta&apos;s billing settings. We check with Meta every few minutes and
+          Complete them in Meta&apos;s billing settings
+          {accountName && (
+            <>
+              {" "}
+              for WhatsApp Business account <span className="font-medium">{accountName}</span>
+            </>
+          )}
+          . Only a full admin of the Meta business can. We check with Meta every few minutes and
           resume by ourselves as soon as Meta allows it.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Button asChild size="sm" variant="outline">
-            <a href={META_BILLING_URL} target="_blank" rel="noopener noreferrer">
+            <a href={billingUrl} target="_blank" rel="noopener noreferrer">
               Open Meta billing
               <ExternalLink className="ml-1.5 h-3.5 w-3.5" aria-hidden />
             </a>

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { getWabaHealth, type WabaHealth } from "@/services/api"
 import { queryKeys, useWabaHealth } from "@/hooks/use-queries"
 import { getErrorMessage } from "@/lib/errors"
+import { metaFixUrl } from "@/lib/meta-errors"
 import { cn } from "@/lib/utils"
 
 /**
@@ -105,6 +106,14 @@ function NumberHealthAlert({
             cancelled, and replies to people who messaged you in the last 24 hours still go through.
           </p>
         )}
+        <p className="mt-2 text-xs">
+          This number is on WhatsApp Business account{" "}
+          <span className="font-medium">
+            {health.wabaName ? `${health.wabaName} (ID ${health.wabaId})` : `ID ${health.wabaId}`}
+          </span>
+          {health.businessName && <> in business {health.businessName}</>}. A business can have
+          more than one; the links below open this one.
+        </p>
         <ul className="mt-2 space-y-2">
           {problems.map((p, i) => (
             <li key={`${p.entity}-${p.code ?? i}`}>
@@ -113,7 +122,7 @@ function NumberHealthAlert({
               <span className="block">{p.hint}</span>
               {p.fixUrl && (
                 <a
-                  href={p.fixUrl}
+                  href={metaFixUrl(p.fixUrl, { wabaId: health.wabaId, businessId: health.businessId })}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 font-medium underline underline-offset-4"

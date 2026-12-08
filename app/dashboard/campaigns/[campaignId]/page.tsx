@@ -407,6 +407,7 @@ export default function CampaignDetailPage() {
           errorCode={r.errorCode}
           errorCategory={r.errorCategory}
           muted={r.status === "skipped" || r.status === "pending"}
+          wabaId={campaign?.wabaId}
         />
       ),
     },

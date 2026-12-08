@@ -8,10 +8,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { StatusNote, Busy } from "@/components/onboarding/onboarding-ui"
 import { getErrorMessage } from "@/lib/errors"
+import { META_PHONE_NUMBERS_URL, metaFixUrl } from "@/lib/meta-errors"
 import { disconnectWhatsappPhone } from "@/services/api"
-
-/** Meta's own page for deleting a number from WhatsApp altogether. */
-const WHATSAPP_MANAGER_NUMBERS = "https://business.facebook.com/wa/manage/phone-numbers/"
 
 /** What the person must type to confirm: the number's digits, else DISCONNECT. */
 export function disconnectConfirmation(phoneNumber: string | null | undefined): string {
@@ -39,6 +37,7 @@ export function DisconnectNumberDialog({
   phoneNumberId,
   label,
   phoneNumber,
+  wabaId,
   onDisconnected,
 }: {
   open: boolean
@@ -47,6 +46,8 @@ export function DisconnectNumberDialog({
   phoneNumberId: string
   label: string
   phoneNumber: string | null
+  /** Meta's own page for deleting a number from WhatsApp, on this number's WhatsApp Business account. */
+  wabaId?: string | null
   onDisconnected: () => void
 }) {
   const [typed, setTyped] = useState("")
@@ -123,7 +124,7 @@ export function DisconnectNumberDialog({
           <p className="text-xs text-muted-foreground">
             Want the number off WhatsApp entirely, for example to use it in the WhatsApp app again? Delete it in{" "}
             <a
-              href={WHATSAPP_MANAGER_NUMBERS}
+              href={metaFixUrl(META_PHONE_NUMBERS_URL, { wabaId })}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-0.5 font-medium text-primary underline-offset-4 hover:underline"

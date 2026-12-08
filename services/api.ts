@@ -617,6 +617,14 @@ export interface WabaHealth {
   phoneNumberId: string
   displayPhoneNumber: string | null
   wabaId: string
+  /**
+   * Meta's names for the WhatsApp Business account and its business, read
+   * once something is wrong (null before, or when Meta won't say). A business
+   * can own several WhatsApp Business accounts: say which one to fix.
+   */
+  wabaName?: string | null
+  businessId?: string | null
+  businessName?: string | null
   status: "AVAILABLE" | "LIMITED" | "BLOCKED" | null
   problems: WabaHealthProblem[]
   notes: string[]

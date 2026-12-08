@@ -52,7 +52,7 @@ export function CampaignDeferredBanner({
   onResolved,
 }: {
   campaign: Pick<Campaign, "status" | "deferredReason" | "deferredAt" | "deferredUntil" | "cancelReason"> &
-    Partial<Pick<Campaign, "phoneNumberId">>
+    Partial<Pick<Campaign, "phoneNumberId" | "wabaId">>
   /** Needed only for the Meta-payment hold's "I've fixed it" button. */
   accountId?: string | null
   /** Called after the customer says billing is fixed, to refetch the campaign. */
@@ -92,7 +92,14 @@ export function CampaignDeferredBanner({
   }
 
   if (campaign.deferredReason === "meta_payment") {
-    return <MetaBillingHoldBanner subject="campaign" accountId={accountId} onResolved={onResolved} />
+    return (
+      <MetaBillingHoldBanner
+        subject="campaign"
+        accountId={accountId}
+        wabaId={campaign.wabaId}
+        onResolved={onResolved}
+      />
+    )
   }
 
   if (campaign.deferredReason === "template_paused") {

@@ -73,11 +73,83 @@ export interface MetaErrorInfo {
   fixUrl?: string
 }
 
-export const META_BILLING_URL = "https://business.facebook.com/billing_hub/"
+/**
+ * Meta's pages, before metaFixUrl points them at one account. Without an
+ * account Business Suite opens whichever business and WhatsApp Business
+ * account the person last used, which is how a card ends up on the wrong
+ * one when a business has several.
+ */
+export const META_BILLING_URL = "https://business.facebook.com/billing_hub/accounts"
 export const META_SECURITY_CENTER_URL =
-  "https://business.facebook.com/settings/security"
+  "https://business.facebook.com/latest/settings/security_center/"
 export const META_WHATSAPP_MANAGER_URL =
   "https://business.facebook.com/wa/manage/home/"
+export const META_TEMPLATES_URL =
+  "https://business.facebook.com/wa/manage/message-templates/"
+export const META_PHONE_NUMBERS_URL =
+  "https://business.facebook.com/wa/manage/phone-numbers/"
+
+/** The Meta account a fix link should open. */
+export interface MetaAccountRef {
+  wabaId?: string | null
+  businessId?: string | null
+}
+
+/** Links stored before metaFixUrl existed (health rows keep their problems). */
+const LEGACY_URLS: Readonly<Record<string, string>> = {
+  "https://business.facebook.com/billing_hub/": META_BILLING_URL,
+  "https://business.facebook.com/settings/security": META_SECURITY_CENTER_URL,
+}
+
+/** Meta's ids are digits; anything else is dropped rather than put in a URL. */
+function metaId(v: string | null | undefined): string | null {
+  return v && /^\d{1,30}$/.test(v) ? v : null
+}
+
+function withQuery(base: string, params: [string, string | null][]): string {
+  const q = params
+    .filter((p): p is [string, string] => p[1] !== null)
+    .map(([k, v]) => `${k}=${v}`)
+    .join("&")
+  return q ? `${base}?${q}` : base
+}
+
+/**
+ * A catalogue link opened on one account: the WhatsApp Business account's
+ * own Billing & payments page, its WhatsApp Manager pages, or the business's
+ * Security Center. Any other link, an already-specific one included, comes
+ * back unchanged, so applying it twice is harmless.
+ */
+export function metaFixUrl(
+  url: string | null | undefined,
+  ref: MetaAccountRef = {}
+): string | undefined {
+  if (!url) return undefined
+  const base = LEGACY_URLS[url] ?? url
+  const waba = metaId(ref.wabaId)
+  const business = metaId(ref.businessId)
+  switch (base) {
+    case META_BILLING_URL:
+      return waba
+        ? withQuery("https://business.facebook.com/billing_hub/payment_settings/", [
+            ["asset_id", waba],
+            ["business_id", business],
+            ["placement", "standalone"],
+          ])
+        : base
+    case META_SECURITY_CENTER_URL:
+      return withQuery(base, [["business_id", business]])
+    case META_WHATSAPP_MANAGER_URL:
+    case META_TEMPLATES_URL:
+    case META_PHONE_NUMBERS_URL:
+      return withQuery(base, [
+        ["waba_id", waba],
+        ["business_id", business],
+      ])
+    default:
+      return base
+  }
+}
 
 type Entry = Omit<MetaErrorInfo, "code">
 
@@ -130,7 +202,7 @@ export const META_ERRORS: Readonly<Record<number, Entry>> = {
     handling: "hold_account",
     fixer: "customer_meta",
     label: "Meta billing problem",
-    hint: "Meta won't send paid messages until this WhatsApp Business account has a working payment method (and tax details). Add one in Meta's Billing & payments for this exact account, then send again.",
+    hint: "Meta won't send paid messages until this WhatsApp Business account has a working payment method (and tax details). Add one in Meta's Billing & payments for this exact account, then send again. Only a full admin of the Meta business can.",
     fixUrl: META_BILLING_URL,
   },
   141006: {
@@ -138,7 +210,7 @@ export const META_ERRORS: Readonly<Record<number, Entry>> = {
     handling: "hold_account",
     fixer: "customer_meta",
     label: "No working payment method",
-    hint: "Meta has blocked business-initiated messages: this WhatsApp Business account's payment method has a problem. Add a new one in Meta's Billing & payments.",
+    hint: "Meta has blocked business-initiated messages: this WhatsApp Business account has no working payment method (none added, or the card was declined). Add a card in Meta's Billing & payments for this exact account. Only a full admin of the Meta business can.",
     fixUrl: META_BILLING_URL,
   },
 
@@ -156,7 +228,7 @@ export const META_ERRORS: Readonly<Record<number, Entry>> = {
     handling: "retry",
     fixer: "customer_meta",
     label: "Business not verified",
-    hint: "The business hasn't passed Meta's business verification, which keeps sending limited. Start or finish it in Security Center.",
+    hint: "The business hasn't passed Meta's business verification, which keeps sending limited. A full admin of the Meta business can start or finish it in Security Center.",
     fixUrl: META_SECURITY_CENTER_URL,
   },
   368: {
@@ -195,7 +267,7 @@ export const META_ERRORS: Readonly<Record<number, Entry>> = {
     fixer: "time",
     label: "Template paused",
     hint: "Meta paused this template for low quality. It comes back by itself: after 3 hours the first time, 6 the second.",
-    fixUrl: META_WHATSAPP_MANAGER_URL,
+    fixUrl: META_TEMPLATES_URL,
   },
   132005: {
     category: "template",
