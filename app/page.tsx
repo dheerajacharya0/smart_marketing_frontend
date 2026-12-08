@@ -99,6 +99,8 @@ const JSON_LD = [
     url: SITE_URL,
     logo: `${SITE_URL}/converszio-logo.png`,
     legalName: LEGAL_ENTITY,
+    // Official profiles: helps Google treat "Converszio" as a brand, not a typo of "conversion".
+    sameAs: ["https://www.instagram.com/converszio/"],
   },
   faqJsonLd(),
 ]
