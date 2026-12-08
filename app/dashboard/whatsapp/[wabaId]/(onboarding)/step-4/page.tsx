@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { Pill, SectionTitle, StepCard, StepFooter } from "@/components/onboarding/onboarding-ui"
 import { MetaHealthBanner } from "@/components/meta-health-banner"
+import { TestSendCard } from "@/components/onboarding/test-send-card"
 import { ONBOARDING_STEPS } from "@/components/whatsapp-integration-stepper"
 import {
   getWhatsappBusinessAccount,
@@ -211,6 +212,16 @@ function ConfirmationContent({ params }: { params: Promise<{ wabaId: string }> }
       {/* A new WhatsApp Business account has no card at Meta: say so now,
           before the first campaign fails. The route param is the account id. */}
       <MetaHealthBanner accountId={unwrappedParams.wabaId} phoneNumberId={phoneNumberId || null} showLimited />
+
+      {/* End setup with a message on their own phone, not just a checkmark. */}
+      {phoneNumberId && wabaId ? (
+        <TestSendCard
+          accountId={unwrappedParams.wabaId}
+          wabaId={wabaId}
+          phoneNumberId={phoneNumberId}
+          businessNumber={phoneNumber}
+        />
+      ) : null}
 
       <div className="space-y-3">
         <h3 className="font-semibold">What&apos;s next</h3>
