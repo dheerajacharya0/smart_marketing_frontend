@@ -11,15 +11,27 @@ export const META_SAMPLE_TEMPLATE = "hello_world"
 /**
  * The template the onboarding test send uses: an approved one that needs no
  * values (no variables, no header media), so the person only types their own
- * number. Meta's hello_world first, then the first other such template.
- * Null when none qualifies.
+ * number. Null when none qualifies.
+ *
+ * Meta's hello_world first. An older account may have deleted it (seen live:
+ * the card fell to a real estate campaign), so then the cheapest, plainest
+ * kind: a utility template, then any other non-marketing one, and a marketing
+ * template only as a last resort, since it is Meta's most expensive category
+ * and its copy was written for customers.
  */
 export function pickTestTemplate(templates: WhatsappTemplate[] | null | undefined): WhatsappTemplate | null {
   if (!Array.isArray(templates)) return null
   const ready = templates.filter(
     (t) => t.status === "APPROVED" && templateInputProblems(templateSpec(t), EMPTY_TEMPLATE_INPUTS).length === 0,
   )
-  return ready.find((t) => t.name === META_SAMPLE_TEMPLATE) ?? ready[0] ?? null
+  const category = (t: WhatsappTemplate) => String(t.category ?? "").toUpperCase()
+  return (
+    ready.find((t) => t.name === META_SAMPLE_TEMPLATE) ??
+    ready.find((t) => category(t) === "UTILITY") ??
+    ready.find((t) => category(t) !== "MARKETING") ??
+    ready[0] ??
+    null
+  )
 }
 
 /**
