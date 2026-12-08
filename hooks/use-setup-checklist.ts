@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "react-hot-toast"
 import { getErrorMessage } from "@/lib/errors"
 import { checkMetaPaymentNow } from "@/lib/meta-payment-check"
+import { META_BILLING_URL, metaFixUrl } from "@/lib/meta-errors"
 import { celebrate } from "@/lib/celebrate"
 import {
   getAnalyticsOverview,
@@ -104,6 +105,9 @@ export function useSetupChecklist(accountId: string | null | undefined) {
   // Templates live under a WABA, which only exists once a number is linked.
   const wabaId = phoneNumbers.data?.[0]?.wabaId ?? null
   const templates = useWhatsappTemplates(accountId, wabaId)
+  // Billing is per WhatsApp Business account: link one only when every number
+  // is on it, else Meta's list, rather than guess and open the wrong one.
+  const onlyWabaId = new Set((phoneNumbers.data ?? []).map((n) => n.wabaId)).size === 1 ? wabaId : null
 
   const overview = useQuery({
     queryKey: ["analytics-overview-lifetime", accountId ?? ""] as const,
@@ -219,7 +223,9 @@ export function useSetupChecklist(accountId: string | null | undefined) {
           ? "Meta rejected a message because of a payment problem on your WhatsApp Business account (error 131042). Check the card and the tax details in Meta's billing settings."
           : "Meta bills your messages directly, to a card on your WhatsApp Business account. Until one is added, Meta rejects every template you send.",
         done: hasMetaPayment,
-        href: "https://business.facebook.com/billing_hub/accounts",
+        // This WABA's own billing page: Business Suite otherwise opens the
+        // account last used, and a business can own several.
+        href: metaFixUrl(META_BILLING_URL, { wabaId: onlyWabaId }) ?? META_BILLING_URL,
         external: true,
         cta: "Open Meta billing",
         blocked: !wabaId,
@@ -254,6 +260,7 @@ export function useSetupChecklist(accountId: string | null | undefined) {
       confirmPending,
       hasSent,
       wabaId,
+      onlyWabaId,
     ]
   )
   const steps = useMemo(() => {

@@ -1,6 +1,7 @@
 "use client"
 
 import { ExternalLink } from "lucide-react"
+import { metaFixUrl } from "@/lib/meta-errors"
 import { sendFailureView } from "@/lib/send-failure"
 import { cn } from "@/lib/utils"
 
@@ -17,6 +18,7 @@ export function SendFailureCell({
   errorCode,
   errorCategory,
   muted = false,
+  wabaId,
   className,
 }: {
   error: string | null | undefined
@@ -24,6 +26,8 @@ export function SendFailureCell({
   errorCategory?: string | null
   /** For skips: a reason, not a failure. */
   muted?: boolean
+  /** The sender's WhatsApp Business account: "Fix in Meta" opens that one. */
+  wabaId?: string | null
   className?: string
 }) {
   const view = sendFailureView(error, errorCode, errorCategory)
@@ -48,7 +52,7 @@ export function SendFailureCell({
       {view.hint && <span className="block text-xs text-muted-foreground line-clamp-3">{view.hint}</span>}
       {view.fixUrl && (
         <a
-          href={view.fixUrl}
+          href={metaFixUrl(view.fixUrl, { wabaId })}
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"

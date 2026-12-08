@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils"
 import { getErrorMessage } from "@/lib/errors"
 import { metaFiguresErrorText, needsReconnect } from "@/lib/meta-figures-error"
 import { rowCost, rowDetail, rowTitles } from "@/lib/template-spend"
+import { META_BILLING_URL, META_WHATSAPP_MANAGER_URL, metaFixUrl } from "@/lib/meta-errors"
 import type { TemplateSpend, WabaTemplateSpend } from "@/services/api"
 
 const ROWS_SHOWN = 5
@@ -75,7 +76,11 @@ export function TemplateSpendCard({ accountId, from, to }: { accountId: string; 
             Counts are from messages sent from here. Costs are Meta&apos;s own figures, before
             tax: approximate and a few hours behind. ~ marks our estimate where Meta has none.{" "}
             <a
-              href="https://business.facebook.com/billing_hub/accounts"
+              href={
+                wabas.length === 1
+                  ? (metaFixUrl(META_BILLING_URL, { wabaId: wabas[0].wabaId }) ?? META_BILLING_URL)
+                  : META_BILLING_URL
+              }
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-0.5 underline underline-offset-4 hover:text-foreground"
@@ -105,7 +110,11 @@ function MetaNotice({ spend }: { spend: WabaTemplateSpend }) {
           Manager is a one-time, one-way switch on Meta&apos;s side, so we don&apos;t flip it for you.
         </p>
         <Button asChild variant="outline" size="sm" className="h-8 shrink-0">
-          <a href="https://business.facebook.com/wa/manage/home/" target="_blank" rel="noopener noreferrer">
+          <a
+            href={metaFixUrl(META_WHATSAPP_MANAGER_URL, { wabaId: spend.wabaId })}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             Open WhatsApp Manager <ExternalLink className="ml-1 h-3 w-3" />
           </a>
         </Button>

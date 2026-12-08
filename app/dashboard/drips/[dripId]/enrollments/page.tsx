@@ -309,6 +309,7 @@ export default function DripEnrollmentsPage() {
           errorCategory={e.lastErrorCategory}
           // Still active: a held or retrying step, not a final failure.
           muted={e.status === "active"}
+          wabaId={drip?.wabaId}
         />
       ),
     },
@@ -372,7 +373,7 @@ export default function DripEnrollmentsPage() {
 
       {/* Steps aren't going out: say why, or the "active" count reads as fine. */}
       {drip?.isActive && drip.heldReason === "meta_payment" && (
-        <MetaBillingHoldBanner subject="drip" accountId={context?.accountId} />
+        <MetaBillingHoldBanner subject="drip" accountId={context?.accountId} wabaId={drip.wabaId} />
       )}
 
       <StatStrip

@@ -595,6 +595,7 @@ export default function WhatsAppBusinessPage() {
           phoneNumberId={disconnectRow.phoneNumberId}
           label={disconnectRow.phoneNumber || disconnectRow.name}
           phoneNumber={disconnectRow.phoneNumber}
+          wabaId={disconnectRow.wabaId}
           onDisconnected={() => {
             toast.success("Number disconnected")
             void refetch()

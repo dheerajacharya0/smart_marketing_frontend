@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils"
 import { getErrorMessage } from "@/lib/errors"
 import { metaFiguresErrorText, needsReconnect } from "@/lib/meta-figures-error"
 import { INR_BILLING_SOURCE, isPastInrDeadline, wabasNotOnInr } from "@/lib/inr-billing"
+import { META_BILLING_URL, metaFixUrl } from "@/lib/meta-errors"
 import type { WabaMetaSpend } from "@/services/api"
 
 /** Spend worth a full breakdown, vs. a number that just sits there this range. */
@@ -55,6 +56,9 @@ export function MetaSpendCard({ accountId, from, to }: { accountId: string; from
   const activeWabas = wabas.filter(hasActivity)
   const quietWabas = wabas.filter((w) => !hasActivity(w))
   const [quietOpen, setQuietOpen] = useState(false)
+  // One WhatsApp Business account: open its own billing, not the one Business
+  // Suite last used. Several: Meta's list, where each is named.
+  const billingUrl = metaBillingUrlFor(wabas)
   // A Meta account id means nothing to the business; its numbers do.
   const { numbers } = useActiveNumber()
   const accountLabel = (wabaId: string) => {
@@ -156,7 +160,7 @@ export function MetaSpendCard({ accountId, from, to }: { accountId: string; from
             Meta&apos;s own figures. They&apos;re approximate and can be a few hours behind; your Meta
             invoice is final.{" "}
             <a
-              href="https://business.facebook.com/billing_hub/accounts"
+              href={billingUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-0.5 underline underline-offset-4 hover:text-foreground"
@@ -195,7 +199,7 @@ function InrBillingNotice({ wabas, label }: { wabas: WabaMetaSpend[]; label: (wa
         </p>
         <p className="flex flex-wrap gap-x-4 gap-y-1">
           <a
-            href="https://business.facebook.com/billing_hub/accounts"
+            href={metaBillingUrlFor(affected)}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-0.5 underline underline-offset-4"
@@ -436,4 +440,9 @@ function DailySpend({
       </CollapsibleContent>
     </Collapsible>
   )
+}
+
+/** Billing & payments for the one WhatsApp Business account, or Meta's list of them. */
+function metaBillingUrlFor(wabas: { wabaId: string }[]): string {
+  return wabas.length === 1 ? (metaFixUrl(META_BILLING_URL, { wabaId: wabas[0].wabaId }) ?? META_BILLING_URL) : META_BILLING_URL
 }
