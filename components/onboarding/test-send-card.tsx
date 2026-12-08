@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { PhoneNumberInput } from "@/components/phone-number-input"
 import { ConversationChargeNote } from "@/components/cost-estimate"
+import { TemplateMessagePreview } from "@/components/template-message-preview"
+import { EMPTY_TEMPLATE_INPUTS, previewValues, templateSpec } from "@/lib/template-spec"
 import { SectionTitle, StatusNote, StepCard } from "@/components/onboarding/onboarding-ui"
 import { queryKeys, useWabaHealth, useWhatsappTemplates } from "@/hooks/use-queries"
 import { getWabaHealth, sendWhatsappTemplate } from "@/services/api"
@@ -142,6 +144,11 @@ export function TestSendCard({
             <p className="text-xs text-muted-foreground">
               We&apos;ll send the <span className="font-medium text-foreground">{template.name}</span> template.
             </p>
+            {/* Not always Meta's sample: show what will actually arrive. */}
+            <TemplateMessagePreview
+              template={template}
+              values={previewValues(templateSpec(template), EMPTY_TEMPLATE_INPUTS)}
+            />
             <ConversationChargeNote category={template.category} />
           </div>
 

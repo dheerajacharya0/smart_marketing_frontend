@@ -36,6 +36,33 @@ describe("pickTestTemplate", () => {
     expect(pickTestTemplate([withVariable, withImageHeader, plain("welcome")])?.name).toBe("welcome")
   })
 
+  it("without hello_world, takes a utility template over a marketing one", () => {
+    // Live 2026-12-09: an account without hello_world fell to its campaign template.
+    const campaign = { ...plain("real_estate_campaign_1o1"), category: "MARKETING" }
+    expect(pickTestTemplate([campaign, plain("order_ready")])?.name).toBe("order_ready")
+  })
+
+  it("prefers any non-marketing template over a marketing one", () => {
+    const campaign = { ...plain("promo_blast"), category: "MARKETING" }
+    const unknown = { ...plain("notice"), category: undefined }
+    expect(pickTestTemplate([campaign, unknown])?.name).toBe("notice")
+  })
+
+  it("reads the category whatever its case", () => {
+    const campaign = { ...plain("promo_blast"), category: "MARKETING" }
+    expect(pickTestTemplate([campaign, { ...plain("receipt"), category: "utility" }])?.name).toBe("receipt")
+  })
+
+  it("falls back to a marketing template when it is the only one", () => {
+    const campaign = { ...plain("real_estate_campaign_1o1"), category: "MARKETING" }
+    expect(pickTestTemplate([campaign])?.name).toBe("real_estate_campaign_1o1")
+  })
+
+  it("still takes hello_world first even if it is marketing", () => {
+    const hello = { ...plain("hello_world"), category: "MARKETING" }
+    expect(pickTestTemplate([plain("order_ready"), hello])?.name).toBe("hello_world")
+  })
+
   it("skips templates that are not approved", () => {
     expect(pickTestTemplate([plain("hello_world", "PENDING"), plain("welcome", "REJECTED")])).toBeNull()
   })

@@ -159,6 +159,18 @@ describe("TestSendCard", () => {
     expect(screen.queryByText("Test message not sent")).toBeNull()
   })
 
+  it("shows the message that will arrive, and picks utility over marketing", async () => {
+    listWhatsappTemplates.mockResolvedValue([
+      { ...helloWorld, name: "real_estate_campaign_1o1", category: "MARKETING", components: [{ type: "BODY", text: "Flats from 40L" }] },
+      { ...helloWorld, name: "order_ready", components: [{ type: "BODY", text: "Your order is ready" }] },
+    ])
+    renderCard()
+
+    expect(await screen.findByText("Your order is ready")).toBeTruthy()
+    expect(screen.getByText("order_ready")).toBeTruthy()
+    expect(screen.queryByText("Flats from 40L")).toBeNull()
+  })
+
   it("points to template creation when no template can be sent as is", async () => {
     listWhatsappTemplates.mockResolvedValue([
       { ...helloWorld, name: "order_update", components: [{ type: "BODY", text: "Hi {{1}}" }] },
