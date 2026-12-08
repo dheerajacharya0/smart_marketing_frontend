@@ -373,7 +373,12 @@ export default function DripEnrollmentsPage() {
 
       {/* Steps aren't going out: say why, or the "active" count reads as fine. */}
       {drip?.isActive && drip.heldReason === "meta_payment" && (
-        <MetaBillingHoldBanner subject="drip" accountId={context?.accountId} wabaId={drip.wabaId} />
+        <MetaBillingHoldBanner
+          subject="drip"
+          accountId={context?.accountId}
+          wabaId={drip.wabaId}
+          phoneNumberId={drip.phoneNumberId}
+        />
       )}
 
       <StatStrip

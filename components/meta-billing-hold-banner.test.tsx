@@ -68,3 +68,31 @@ describe("MetaBillingHoldBanner", () => {
     expect(getWabaHealth).not.toHaveBeenCalled()
   })
 })
+
+describe("MetaBillingHoldBanner admin help", () => {
+  it("offers a message for the admin with the account's billing link", async () => {
+    getWabaHealth.mockResolvedValue([health])
+    render(
+      wrap(
+        <MetaBillingHoldBanner subject="campaign" accountId="acc-1" wabaId="4518286741721149" phoneNumberId="1514207785103600" />
+      )
+    )
+    await screen.findByText("DieVision - The Dievision Infotech (ID 4518286741721149)")
+    const wa = screen.getByRole("link", { name: /Send on WhatsApp/ }).getAttribute("href") ?? ""
+    const text = decodeURIComponent(wa.replace("https://wa.me/?text=", ""))
+    expect(text).toContain("from +91 63512 71292")
+    expect(text).toContain(
+      "1. Add a working payment method (and tax details): https://business.facebook.com/billing_hub/payment_settings/?asset_id=4518286741721149&business_id=375823601592104&placement=standalone"
+    )
+  })
+
+  it("doesn't name another number on the same account", async () => {
+    getWabaHealth.mockResolvedValue([health])
+    render(wrap(<MetaBillingHoldBanner subject="drip" accountId="acc-1" wabaId="4518286741721149" phoneNumberId="other" />))
+    await screen.findByText("DieVision - The Dievision Infotech (ID 4518286741721149)")
+    const wa = screen.getByRole("link", { name: /Send on WhatsApp/ }).getAttribute("href") ?? ""
+    const text = decodeURIComponent(wa.replace("https://wa.me/?text=", ""))
+    expect(text).toContain("from our WhatsApp number")
+    expect(text).not.toContain("63512")
+  })
+})

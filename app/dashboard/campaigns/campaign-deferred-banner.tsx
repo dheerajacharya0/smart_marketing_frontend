@@ -97,6 +97,7 @@ export function CampaignDeferredBanner({
         subject="campaign"
         accountId={accountId}
         wabaId={campaign.wabaId}
+        phoneNumberId={campaign.phoneNumberId}
         onResolved={onResolved}
       />
     )

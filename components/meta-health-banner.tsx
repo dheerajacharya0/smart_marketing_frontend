@@ -8,8 +8,19 @@ import { Button } from "@/components/ui/button"
 import { getWabaHealth, type WabaHealth } from "@/services/api"
 import { queryKeys, useWabaHealth } from "@/hooks/use-queries"
 import { getErrorMessage } from "@/lib/errors"
-import { metaFixUrl } from "@/lib/meta-errors"
+import { metaErrorInfo, metaFixUrl } from "@/lib/meta-errors"
+import { adminMessage } from "@/lib/meta-admin-message"
+import { MetaAdminHelp } from "@/components/meta-admin-help"
 import { cn } from "@/lib/utils"
+
+/**
+ * Fixed by the customer in Meta's settings (billing, verification, an
+ * appeal), which only a full admin of the Meta business can change. Not
+ * what clears by itself, nor codes we don't know.
+ */
+function needsMetaAdmin(code: number | null): boolean {
+  return code != null && metaErrorInfo(code).fixer === "customer_meta"
+}
 
 /**
  * What Meta's health check says is wrong with the account's numbers, with the
@@ -88,6 +99,11 @@ function NumberHealthAlert({
     : { box: "border-warning/40 bg-warning-soft", title: "text-warning", body: "text-warning/80" }
   // Blocking problems first (the backend sorts them), each with its own fix.
   const problems = blocked ? health.problems : health.problems.filter((p) => !p.blocks)
+  const link = (url: string) => metaFixUrl(url, { wabaId: health.wabaId, businessId: health.businessId }) ?? url
+  // Only what a Meta business admin has to fix goes in the message for one.
+  const adminFixes = problems
+    .filter((p) => p.fixUrl && needsMetaAdmin(p.code))
+    .map((p) => ({ label: p.label, url: link(p.fixUrl as string) }))
 
   return (
     <Alert className={tone.box}>
@@ -122,7 +138,7 @@ function NumberHealthAlert({
               <span className="block">{p.hint}</span>
               {p.fixUrl && (
                 <a
-                  href={metaFixUrl(p.fixUrl, { wabaId: health.wabaId, businessId: health.businessId })}
+                  href={link(p.fixUrl)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 font-medium underline underline-offset-4"
@@ -140,6 +156,20 @@ function NumberHealthAlert({
               <li key={note}>{note}</li>
             ))}
           </ul>
+        )}
+        {/* Blocked only: a LIMITED number (usually an unverified business) shows
+            in the campaign wizard and onboarding, where this would be noise; its
+            hint already says a full admin is needed. */}
+        {blocked && adminFixes.length > 0 && (
+          <MetaAdminHelp
+            message={adminMessage({
+              number,
+              wabaId: health.wabaId,
+              wabaName: health.wabaName,
+              businessName: health.businessName,
+              fixes: adminFixes,
+            })}
+          />
         )}
         {blocked && (
           <div className="mt-3">
