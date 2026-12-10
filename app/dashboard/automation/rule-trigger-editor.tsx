@@ -1,11 +1,17 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import Link from "next/link"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import type { AutomationTrigger, AutomationTriggerType } from "@/services/api"
+import type {
+  AutomationTrigger,
+  AutomationTriggerType,
+  StoreOrderEvent,
+  StorePlatform,
+} from "@/services/api"
 import { useAds } from "@/hooks/use-queries"
 import { AD_PICKER_DAYS, adLabel } from "@/lib/ads"
 import {
@@ -13,6 +19,9 @@ import {
   KEYWORDS_MAX,
   NO_REPLY_HOURS_MAX,
   NO_REPLY_HOURS_MIN,
+  ORDER_TOKENS,
+  STORE_ORDER_EVENT_HINTS,
+  STORE_ORDER_EVENT_LABELS,
   TAG_MAX,
   TRIGGER_HINTS,
   TRIGGER_LABELS,
@@ -96,6 +105,95 @@ function AdKeysPicker({
         {adKeys.length === 0 ? "None ticked: replies to a chat from any ad." : `Replies only to chats from the ${adKeys.length === 1 ? "ticked ad" : `${adKeys.length} ticked ads`}.`}
       </p>
     </div>
+  )
+}
+
+const STORE_PLATFORMS: { value: StorePlatform; label: string }[] = [
+  { value: "shopify", label: "Shopify" },
+  { value: "woocommerce", label: "WooCommerce" },
+]
+
+/** Which order event, from which stores, and the tokens the actions can use. */
+function StoreOrderFields({
+  trigger,
+  onChange,
+}: {
+  trigger: Extract<AutomationTrigger, { type: "store_order" }>
+  onChange: (trigger: AutomationTrigger) => void
+}) {
+  const togglePlatform = (platform: StorePlatform, on: boolean) =>
+    onChange({
+      ...trigger,
+      platforms: on
+        ? [...trigger.platforms, platform]
+        : trigger.platforms.filter((p) => p !== platform),
+    })
+
+  return (
+    <>
+      <div className="grid gap-2">
+        <Label>Order event</Label>
+        <Select
+          value={trigger.event}
+          onValueChange={(v) => onChange({ ...trigger, event: v as StoreOrderEvent })}
+        >
+          <SelectTrigger>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {(Object.keys(STORE_ORDER_EVENT_LABELS) as StoreOrderEvent[]).map((event) => (
+              <SelectItem key={event} value={event}>
+                {STORE_ORDER_EVENT_LABELS[event]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <p className="text-xs text-muted-foreground">{STORE_ORDER_EVENT_HINTS[trigger.event]}</p>
+      </div>
+
+      <div className="grid gap-2">
+        <Label>From which stores</Label>
+        <div className="flex flex-wrap gap-4">
+          {STORE_PLATFORMS.map((p) => (
+            <label key={p.value} className="flex cursor-pointer items-center gap-2 text-sm">
+              <Checkbox
+                checked={trigger.platforms.includes(p.value)}
+                onCheckedChange={(v) => togglePlatform(p.value, v === true)}
+              />
+              {p.label}
+            </label>
+          ))}
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {trigger.platforms.length === 0
+            ? "None ticked: orders from any connected store."
+            : "Only orders from the ticked platform."}{" "}
+          Connect stores under{" "}
+          <Link href="/dashboard/integrations" className="underline underline-offset-4">
+            Store sync
+          </Link>
+          .
+        </p>
+      </div>
+
+      <div className="space-y-1 rounded-md bg-muted/50 p-2 text-xs text-muted-foreground">
+        <p>
+          Send a <span className="font-medium text-foreground">template</span>: the shopper
+          usually hasn&apos;t messaged you in the last 24 hours. In its values you can use:
+        </p>
+        <ul className="grid gap-0.5 sm:grid-cols-2">
+          {ORDER_TOKENS.map(({ token, example }) => (
+            <li key={token}>
+              <code className="text-foreground">{token}</code> → {example}
+            </li>
+          ))}
+        </ul>
+        <p>
+          Add a fallback for values a store may not have, like{" "}
+          <code className="text-foreground">{"{{order.tracking_url|our website}}"}</code>.
+        </p>
+      </div>
+    </>
   )
 }
 
@@ -258,6 +356,10 @@ export function RuleTriggerEditor({
           adKeys={trigger.adKeys}
           onChange={(adKeys) => onChange({ ...trigger, adKeys })}
         />
+      )}
+
+      {trigger.type === "store_order" && (
+        <StoreOrderFields trigger={trigger} onChange={onChange} />
       )}
 
       {issues.map((message) => (

@@ -2601,6 +2601,19 @@ export type AutomationTrigger =
    * button rules for that message.
    */
   | { type: "ad_click"; adKeys: string[] }
+  /**
+   * An order on a connected Shopify/WooCommerce store was placed, shipped or
+   * cancelled — live changes only, never the history a new connection pulls
+   * in. Empty `platforms` = any store. Fires once per order and event, and
+   * skips opted-out shoppers.
+   */
+  | {
+      type: "store_order"
+      event: StoreOrderEvent
+      platforms: StorePlatform[]
+    }
+
+export type StoreOrderEvent = "placed" | "fulfilled" | "cancelled"
 
 export type AutomationTriggerType = AutomationTrigger["type"]
 

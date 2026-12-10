@@ -5,6 +5,7 @@ import type {
   AutomationRuleDetails,
   AutomationTrigger,
   AutomationTriggerType,
+  StoreOrderEvent,
   WhatsappTemplate,
 } from "@/services/api"
 import {
@@ -62,6 +63,7 @@ export const TRIGGER_TYPES: readonly AutomationTriggerType[] = [
   "tag_added",
   "no_reply",
   "ad_click",
+  "store_order",
 ]
 
 export type AutomationActionType = AutomationAction["type"]
@@ -94,6 +96,7 @@ export const TRIGGER_LABELS: Record<AutomationTriggerType, string> = {
   tag_added: "A tag is added to a contact",
   no_reply: "Nobody replied for a while",
   ad_click: "Someone messages from an ad",
+  store_order: "A store order is placed, shipped or cancelled",
 }
 
 export const TRIGGER_HINTS: Record<AutomationTriggerType, string> = {
@@ -104,7 +107,32 @@ export const TRIGGER_HINTS: Record<AutomationTriggerType, string> = {
   no_reply: "Fires when your last message has gone unanswered for this long.",
   ad_click:
     "Fires on the first message of a chat started from a Click-to-WhatsApp ad. Checked before your bot flows and your other rules, so the ad's own reply wins.",
+  store_order:
+    "Fires once per order when something happens to it on your connected store (Store sync). Messages the order's phone number; opted-out contacts are skipped. Past orders never fire.",
 }
+
+export const STORE_ORDER_EVENT_LABELS: Record<StoreOrderEvent, string> = {
+  placed: "Order placed",
+  fulfilled: "Order shipped",
+  cancelled: "Order cancelled",
+}
+
+export const STORE_ORDER_EVENT_HINTS: Record<StoreOrderEvent, string> = {
+  placed:
+    "When the order becomes a sale: at checkout for cash on delivery, once paid for online payments.",
+  fulfilled: "Shopify: every item fulfilled. WooCommerce: the order is marked Completed.",
+  cancelled:
+    "When the store cancels an order that had counted as a sale. Unpaid checkouts the store cancels on its own don't fire.",
+}
+
+/** Tokens a store-order rule can use in its template values, with an example each. */
+export const ORDER_TOKENS: readonly { token: string; example: string }[] = [
+  { token: "{{order.number}}", example: "#1077" },
+  { token: "{{order.total}}", example: "₹1,499.00" },
+  { token: "{{order.customer_name}}", example: "Asha (WooCommerce only)" },
+  { token: "{{order.tracking_number}}", example: "AWB123" },
+  { token: "{{order.tracking_url}}", example: "https://…" },
+]
 
 export const ACTION_LABELS: Record<AutomationActionType, string> = {
   send_text: "Send a text message",
@@ -140,6 +168,8 @@ export function defaultTrigger(type: AutomationTriggerType): AutomationTrigger {
       return { type: "no_reply", hours: 24 }
     case "ad_click":
       return { type: "ad_click", adKeys: [] }
+    case "store_order":
+      return { type: "store_order", event: "placed", platforms: [] }
   }
 }
 
@@ -240,6 +270,7 @@ function validateTrigger(trigger: AutomationTrigger): RuleIssue[] {
       }
       break
     case "new_contact":
+    case "store_order":
       break
   }
   return issues
@@ -396,6 +427,16 @@ export function validateRule(
   }
   rule.actions.forEach((action, i) => {
     issues.push(...validateAction(action, i, templates))
+    // A shopper usually hasn't messaged the business in the last 24 hours, so
+    // WhatsApp refuses free text; the send would fail on every order.
+    if (rule.trigger.type === "store_order" && action.type === "send_text") {
+      issues.push({
+        field: "actions",
+        index: i,
+        message:
+          "Store customers usually haven't messaged you in the last 24 hours, so WhatsApp only allows a template here. Use \"Send a template\".",
+      })
+    }
   })
 
   const priority = rule.priority
@@ -433,6 +474,13 @@ export function describeTrigger(trigger: AutomationTrigger): string {
         : trigger.adKeys.length === 1
           ? "Message from 1 ad"
           : `Message from ${trigger.adKeys.length} ads`
+    case "store_order": {
+      const where =
+        trigger.platforms.length === 1
+          ? ` on ${trigger.platforms[0] === "shopify" ? "Shopify" : "WooCommerce"}`
+          : ""
+      return `${STORE_ORDER_EVENT_LABELS[trigger.event]}${where}`
+    }
   }
 }
 
