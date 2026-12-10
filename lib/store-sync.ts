@@ -24,3 +24,33 @@ export function describeShopifyError(
       return "Couldn't connect to Shopify. Try again in a minute."
   }
 }
+
+/**
+ * The same for a WooCommerce connection (`?woocommerce=error&error=<code>`).
+ * Shares the codes that mean the same thing; adds the ones only WooCommerce's
+ * approval screen can produce.
+ */
+export function describeWooCommerceError(
+  code: string | null,
+  ctx: { storeCurrency?: string | null; accountCurrency?: string | null } = {}
+): string {
+  switch (code) {
+    case "currency_mismatch":
+    case "store_taken":
+    case "invalid_request":
+      return describeShopifyError(code, ctx)
+    case "expired":
+      return "The approval took too long or the link was already used. Start again from this page."
+    case "declined":
+      return "The connection was declined on your store. Start again and click Approve to connect."
+    case "read_only":
+      return "Your store only granted read access. We need Read/Write to set up order updates, so the store wasn't connected. Start again and approve as asked."
+    case "woocommerce_refused":
+      return "Your store didn't accept the new API key. Check that you're signed in as an administrator, then try again."
+    default:
+      return "Couldn't connect to your WooCommerce store. Try again in a minute."
+  }
+}
+
+/** Where an owner revokes our WooCommerce key; the REST API cannot do it for us. */
+export const WOOCOMMERCE_KEY_LOCATION = "WooCommerce → Settings → Advanced → REST API"

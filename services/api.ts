@@ -4035,7 +4035,11 @@ export interface StoreConnection {
 
 export interface StoreList {
   /** Whether each platform is configured on the server at all. */
-  platforms: { shopify: { available: boolean } }
+  platforms: {
+    shopify: { available: boolean }
+    /** Missing from a backend older than WooCommerce support. */
+    woocommerce?: { available: boolean }
+  }
   stores: StoreConnection[]
 }
 
@@ -4054,6 +4058,20 @@ export async function startShopifyInstall(
   })
 }
 
+/**
+ * Checks the address is a WooCommerce store and returns its own approval page;
+ * the caller sends the browser there.
+ */
+export async function startWooCommerceInstall(
+  accountId: string,
+  store: string
+): Promise<{ authorizeUrl: string }> {
+  return apiRequest<{ authorizeUrl: string }>(INTEGRATIONS_ENDPOINTS.WOOCOMMERCE_INSTALL, {
+    method: "POST",
+    body: JSON.stringify({ accountId, store }),
+  })
+}
+
 export async function resyncStore(id: string, accountId: string): Promise<StoreConnection> {
   return apiRequest<StoreConnection>(INTEGRATIONS_ENDPOINTS.RESYNC(id), {
     method: "POST",
@@ -4061,7 +4079,11 @@ export async function resyncStore(id: string, accountId: string): Promise<StoreC
   })
 }
 
-/** Stops syncing and removes the app from the store. Past sales stay. */
+/**
+ * Stops syncing. Shopify: removes the app from the store. WooCommerce: removes
+ * our webhooks (the API key can only be deleted in the store's admin). Past
+ * sales stay.
+ */
 export async function disconnectStore(id: string, accountId: string): Promise<StoreConnection> {
   return apiRequest<StoreConnection>(INTEGRATIONS_ENDPOINTS.DISCONNECT(id), {
     method: "POST",

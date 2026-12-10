@@ -25,14 +25,20 @@ import {
 import { PageHeader } from "@/components/page-header"
 import { getErrorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format-date"
-import { describeShopifyError } from "@/lib/store-sync"
+import {
+  describeShopifyError,
+  describeWooCommerceError,
+  WOOCOMMERCE_KEY_LOCATION,
+} from "@/lib/store-sync"
 import { useAccountId } from "@/hooks/use-account-id"
 import { queryKeys, useStores } from "@/hooks/use-queries"
 import {
   disconnectStore,
   resyncStore,
   startShopifyInstall,
+  startWooCommerceInstall,
   type StoreConnection,
+  type StorePlatform,
 } from "@/services/api"
 
 const STATUS_BADGE: Record<StoreConnection["status"], { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
@@ -42,8 +48,13 @@ const STATUS_BADGE: Record<StoreConnection["status"], { label: string; variant: 
   disconnected: { label: "Disconnected", variant: "outline" },
 }
 
+const PLATFORM_NAME: Record<StorePlatform, string> = {
+  shopify: "Shopify",
+  woocommerce: "WooCommerce",
+}
+
 /**
- * Reads the result Shopify's round trip leaves on the URL, says it once, and
+ * Reads the result a store's round trip leaves on the URL, says it once, and
  * clears it so a refresh doesn't repeat the toast. Its own component because
  * `useSearchParams()` needs a Suspense boundary or the production build fails.
  */
@@ -54,14 +65,20 @@ function ConnectResult() {
   const { accountId } = useAccountId()
 
   useEffect(() => {
-    const result = params.get("shopify")
-    if (!result) return
+    const platform: StorePlatform | null = params.get("shopify")
+      ? "shopify"
+      : params.get("woocommerce")
+        ? "woocommerce"
+        : null
+    if (!platform) return
+    const result = params.get(platform)
     if (result === "connected") {
-      toast.success("Shopify connected. Pulling in the last 60 days of orders…")
+      toast.success(`${PLATFORM_NAME[platform]} connected. Pulling in the last 60 days of orders…`)
       if (accountId) void queryClient.invalidateQueries({ queryKey: queryKeys.stores(accountId) })
     } else {
+      const describe = platform === "shopify" ? describeShopifyError : describeWooCommerceError
       toast.error(
-        describeShopifyError(params.get("error"), {
+        describe(params.get("error"), {
           storeCurrency: params.get("storeCurrency"),
           accountCurrency: params.get("accountCurrency"),
         }),
@@ -139,8 +156,16 @@ function StoreRow({ store, accountId }: { store: StoreConnection; accountId: str
                 <AlertDialogHeader>
                   <AlertDialogTitle>Disconnect {store.storeName || store.storeDomain}?</AlertDialogTitle>
                   <AlertDialogDescription>
-                    New orders stop arriving and the app is removed from your Shopify store. Sales
-                    already synced stay in your ledger. They happened, and your past reports
+                    {store.platform === "woocommerce" ? (
+                      <>
+                        New orders stop arriving and our order updates are removed from your store.
+                        To revoke our API key as well, delete the Converszio key in{" "}
+                        {WOOCOMMERCE_KEY_LOCATION}.
+                      </>
+                    ) : (
+                      <>New orders stop arriving and the app is removed from your Shopify store.</>
+                    )}{" "}
+                    Sales already synced stay in your ledger. They happened, and your past reports
                     shouldn&apos;t change.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
@@ -241,6 +266,120 @@ function ConnectShopify({ accountId, hasStore }: { accountId: string; hasStore: 
   )
 }
 
+function ConnectWooCommerce({ accountId, hasStore }: { accountId: string; hasStore: boolean }) {
+  const [store, setStore] = useState("")
+  const [pending, setPending] = useState(false)
+
+  const connect = async () => {
+    if (!store.trim()) return
+    setPending(true)
+    try {
+      const { authorizeUrl } = await startWooCommerceInstall(accountId, store.trim())
+      // Full-page navigation to the store's own approval screen; the owner
+      // comes back through the backend's return URL.
+      window.location.assign(authorizeUrl)
+    } catch (err) {
+      toast.error(getErrorMessage(err) || "Couldn't start the WooCommerce connection", {
+        duration: 8000,
+      })
+      setPending(false)
+    }
+  }
+
+  return (
+    <form
+      className="grid gap-2 sm:max-w-md"
+      onSubmit={(e) => {
+        e.preventDefault()
+        void connect()
+      }}
+    >
+      <Label htmlFor="woocommerce-url">
+        {hasStore ? "Connect another store" : "Your store's web address"}
+      </Label>
+      <div className="flex gap-2">
+        <Input
+          id="woocommerce-url"
+          value={store}
+          onChange={(e) => setStore(e.target.value)}
+          placeholder="mystore.com"
+          autoComplete="off"
+          inputMode="url"
+          spellCheck={false}
+        />
+        <Button type="submit" disabled={pending || !store.trim()}>
+          {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          Connect
+        </Button>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        You&apos;ll approve access on your WordPress admin (sign in as an administrator), then come
+        straight back here. We read orders and add order-update webhooks, nothing else. Your site
+        must use https.
+      </p>
+    </form>
+  )
+}
+
+function PlatformCard({
+  platform,
+  description,
+  stores,
+  available,
+  loading,
+  accountId,
+}: {
+  platform: StorePlatform
+  description: string
+  stores: StoreConnection[]
+  /** False only when the server says so; undefined while the list hasn't loaded. */
+  available: boolean | undefined
+  loading: boolean
+  accountId: string | null
+}) {
+  const active = stores.filter((s) => s.status !== "disconnected")
+  const Connect = platform === "shopify" ? ConnectShopify : ConnectWooCommerce
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Store className="h-5 w-5" /> {PLATFORM_NAME[platform]}
+        </CardTitle>
+        <CardDescription>{description}</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {loading ? (
+          <Loader2 className="h-5 w-5 animate-spin text-primary" />
+        ) : available === false ? (
+          <p className="text-sm text-muted-foreground">
+            {PLATFORM_NAME[platform]} isn&apos;t set up on this server yet. Contact support to enable
+            it.
+          </p>
+        ) : (
+          accountId && (
+            <>
+              {stores.map((s) => (
+                <StoreRow key={s.id} store={s} accountId={accountId} />
+              ))}
+              <Connect accountId={accountId} hasStore={active.length > 0} />
+            </>
+          )
+        )}
+        {active.some((s) => s.status === "connected") && (
+          <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+            <CheckCircle2 className="h-4 w-4 text-success" />
+            Orders are flowing into{" "}
+            <Link href="/dashboard/revenue" className="underline underline-offset-4">
+              Revenue
+            </Link>
+            .
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
 /**
  * Store sync: connect an online store so every order arrives as a sale in the
  * revenue ledger, without the owner writing code or posting to our API.
@@ -248,8 +387,7 @@ function ConnectShopify({ accountId, hasStore }: { accountId: string; hasStore: 
 export default function IntegrationsPage() {
   const { accountId, resolved } = useAccountId()
   const { data, isLoading } = useStores(accountId)
-  const shopifyStores = (data?.stores ?? []).filter((s) => s.platform === "shopify")
-  const activeShopify = shopifyStores.filter((s) => s.status !== "disconnected")
+  const stores = data?.stores ?? []
 
   return (
     <div className="space-y-6">
@@ -266,45 +404,24 @@ export default function IntegrationsPage() {
           No connected account yet. Link a Facebook/WhatsApp account first.
         </div>
       ) : (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Store className="h-5 w-5" /> Shopify
-            </CardTitle>
-            <CardDescription>
-              New, edited, refunded and cancelled orders sync within seconds. Cash-on-delivery
-              orders count when placed and are voided if cancelled or returned.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {isLoading ? (
-              <Loader2 className="h-5 w-5 animate-spin text-primary" />
-            ) : data && !data.platforms.shopify.available ? (
-              <p className="text-sm text-muted-foreground">
-                Shopify isn&apos;t set up on this server yet. Contact support to enable it.
-              </p>
-            ) : (
-              accountId && (
-                <>
-                  {shopifyStores.map((s) => (
-                    <StoreRow key={s.id} store={s} accountId={accountId} />
-                  ))}
-                  <ConnectShopify accountId={accountId} hasStore={activeShopify.length > 0} />
-                </>
-              )
-            )}
-            {activeShopify.some((s) => s.status === "connected") && (
-              <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                <CheckCircle2 className="h-4 w-4 text-success" />
-                Orders are flowing into{" "}
-                <Link href="/dashboard/revenue" className="underline underline-offset-4">
-                  Revenue
-                </Link>
-                .
-              </p>
-            )}
-          </CardContent>
-        </Card>
+        <>
+          <PlatformCard
+            platform="shopify"
+            description="New, edited, refunded and cancelled orders sync within seconds. Cash-on-delivery orders count when placed and are voided if cancelled or returned."
+            stores={stores.filter((s) => s.platform === "shopify")}
+            available={data ? data.platforms.shopify.available : undefined}
+            loading={isLoading}
+            accountId={accountId}
+          />
+          <PlatformCard
+            platform="woocommerce"
+            description="New, edited, refunded and cancelled orders sync within seconds. Cash-on-delivery and bank-transfer orders count when placed; unpaid online checkouts count once they're paid."
+            stores={stores.filter((s) => s.platform === "woocommerce")}
+            available={data ? (data.platforms.woocommerce?.available ?? false) : undefined}
+            loading={isLoading}
+            accountId={accountId}
+          />
+        </>
       )}
     </div>
   )
