@@ -78,3 +78,23 @@ describe("ad_click trigger picker", () => {
     expect(screen.getByText(/Couldn't load your ads/)).toBeTruthy()
   })
 })
+
+describe("store_order trigger fields", () => {
+  it("narrows to one platform and back to any store", () => {
+    const onChange = renderWith({ type: "store_order", event: "placed", platforms: [] })
+    expect(screen.getByText(/orders from any connected store/)).toBeTruthy()
+    const [shopify] = screen.getAllByRole("checkbox")
+    fireEvent.click(shopify)
+    expect(onChange).toHaveBeenLastCalledWith({
+      type: "store_order",
+      event: "placed",
+      platforms: ["shopify"],
+    })
+  })
+
+  it("lists the order tokens the template values can use", () => {
+    renderWith({ type: "store_order", event: "fulfilled", platforms: ["woocommerce"] })
+    expect(screen.getByText("{{order.tracking_url}}")).toBeTruthy()
+    expect(screen.getByText(/WooCommerce: the order is marked Completed/)).toBeTruthy()
+  })
+})

@@ -362,3 +362,32 @@ describe("the persisted rule shape", () => {
     ).toBe("Assign to Sam")
   })
 })
+
+describe("store_order trigger", () => {
+  const storeOrder: AutomationTrigger = { type: "store_order", event: "placed", platforms: [] }
+
+  it("defaults to order placed on any store", () => {
+    expect(defaultTrigger("store_order")).toEqual(storeOrder)
+  })
+
+  it("refuses a text action: outside the 24-hour window only a template sends", () => {
+    const issues = validateRule(rule({ trigger: storeOrder }))
+    expect(messages(issues).join(" ")).toMatch(/Send a template/)
+    expect(issues.find((i) => i.field === "actions")?.index).toBe(0)
+    expect(
+      validateRule(
+        rule({
+          trigger: storeOrder,
+          actions: [{ type: "add_tag", tag: "customer" }],
+        })
+      )
+    ).toEqual([])
+  })
+
+  it("summarises the event and a single platform", () => {
+    expect(describeTrigger(storeOrder)).toBe("Order placed")
+    expect(
+      describeTrigger({ type: "store_order", event: "fulfilled", platforms: ["woocommerce"] })
+    ).toBe("Order shipped on WooCommerce")
+  })
+})
