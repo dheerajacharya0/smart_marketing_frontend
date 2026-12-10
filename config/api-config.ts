@@ -652,6 +652,7 @@ export const INTEGRATIONS_ENDPOINTS = {
   STORES: (accountId: string) =>
     `${API_BASE_URL}/integrations/stores?${new URLSearchParams({ accountId })}`,
   SHOPIFY_INSTALL: `${API_BASE_URL}/integrations/shopify/install`,
+  WOOCOMMERCE_INSTALL: `${API_BASE_URL}/integrations/woocommerce/install`,
   RESYNC: (id: string) => `${API_BASE_URL}/integrations/stores/${id}/resync`,
   DISCONNECT: (id: string) => `${API_BASE_URL}/integrations/stores/${id}/disconnect`,
 }
