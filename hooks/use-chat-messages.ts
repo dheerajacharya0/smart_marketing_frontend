@@ -47,13 +47,16 @@ export interface MessageMedia {
 }
 
 export interface MessageInteractive {
-  kind: "buttons" | "list"
+  kind: "buttons" | "list" | "cta_url"
   bodyText: string
   headerText?: string
   footerText?: string
   buttons?: { id: string; title: string }[]
   buttonText?: string
   sections?: { title?: string; rows: { id: string; title: string; description?: string }[] }[]
+  /** `cta_url`: the one button's label and where it opens (a payment link's "Pay now"). */
+  ctaText?: string
+  ctaUrl?: string
 }
 
 export interface ConversationMessage {
@@ -102,6 +105,16 @@ function extractMedia(payload: any): MessageMedia | undefined {
 // body.text, action.*) or our backend input shape (kind, bodyText, ...).
 function extractInteractive(payload: any): MessageInteractive | undefined {
   const i = payload?.interactive
+  if (i && i.type === "cta_url") {
+    return {
+      kind: "cta_url",
+      bodyText: i.body?.text || "",
+      headerText: i.header?.text || undefined,
+      footerText: i.footer?.text || undefined,
+      ctaText: i.action?.parameters?.display_text || undefined,
+      ctaUrl: i.action?.parameters?.url || undefined,
+    }
+  }
   if (i && (i.type === "button" || i.type === "list")) {
     return {
       kind: i.type === "button" ? "buttons" : "list",

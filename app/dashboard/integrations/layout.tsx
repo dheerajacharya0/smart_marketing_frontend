@@ -5,7 +5,7 @@ import { EmptyState } from "@/components/empty-state"
 import { useIsPlatformAdmin } from "@/hooks/use-queries"
 
 /**
- * Store sync is mid-build — hidden from customers, visible only to
+ * Integrations (store sync, Razorpay payment links) are mid-build — hidden from customers, visible only to
  * platform admins (`role = 'admin'`, via useIsPlatformAdmin) until development
  * finishes and pricing is decided (see lib/platform-admin.ts). Renders nothing
  * until the role is known, so no one sees a flash of the wrong screen.
@@ -20,7 +20,7 @@ export default function IntegrationsLayout({ children }: { children: React.React
       <EmptyState
         icon={Lock}
         title="Coming soon"
-        description="Store sync is still in development and isn't available yet."
+        description="Integrations are still in development and aren't available yet."
       />
     )
   }

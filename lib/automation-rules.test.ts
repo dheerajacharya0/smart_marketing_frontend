@@ -391,3 +391,36 @@ describe("store_order trigger", () => {
     ).toBe("Order shipped on WooCommerce")
   })
 })
+
+describe("payment links in rules", () => {
+  const link = (over: Partial<Extract<AutomationAction, { type: "send_payment_link" }>> = {}): AutomationAction => ({
+    type: "send_payment_link",
+    amount: "499",
+    description: "Consultation",
+    ...over,
+  })
+
+  it("accepts a literal amount or a token, and refuses a bad literal", () => {
+    expect(validateRule(rule({ actions: [link()] }))).toEqual([])
+    expect(validateRule(rule({ actions: [link({ amount: "{{attributes.due}}" })] }))).toEqual([])
+    expect(validateRule(rule({ actions: [link({ amount: "0.5" })] }))[0]?.message).toMatch(/Amount/)
+    expect(validateRule(rule({ actions: [link({ description: " " })] }))[0]?.message).toMatch(/Description/)
+    expect(validateRule(rule({ actions: [link({ expiresInHours: 721 })] }))[0]?.message).toMatch(/Expiry/)
+  })
+
+  it("refuses a payment link on store-order and payment-received rules", () => {
+    const onOrder = validateRule(
+      rule({ trigger: { type: "store_order", event: "placed", platforms: [] }, actions: [link()] })
+    )
+    expect(onOrder.some((i) => /24 hours/.test(i.message))).toBe(true)
+    const onPaid = validateRule(rule({ trigger: { type: "payment_received" }, actions: [link()] }))
+    expect(onPaid.some((i) => /another payment link/.test(i.message))).toBe(true)
+  })
+
+  it("describes the trigger and the action", () => {
+    expect(describeTrigger({ type: "payment_received" })).toBe("Payment link paid")
+    expect(describeAction(link({ amount: "1,499.5" }))).toBe("Payment link ₹1,499.50: Consultation")
+    expect(defaultTrigger("payment_received")).toEqual({ type: "payment_received" })
+    expect(defaultAction("send_payment_link")).toEqual({ type: "send_payment_link", amount: "", description: "" })
+  })
+})
