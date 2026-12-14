@@ -7,16 +7,10 @@ import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { ConversationChargeNote } from "@/components/cost-estimate"
-import { NoApprovedTemplates } from "@/components/no-approved-templates"
-import { TemplateHeaderMediaField } from "@/components/template-header-media-field"
-import { TemplateInputsFields } from "@/components/whatsapp/template-inputs"
-import { templateSpec } from "@/lib/template-spec"
 import type { AutomationAction, Flow, WhatsappTemplate } from "@/services/api"
 import type { TeamAssignee } from "@/hooks/use-team-members"
 import {
   ACTIONS_MAX,
-  templateActionInputs,
   ACTION_LABELS,
   ACTION_TYPES,
   PAYMENT_AMOUNT_MAX,
@@ -30,6 +24,7 @@ import {
   type AutomationActionType,
   type RuleIssue,
 } from "@/lib/automation-rules"
+import { TemplateActionFields } from "./template-action-fields"
 
 /**
  * "Then do this" — an ordered list, run top to bottom.
@@ -155,94 +150,52 @@ export function RuleActionsEditor({
               />
               <p className="text-xs text-muted-foreground">
                 Use {"{{name}}"}, {"{{waId}}"} or {"{{attributes.city}}"} to personalise. Only works
-                inside the 24-hour window. Outside it, send a template instead.
+                inside the 24-hour window.
               </p>
-            </>
-          )}
-
-          {action.type === "send_template" && allTemplates && templates.length === 0 && (
-            <NoApprovedTemplates templates={allTemplates} returnTo="/dashboard/automation" />
-          )}
-
-          {action.type === "send_template" && !(allTemplates && templates.length === 0) && (
-            <>
-              <Select
-                value={action.templateName}
-                onValueChange={(name) => {
-                  const template = templates.find((t) => t.name === name)
-                  // Values belong to the template they were typed for; a new
-                  // template starts empty rather than inheriting them.
-                  update(index, {
-                    type: "send_template",
-                    templateName: name,
-                    templateLanguage: template?.language ?? "",
-                  })
-                }}
-              >
-                <SelectTrigger>
-                  <SelectValue
-                    placeholder={allTemplates ? "Pick a template" : "Loading templates…"}
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  {templates.map((t) => (
-                    <SelectItem key={`${t.name}:${t.language}`} value={t.name}>
-                      {t.name} ({t.language})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <p className="text-xs text-muted-foreground">
-                Approved templates only. They&apos;re the only thing that can be sent outside the
-                24-hour window.
-              </p>
-              {/* Whether this costs anything depends on the trigger, not the
-                  rule: a reply to an incoming message lands inside an open
-                  window, while a tag change or a no-reply timer does not. */}
-              {action.templateName && (
-                <ConversationChargeNote
-                  category={templates.find((t) => t.name === action.templateName)?.category}
+              <div className="flex items-center gap-2">
+                <Switch
+                  id={`action-${index}-fallback`}
+                  checked={!!action.fallbackTemplate}
+                  onCheckedChange={(on) => {
+                    if (on) {
+                      update(index, { ...action, fallbackTemplate: { templateName: "", templateLanguage: "" } })
+                    } else {
+                      update(index, { type: "send_text", text: action.text })
+                    }
+                  }}
                 />
+                <Label htmlFor={`action-${index}-fallback`} className="text-xs font-normal">
+                  If the 24-hour window has closed, send a template instead
+                </Label>
+              </div>
+              {action.fallbackTemplate && (
+                <div className="space-y-2 border-l-2 pl-3">
+                  <TemplateActionFields
+                    value={action.fallbackTemplate}
+                    onChange={(fallbackTemplate) => update(index, { ...action, fallbackTemplate })}
+                    templates={templates}
+                    allTemplates={allTemplates}
+                    accountId={accountId}
+                    phoneNumberId={phoneNumberId}
+                    attributeKeys={attributeKeys}
+                    idPrefix={`action-${index}-fallback`}
+                  />
+                </div>
               )}
-              {(() => {
-                const template = templates.find(
-                  (t) =>
-                    t.name === action.templateName &&
-                    (!action.templateLanguage || t.language === action.templateLanguage)
-                )
-                if (!template) return null
-                const spec = templateSpec(template)
-                return (
-                  <>
-                    {spec.header.kind === "media" && (
-                      <TemplateHeaderMediaField
-                        format={spec.header.format}
-                        value={action.headerMedia}
-                        onChange={(headerMedia) => update(index, { ...action, headerMedia })}
-                        accountId={accountId}
-                        phoneNumberId={phoneNumberId}
-                        // Automation renders tokens per contact before sending.
-                        allowTokens
-                      />
-                    )}
-                    <TemplateInputsFields
-                      spec={spec}
-                      values={templateActionInputs(spec, action)}
-                      onChange={(v) =>
-                        update(index, {
-                          ...action,
-                          parameters: v.bodyParameters.length ? v.bodyParameters : undefined,
-                          headerText: v.headerText || undefined,
-                          buttonParameters: v.buttonParameters.length ? v.buttonParameters : undefined,
-                        })
-                      }
-                      attributeKeys={attributeKeys}
-                      idPrefix={`action-${index}`}
-                    />
-                  </>
-                )
-              })()}
             </>
+          )}
+
+          {action.type === "send_template" && (
+            <TemplateActionFields
+              value={action}
+              onChange={(fields) => update(index, { ...fields, type: "send_template" })}
+              templates={templates}
+              allTemplates={allTemplates}
+              accountId={accountId}
+              phoneNumberId={phoneNumberId}
+              attributeKeys={attributeKeys}
+              idPrefix={`action-${index}`}
+            />
           )}
 
           {(action.type === "add_tag" || action.type === "remove_tag") && (

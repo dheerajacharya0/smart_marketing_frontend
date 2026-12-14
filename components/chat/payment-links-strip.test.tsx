@@ -37,6 +37,7 @@ const link = (over: Partial<PaymentLink> = {}): PaymentLink => ({
   waMessageId: null,
   paidAt: null,
   amountPaidMinor: null,
+  amountRefundedMinor: null,
   providerLinkId: "plink_1",
   providerPaymentId: null,
   lastError: null,
@@ -112,5 +113,33 @@ describe("cta_url messages in the thread", () => {
       ctaUrl: "https://rzp.io/i/x",
     })
     expect(message.content).toContain("Payment request")
+  })
+})
+
+describe("PaymentLinksStrip after a disconnect and with refunds", () => {
+  function renderWith(connected: boolean) {
+    return render(
+      <QueryClientProvider client={new QueryClient()}>
+        <PaymentLinksStrip accountId="a" phoneNumberId="pn" contactWaId="91" connected={connected} />
+      </QueryClientProvider>
+    )
+  }
+
+  it("still lists past links, with copy but no check or cancel", () => {
+    state.links = [link()]
+    renderWith(false)
+    expect(screen.getByText("Waiting for payment")).toBeTruthy()
+    expect(screen.getByLabelText("Copy payment link")).toBeTruthy()
+    expect(screen.queryByLabelText("Check payment status")).toBeNull()
+    expect(screen.queryByLabelText("Cancel payment link")).toBeNull()
+  })
+
+  it("shows a refund beside Paid, and offers a refund check while connected", () => {
+    state.links = [
+      link({ status: "paid", paidAt: "2026-12-14T11:00:00.000Z", amountPaidMinor: 49900, amountRefundedMinor: 10000 }),
+    ]
+    renderWith(true)
+    expect(screen.getByText("Refunded ₹100.00")).toBeTruthy()
+    expect(screen.getByLabelText("Check for refunds")).toBeTruthy()
   })
 })
