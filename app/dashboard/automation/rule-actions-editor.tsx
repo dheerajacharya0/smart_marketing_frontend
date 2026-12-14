@@ -19,6 +19,11 @@ import {
   templateActionInputs,
   ACTION_LABELS,
   ACTION_TYPES,
+  PAYMENT_AMOUNT_MAX,
+  PAYMENT_BUTTON_MAX,
+  PAYMENT_DESCRIPTION_MAX,
+  PAYMENT_EXPIRY_HOURS_MAX,
+  PAYMENT_MESSAGE_MAX,
   SEND_TEXT_MAX,
   TAG_MAX,
   defaultAction,
@@ -48,6 +53,7 @@ export function RuleActionsEditor({
   accountId = null,
   phoneNumberId = null,
   attributeKeys = [],
+  paymentsConnected = false,
 }: {
   actions: AutomationAction[]
   onChange: (actions: AutomationAction[]) => void
@@ -62,6 +68,8 @@ export function RuleActionsEditor({
   phoneNumberId?: string | null
   /** Contact attribute keys, for the template values' token menu. */
   attributeKeys?: string[]
+  /** Razorpay is connected, so "Send a payment link" can work. */
+  paymentsConnected?: boolean
 }) {
   const listIssues = issues.filter((i) => i.index === undefined).map((i) => i.message)
   const rowIssue = (index: number) => issues.find((i) => i.index === index)?.message
@@ -104,7 +112,10 @@ export function RuleActionsEditor({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {ACTION_TYPES.map((type) => (
+                {ACTION_TYPES.filter(
+                  // Offered once Razorpay is connected; a row already on it keeps it.
+                  (type) => type !== "send_payment_link" || paymentsConnected || action.type === type
+                ).map((type) => (
                   <SelectItem key={type} value={type}>
                     {ACTION_LABELS[type]}
                   </SelectItem>
@@ -321,6 +332,82 @@ export function RuleActionsEditor({
                   onCheckedChange={(v) => update(index, { ...action, includeContact: v })}
                 />
               </div>
+            </>
+          )}
+
+          {action.type === "send_payment_link" && (
+            <>
+              <div className="flex gap-2">
+                <div className="grid w-36 gap-1">
+                  <Label htmlFor={`action-${index}-amount`} className="text-xs">
+                    Amount (₹)
+                  </Label>
+                  <Input
+                    id={`action-${index}-amount`}
+                    inputMode="decimal"
+                    value={action.amount}
+                    maxLength={PAYMENT_AMOUNT_MAX}
+                    onChange={(e) => update(index, { ...action, amount: e.target.value })}
+                    placeholder="499"
+                  />
+                </div>
+                <div className="grid flex-1 gap-1">
+                  <Label htmlFor={`action-${index}-description`} className="text-xs">
+                    What it&apos;s for
+                  </Label>
+                  <Input
+                    id={`action-${index}-description`}
+                    value={action.description}
+                    maxLength={PAYMENT_DESCRIPTION_MAX}
+                    onChange={(e) => update(index, { ...action, description: e.target.value })}
+                    placeholder="Consultation fee"
+                  />
+                </div>
+              </div>
+              <Textarea
+                value={action.message ?? ""}
+                maxLength={PAYMENT_MESSAGE_MAX}
+                onChange={(e) => update(index, { ...action, message: e.target.value || undefined })}
+                placeholder="Message above the button (optional). Default: Payment request: ₹499.00 and the description."
+              />
+              <div className="flex gap-2">
+                <div className="grid flex-1 gap-1">
+                  <Label htmlFor={`action-${index}-button`} className="text-xs">
+                    Button text
+                  </Label>
+                  <Input
+                    id={`action-${index}-button`}
+                    value={action.buttonText ?? ""}
+                    maxLength={PAYMENT_BUTTON_MAX}
+                    onChange={(e) => update(index, { ...action, buttonText: e.target.value || undefined })}
+                    placeholder="Pay now"
+                  />
+                </div>
+                <div className="grid w-40 gap-1">
+                  <Label htmlFor={`action-${index}-expiry`} className="text-xs">
+                    Expires after (hours)
+                  </Label>
+                  <Input
+                    id={`action-${index}-expiry`}
+                    type="number"
+                    min={1}
+                    max={PAYMENT_EXPIRY_HOURS_MAX}
+                    value={action.expiresInHours ?? ""}
+                    onChange={(e) =>
+                      update(index, {
+                        ...action,
+                        expiresInHours: e.target.value ? Math.trunc(Number(e.target.value)) : undefined,
+                      })
+                    }
+                    placeholder="Never"
+                  />
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                A Razorpay link on your own account, sent as a button. The amount can be a contact
+                field, like {"{{attributes.amount_due}}"}. Only works inside the 24-hour window. Once
+                paid, the sale shows in Revenue.
+              </p>
             </>
           )}
 

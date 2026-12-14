@@ -50,7 +50,7 @@ import {
 } from "@/services/api"
 import { checkMediaFile, supportedMediaSummary } from "@/lib/media-upload"
 import { useQueryClient } from "@tanstack/react-query"
-import { useSessionWindow, queryKeys } from "@/hooks/use-queries"
+import { useRazorpayConnection, useSessionWindow, queryKeys } from "@/hooks/use-queries"
 import { AttachmentDialog, type AttachmentType } from "@/components/chat/attachment-dialog"
 import { InteractiveDialog, type InteractiveKind } from "@/components/chat/interactive-dialog"
 import { MessageBubble, DaySeparator, groupMessages } from "@/components/chat/message-bubble"
@@ -71,7 +71,10 @@ import { useWhatsappConversations } from "@/hooks/use-whatsapp-conversations"
 import { useChatMessages, type ConversationMessage } from "@/hooks/use-chat-messages"
 import { useFlowHandoffs } from "@/hooks/use-flow-handoffs"
 import { Badge } from "@/components/ui/badge"
-import { X, Bot, StickyNote } from "lucide-react"
+import { X, Bot, StickyNote, IndianRupee } from "lucide-react"
+import { PaymentRequestDialog, type PaymentRequestInput } from "@/components/chat/payment-request-dialog"
+import { PaymentLinksStrip } from "@/components/chat/payment-links-strip"
+import { createPaymentLink } from "@/services/api"
 import type { TemplateHeaderMedia } from "@/services/api"
 import {
   EMPTY_TEMPLATE_INPUTS,
@@ -155,6 +158,11 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
   const [droppedFile, setDroppedFile] = useState<File | null>(null)
   const [isDraggingFile, setIsDraggingFile] = useState(false)
   const [interactiveKind, setInteractiveKind] = useState<InteractiveKind | null>(null)
+  const [paymentOpen, setPaymentOpen] = useState(false)
+  // The "Request payment" button shows only once the account has connected
+  // its own Razorpay (Integrations → Payments).
+  const { data: razorpay } = useRazorpayConnection(context?.accountId)
+  const paymentsReady = razorpay?.connected === true
 
   // 24-hour service window for this recipient. Free-form sends are only legal
   // while it's open; outside it, an approved template is the only way through.
@@ -216,6 +224,27 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
       ...details,
     })
     toast.success("Media sent")
+    refetch()
+  }
+
+  const handleSendPaymentLink = async (input: PaymentRequestInput) => {
+    if (!context || !conversation) throw new Error("No conversation selected")
+    try {
+      await createPaymentLink({
+        accountId: context.accountId,
+        phoneNumberId: context.phoneNumberId,
+        to: conversation.contactWaId,
+        ...input,
+      })
+    } catch (err) {
+      // The window may have closed since the page last checked.
+      invalidateSessionWindow()
+      throw err
+    }
+    toast.success("Payment link sent")
+    queryClient.invalidateQueries({
+      queryKey: queryKeys.chatPaymentLinks(context.accountId, context.phoneNumberId, conversation.contactWaId),
+    })
     refetch()
   }
 
@@ -675,6 +704,15 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
         {windowClosed && templatesLoaded && approvedTemplates.length === 0 && (
           <NoApprovedTemplates templates={templates} returnTo={`/dashboard/chat/${chatId}`} />
         )}
+        {/* Only once Razorpay is connected: otherwise every chat would ask for
+            a list that can only be empty. */}
+        {paymentsReady && conversation?.contactWaId && (
+          <PaymentLinksStrip
+            accountId={context.accountId}
+            phoneNumberId={context.phoneNumberId}
+            contactWaId={conversation.contactWaId}
+          />
+        )}
         {approvedTemplates.length > 0 && (
           <div className="space-y-2">
             <div className="flex items-center space-x-2">
@@ -784,6 +822,22 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          {paymentsReady && (
+            <Button
+              variant="ghost"
+              size="icon"
+              title={
+                windowClosed
+                  ? "Payment links are free-form messages: they need the 24-hour window open"
+                  : "Request payment"
+              }
+              aria-label="Request payment"
+              disabled={windowClosed}
+              onClick={() => setPaymentOpen(true)}
+            >
+              <IndianRupee className="h-5 w-5" />
+            </Button>
+          )}
           <Input
             ref={messageInputRef}
             placeholder={
@@ -830,6 +884,14 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
           phoneNumberId={context.phoneNumberId}
           initialFile={droppedFile}
           onSend={handleSendMedia}
+        />
+      )}
+      {paymentOpen && (
+        <PaymentRequestDialog
+          open={paymentOpen}
+          onOpenChange={setPaymentOpen}
+          testMode={razorpay?.connected === true && razorpay.mode === "test"}
+          onSend={handleSendPaymentLink}
         />
       )}
       {interactiveKind && (

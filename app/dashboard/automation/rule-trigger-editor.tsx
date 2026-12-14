@@ -20,6 +20,7 @@ import {
   NO_REPLY_HOURS_MAX,
   NO_REPLY_HOURS_MIN,
   ORDER_TOKENS,
+  PAYMENT_TOKENS,
   STORE_ORDER_EVENT_HINTS,
   STORE_ORDER_EVENT_LABELS,
   TAG_MAX,
@@ -170,7 +171,7 @@ function StoreOrderFields({
             : "Only orders from the ticked platform."}{" "}
           Connect stores under{" "}
           <Link href="/dashboard/integrations" className="underline underline-offset-4">
-            Store sync
+            Integrations
           </Link>
           .
         </p>
@@ -209,13 +210,20 @@ export function RuleTriggerEditor({
   trigger,
   onChange,
   issues,
+  paymentsConnected = false,
 }: {
   /** The account the rule belongs to — the automation page's, for the ad list. */
   accountId: string | null
   trigger: AutomationTrigger
   onChange: (trigger: AutomationTrigger) => void
   issues: string[]
+  /** Razorpay is connected, so "A payment link is paid" can fire. */
+  paymentsConnected?: boolean
 }) {
+  // Offered only once payment links can be sent; a rule already on it keeps it.
+  const triggerTypes = TRIGGER_TYPES.filter(
+    (type) => type !== "payment_received" || paymentsConnected || trigger.type === type
+  )
   const [listText, setListText] = useState(() =>
     trigger.type === "keyword"
       ? trigger.keywords.join(", ")
@@ -245,7 +253,7 @@ export function RuleTriggerEditor({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {TRIGGER_TYPES.map((type) => (
+            {triggerTypes.map((type) => (
               <SelectItem key={type} value={type}>
                 {TRIGGER_LABELS[type]}
               </SelectItem>
@@ -360,6 +368,23 @@ export function RuleTriggerEditor({
 
       {trigger.type === "store_order" && (
         <StoreOrderFields trigger={trigger} onChange={onChange} />
+      )}
+
+      {trigger.type === "payment_received" && (
+        <div className="space-y-1 rounded-md bg-muted/50 p-2 text-xs text-muted-foreground">
+          <p>In the message you send back you can use:</p>
+          <ul className="grid gap-0.5 sm:grid-cols-2">
+            {PAYMENT_TOKENS.map(({ token, example }) => (
+              <li key={token}>
+                <code className="text-foreground">{token}</code> → {example}
+              </li>
+            ))}
+          </ul>
+          <p>
+            The buyer usually just left WhatsApp to pay, so their chat is often still inside the
+            24-hour window. If it isn&apos;t, a text reply fails; a template always works.
+          </p>
+        </div>
       )}
 
       {issues.map((message) => (

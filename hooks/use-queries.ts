@@ -60,6 +60,10 @@ import {
   getLedgerBreakdown,
   getLedgerSettings,
   listStores,
+  getRazorpayConnection,
+  listChatPaymentLinks,
+  listPaymentLinks,
+  type PaymentLinkStatus,
   getMe,
   getUserDataFromCookie,
   getAdminDirectory,
@@ -104,6 +108,10 @@ export const queryKeys = {
     ["ledger", accountId, "breakdown", by, from, to] as const,
   ledgerSettings: (accountId: string) => ["ledger", accountId, "settings"] as const,
   stores: (accountId: string) => ["stores", accountId] as const,
+  razorpay: (accountId: string) => ["payments", accountId, "razorpay"] as const,
+  chatPaymentLinks: (accountId: string, phoneNumberId: string, contactWaId: string) =>
+    ["payments", accountId, "links", phoneNumberId, contactWaId] as const,
+  paymentLinks: (accountId: string, status: string) => ["payments", accountId, "links", "all", status] as const,
   ads: (accountId: string, days: number) => ["ads", accountId, days] as const,
   adClicks: (accountId: string, adKey: string, days: number) =>
     ["ads", accountId, "clicks", adKey, days] as const,
@@ -963,6 +971,44 @@ export function useLedgerSettings(accountId: string | null | undefined) {
  * Connected stores. Polls every 5s while any store is still pulling in its
  * history, so the order count visibly climbs, and stops once all are done.
  */
+/** Whether this account can send payment links, and (for managers) how its Razorpay is set up. */
+export function useRazorpayConnection(accountId: string | null | undefined) {
+  return useQuery({
+    queryKey: queryKeys.razorpay(accountId ?? ""),
+    queryFn: () => getRazorpayConnection(accountId as string),
+    enabled: Boolean(accountId),
+    staleTime: 60_000,
+  })
+}
+
+/**
+ * Payment links sent in one chat. Polls while any is unpaid, so "Paid" shows
+ * up without a reload; the server settles from Razorpay's webhook or its own
+ * poller.
+ */
+export function useChatPaymentLinks(
+  accountId: string | null | undefined,
+  phoneNumberId: string | null | undefined,
+  contactWaId: string | null | undefined
+) {
+  return useQuery({
+    queryKey: queryKeys.chatPaymentLinks(accountId ?? "", phoneNumberId ?? "", contactWaId ?? ""),
+    queryFn: () => listChatPaymentLinks(accountId as string, phoneNumberId as string, contactWaId as string),
+    enabled: Boolean(accountId && phoneNumberId && contactWaId),
+    refetchInterval: (query) => (query.state.data?.some((l) => l.status === "created") ? 15_000 : false),
+  })
+}
+
+/** Every payment link on the account (owners and admins). */
+export function usePaymentLinks(accountId: string | null | undefined, status?: PaymentLinkStatus) {
+  return useQuery({
+    queryKey: queryKeys.paymentLinks(accountId ?? "", status ?? "all"),
+    queryFn: () => listPaymentLinks(accountId as string, { status, limit: 100 }),
+    enabled: Boolean(accountId),
+    refetchInterval: (query) => (query.state.data?.some((l) => l.status === "created") ? 30_000 : false),
+  })
+}
+
 export function useStores(accountId: string | null | undefined) {
   return useQuery({
     queryKey: queryKeys.stores(accountId ?? ""),

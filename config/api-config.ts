@@ -657,6 +657,26 @@ export const INTEGRATIONS_ENDPOINTS = {
   DISCONNECT: (id: string) => `${API_BASE_URL}/integrations/stores/${id}/disconnect`,
 }
 
+/** Payment links on the business's own Razorpay account. */
+export const PAYMENTS_ENDPOINTS = {
+  RAZORPAY: (accountId: string) =>
+    `${API_BASE_URL}/payments/razorpay?${new URLSearchParams({ accountId })}`,
+  RAZORPAY_CONNECT: `${API_BASE_URL}/payments/razorpay/connect`,
+  RAZORPAY_DISCONNECT: `${API_BASE_URL}/payments/razorpay/disconnect`,
+  LINKS: `${API_BASE_URL}/payments/links`,
+  CHAT_LINKS: (accountId: string, phoneNumberId: string, contactWaId: string) =>
+    `${API_BASE_URL}/payments/links/chat?${new URLSearchParams({ accountId, phoneNumberId, contactWaId })}`,
+  LIST: (accountId: string, opts: { status?: string; limit?: number; before?: string } = {}) => {
+    const params = new URLSearchParams({ accountId })
+    if (opts.status) params.set("status", opts.status)
+    if (opts.limit) params.set("limit", String(opts.limit))
+    if (opts.before) params.set("before", opts.before)
+    return `${API_BASE_URL}/payments/links?${params}`
+  },
+  REFRESH: (id: string) => `${API_BASE_URL}/payments/links/${id}/refresh`,
+  CANCEL: (id: string) => `${API_BASE_URL}/payments/links/${id}/cancel`,
+}
+
 /** Customer-facing API keys: mint, list, per-endpoint usage, revoke. */
 export const API_KEYS_ENDPOINTS = {
   CREATE: `${API_BASE_URL}/api-keys`,

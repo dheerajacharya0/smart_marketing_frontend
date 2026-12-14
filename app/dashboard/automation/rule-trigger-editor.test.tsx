@@ -98,3 +98,19 @@ describe("store_order trigger fields", () => {
     expect(screen.getByText(/WooCommerce: the order is marked Completed/)).toBeTruthy()
   })
 })
+
+describe("payment_received trigger", () => {
+  it("lists the payment tokens", () => {
+    render(
+      <RuleTriggerEditor
+        accountId="acc1"
+        trigger={{ type: "payment_received" }}
+        onChange={vi.fn()}
+        issues={[]}
+        paymentsConnected
+      />
+    )
+    expect(screen.getByText("{{payment.amount}}")).toBeTruthy()
+    expect(screen.getByText("{{payment.description}}")).toBeTruthy()
+  })
+})

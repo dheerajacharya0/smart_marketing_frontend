@@ -45,6 +45,11 @@ export const TEMPLATE_PARAMETERS_MAX = 20
 export const WEBHOOK_URL_MAX = 2000
 export const PRIORITY_MIN = 0
 export const PRIORITY_MAX = 1000
+export const PAYMENT_AMOUNT_MAX = 100
+export const PAYMENT_DESCRIPTION_MAX = 255
+export const PAYMENT_MESSAGE_MAX = 1024
+export const PAYMENT_BUTTON_MAX = 20
+export const PAYMENT_EXPIRY_HOURS_MAX = 720
 
 export interface RuleIssue {
   /** Which part of the form to point at. */
@@ -64,6 +69,7 @@ export const TRIGGER_TYPES: readonly AutomationTriggerType[] = [
   "no_reply",
   "ad_click",
   "store_order",
+  "payment_received",
 ]
 
 export type AutomationActionType = AutomationAction["type"]
@@ -77,6 +83,7 @@ export const ACTION_TYPES: readonly AutomationActionType[] = [
   "assign_agent",
   "start_flow",
   "call_webhook",
+  "send_payment_link",
 ]
 
 export type AutomationConditionType = AutomationCondition["type"]
@@ -97,6 +104,7 @@ export const TRIGGER_LABELS: Record<AutomationTriggerType, string> = {
   no_reply: "Nobody replied for a while",
   ad_click: "Someone messages from an ad",
   store_order: "A store order is placed, shipped or cancelled",
+  payment_received: "A payment link is paid",
 }
 
 export const TRIGGER_HINTS: Record<AutomationTriggerType, string> = {
@@ -108,7 +116,9 @@ export const TRIGGER_HINTS: Record<AutomationTriggerType, string> = {
   ad_click:
     "Fires on the first message of a chat started from a Click-to-WhatsApp ad. Checked before your bot flows and your other rules, so the ad's own reply wins.",
   store_order:
-    "Fires once per order when something happens to it on your connected store (Store sync). Messages the order's phone number; opted-out contacts are skipped. Past orders never fire.",
+    "Fires once per order when something happens to it on your connected store (Integrations). Messages the order's phone number; opted-out contacts are skipped. Past orders never fire.",
+  payment_received:
+    "Fires once when a buyer pays a payment link sent from this number. The payment itself is already in Revenue; use this to say thanks or tag the contact.",
 }
 
 export const STORE_ORDER_EVENT_LABELS: Record<StoreOrderEvent, string> = {
@@ -134,6 +144,12 @@ export const ORDER_TOKENS: readonly { token: string; example: string }[] = [
   { token: "{{order.tracking_url}}", example: "https://…" },
 ]
 
+/** Tokens a payment-received rule can use, with an example each. */
+export const PAYMENT_TOKENS: readonly { token: string; example: string }[] = [
+  { token: "{{payment.amount}}", example: "₹1,499.00" },
+  { token: "{{payment.description}}", example: "Order #1077" },
+]
+
 export const ACTION_LABELS: Record<AutomationActionType, string> = {
   send_text: "Send a text message",
   send_template: "Send a template",
@@ -143,6 +159,7 @@ export const ACTION_LABELS: Record<AutomationActionType, string> = {
   assign_agent: "Assign to a teammate",
   start_flow: "Start a bot flow",
   call_webhook: "Call a webhook",
+  send_payment_link: "Send a payment link",
 }
 
 export const CONDITION_LABELS: Record<AutomationConditionType, string> = {
@@ -170,6 +187,8 @@ export function defaultTrigger(type: AutomationTriggerType): AutomationTrigger {
       return { type: "ad_click", adKeys: [] }
     case "store_order":
       return { type: "store_order", event: "placed", platforms: [] }
+    case "payment_received":
+      return { type: "payment_received" }
   }
 }
 
@@ -191,6 +210,8 @@ export function defaultAction(type: AutomationActionType): AutomationAction {
       return { type: "start_flow", flowId: "" }
     case "call_webhook":
       return { type: "call_webhook", url: "", includeContact: true }
+    case "send_payment_link":
+      return { type: "send_payment_link", amount: "", description: "" }
   }
 }
 
@@ -271,9 +292,26 @@ function validateTrigger(trigger: AutomationTrigger): RuleIssue[] {
       break
     case "new_contact":
     case "store_order":
+    case "payment_received":
       break
   }
   return issues
+}
+
+/**
+ * "499", "1,499.50", "₹ 1,499" as paise, or null. Mirrors the backend's
+ * `parseAmountToMinor` (src/payments/payment-amount.ts): ₹1 to ₹1 crore, at
+ * most two decimals, parsed as text so 0.29 never becomes 28 paise.
+ */
+export function parseRupeesToPaise(raw: string): number | null {
+  const text = String(raw ?? "")
+    .replace(/[₹,\s]/g, "")
+    .replace(/^(INR|Rs\.?)/i, "")
+  const m = /^(\d{1,9})(?:\.(\d{1,2}))?$/.exec(text)
+  if (!m) return null
+  const paise = Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0"))
+  if (paise < 100 || paise > 1_000_000_000) return null
+  return paise
 }
 
 function validateCondition(condition: AutomationCondition, index: number): RuleIssue[] {
@@ -379,6 +417,30 @@ function validateAction(
         issues.push(at(`URL is limited to ${WEBHOOK_URL_MAX} characters`))
       }
       break
+    case "send_payment_link":
+      if (!action.amount.trim()) issues.push(at("Enter an amount"))
+      else if (!action.amount.includes("{{") && parseRupeesToPaise(action.amount) == null) {
+        issues.push(at("Amount must be from ₹1 to ₹1,00,00,000, with at most two decimals"))
+      }
+      if (!action.description.trim()) issues.push(at("Description is required"))
+      else if (action.description.length > PAYMENT_DESCRIPTION_MAX) {
+        issues.push(at(`Description is limited to ${PAYMENT_DESCRIPTION_MAX} characters`))
+      }
+      if ((action.message?.length ?? 0) > PAYMENT_MESSAGE_MAX) {
+        issues.push(at(`Message is limited to ${PAYMENT_MESSAGE_MAX} characters`))
+      }
+      if ((action.buttonText?.length ?? 0) > PAYMENT_BUTTON_MAX) {
+        issues.push(at(`Button text is limited to ${PAYMENT_BUTTON_MAX} characters`))
+      }
+      if (
+        action.expiresInHours != null &&
+        (!Number.isInteger(action.expiresInHours) ||
+          action.expiresInHours < 1 ||
+          action.expiresInHours > PAYMENT_EXPIRY_HOURS_MAX)
+      ) {
+        issues.push(at(`Expiry must be a whole number of hours from 1 to ${PAYMENT_EXPIRY_HOURS_MAX}`))
+      }
+      break
   }
   return issues
 }
@@ -429,6 +491,17 @@ export function validateRule(
     issues.push(...validateAction(action, i, templates))
     // A shopper usually hasn't messaged the business in the last 24 hours, so
     // WhatsApp refuses free text; the send would fail on every order.
+    if (rule.trigger.type === "store_order" && action.type === "send_payment_link") {
+      issues.push({
+        field: "actions",
+        index: i,
+        message:
+          "Store customers usually haven't messaged you in the last 24 hours, so WhatsApp won't deliver a payment link here.",
+      })
+    }
+    if (rule.trigger.type === "payment_received" && action.type === "send_payment_link") {
+      issues.push({ field: "actions", index: i, message: "A paid link can't send another payment link." })
+    }
     if (rule.trigger.type === "store_order" && action.type === "send_text") {
       issues.push({
         field: "actions",
@@ -481,6 +554,8 @@ export function describeTrigger(trigger: AutomationTrigger): string {
           : ""
       return `${STORE_ORDER_EVENT_LABELS[trigger.event]}${where}`
     }
+    case "payment_received":
+      return "Payment link paid"
   }
 }
 
@@ -510,6 +585,14 @@ export function describeAction(
       return `Start flow ${names?.flows?.[action.flowId] ?? action.flowId}`
     case "call_webhook":
       return `Call ${action.url}`
+    case "send_payment_link": {
+      const paise = parseRupeesToPaise(action.amount)
+      const amount =
+        paise == null
+          ? action.amount
+          : new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(paise / 100)
+      return `Payment link ${amount}: ${action.description}`
+    }
   }
 }
 

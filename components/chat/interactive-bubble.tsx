@@ -1,6 +1,6 @@
 "use client"
 
-import { List } from "lucide-react"
+import { ExternalLink, List } from "lucide-react"
 import type { MessageInteractive } from "@/hooks/use-chat-messages"
 
 // Read-only rendering of an outbound interactive message so agents can see
@@ -24,6 +24,17 @@ export function InteractiveBubble({ interactive }: { interactive: MessageInterac
               {b.title}
             </span>
           ))}
+        </div>
+      )}
+
+      {interactive.kind === "cta_url" && interactive.ctaText && (
+        <div className="pt-1">
+          <span
+            className="inline-flex items-center gap-1.5 rounded-full border border-[color:color-mix(in_srgb,currentColor_40%,transparent)] px-3 py-1 text-xs font-medium opacity-90"
+            title={interactive.ctaUrl}
+          >
+            <ExternalLink className="h-3 w-3" /> {interactive.ctaText}
+          </span>
         </div>
       )}
 

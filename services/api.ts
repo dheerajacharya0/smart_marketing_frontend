@@ -1,5 +1,5 @@
 import Cookies from "js-cookie" // If you use js-cookie, otherwise use document.cookie
-import { AUTH_ENDPOINTS, WEBHOOK_ENDPOINTS, LINKS_ENDPOINTS, ADS_ENDPOINTS, CONVERSIONS_ENDPOINTS, LEDGER_ENDPOINTS, INTEGRATIONS_ENDPOINTS, API_KEYS_ENDPOINTS, WHATSAPP_FLOWS_ENDPOINTS, FACEBOOK_ENDPOINTS, WHATSAPP_ENDPOINTS, CHAT_ENDPOINTS, AUTOMATION_ENDPOINTS, CONTACTS_ENDPOINTS, CAMPAIGNS_ENDPOINTS, CAMPAIGN_SERIES_ENDPOINTS, ANALYTICS_ENDPOINTS, SEGMENTS_ENDPOINTS, FLOWS_ENDPOINTS, TEAM_ENDPOINTS, DRIPS_ENDPOINTS, ALERTS_ENDPOINTS, SUPPORT_ENDPOINTS, BILLING_ENDPOINTS, ENTITLEMENTS_ENDPOINTS, PUSH_ENDPOINTS, CALL_ENDPOINTS } from "@/config/api-config"
+import { AUTH_ENDPOINTS, WEBHOOK_ENDPOINTS, LINKS_ENDPOINTS, ADS_ENDPOINTS, CONVERSIONS_ENDPOINTS, LEDGER_ENDPOINTS, INTEGRATIONS_ENDPOINTS, PAYMENTS_ENDPOINTS, API_KEYS_ENDPOINTS, WHATSAPP_FLOWS_ENDPOINTS, FACEBOOK_ENDPOINTS, WHATSAPP_ENDPOINTS, CHAT_ENDPOINTS, AUTOMATION_ENDPOINTS, CONTACTS_ENDPOINTS, CAMPAIGNS_ENDPOINTS, CAMPAIGN_SERIES_ENDPOINTS, ANALYTICS_ENDPOINTS, SEGMENTS_ENDPOINTS, FLOWS_ENDPOINTS, TEAM_ENDPOINTS, DRIPS_ENDPOINTS, ALERTS_ENDPOINTS, SUPPORT_ENDPOINTS, BILLING_ENDPOINTS, ENTITLEMENTS_ENDPOINTS, PUSH_ENDPOINTS, CALL_ENDPOINTS } from "@/config/api-config"
 import type { TemplateComponent } from "@/lib/whatsapp-template"
 import type { MetaErrorCategory } from "@/lib/meta-errors"
 import { isPushActive, setPushActive } from "@/lib/push-state"
@@ -2612,6 +2612,11 @@ export type AutomationTrigger =
       event: StoreOrderEvent
       platforms: StorePlatform[]
     }
+  /**
+   * A payment link sent from this number was paid (Razorpay). Fires once per
+   * link. Its actions can use {{payment.amount}} and {{payment.description}}.
+   */
+  | { type: "payment_received" }
 
 export type StoreOrderEvent = "placed" | "fulfilled" | "cancelled"
 
@@ -2663,6 +2668,19 @@ export type AutomationAction =
   | { type: "assign_agent"; agentUserId: string; agentName?: string }
   | { type: "start_flow"; flowId: string }
   | { type: "call_webhook"; url: string; includeContact?: boolean }
+  /**
+   * A Razorpay payment link on the business's own account, sent as a "Pay now"
+   * button. Free-form, so it only goes out inside the 24-hour window. `amount`
+   * is rupees ("499", "1,499.50") or a token such as {{attributes.due}}.
+   */
+  | {
+      type: "send_payment_link"
+      amount: string
+      description: string
+      message?: string
+      buttonText?: string
+      expiresInHours?: number
+    }
 
 export interface AutomationRuleDetails {
   accountId: string
@@ -3728,7 +3746,7 @@ export interface Conversion {
   attributionWindowDays?: number | null
   attributionModel: string
   touchAt: string | null
-  /** What recorded it: "dashboard", "api" (a customer's key), "shopify" or "woocommerce". */
+  /** What recorded it: "dashboard", "api" (a customer's key), "shopify", "woocommerce" or "razorpay" (a paid payment link). */
   source: string
   /** The store order behind a synced sale, "shopify:<order id>". */
   orderRef?: string | null
@@ -4099,6 +4117,129 @@ export async function resyncStore(id: string, accountId: string): Promise<StoreC
  */
 export async function disconnectStore(id: string, accountId: string): Promise<StoreConnection> {
   return apiRequest<StoreConnection>(INTEGRATIONS_ENDPOINTS.DISCONNECT(id), {
+    method: "POST",
+    body: JSON.stringify({ accountId }),
+  })
+}
+
+// ---- Payment links (the business's own Razorpay account) ----
+
+/**
+ * Members see whether links can be sent; owners and admins also get the key id
+ * and the webhook details (`keyId`, `webhookUrl`, `webhookSecret`). The webhook
+ * is optional: without it, links settle by polling.
+ */
+export type RazorpayConnection =
+  | { connected: false }
+  | {
+      connected: true
+      id: string
+      provider: "razorpay"
+      mode: "live" | "test"
+      status: "connected" | "error"
+      lastError: string | null
+      /** Last signed webhook received. Null = webhook not set up (or never fired). */
+      webhookSeenAt: string | null
+      connectedAt: string
+      keyId?: string
+      /** Null when the server has no public webhook address configured. */
+      webhookUrl?: string | null
+      webhookSecret?: string
+      webhookEvents?: string[]
+    }
+
+export type PaymentLinkStatus = "creating" | "failed" | "created" | "paid" | "expired" | "cancelled"
+
+export interface PaymentLink {
+  id: string
+  provider: "razorpay"
+  phoneNumberId: string
+  contactWaId: string
+  /** Paise. */
+  amountMinor: number
+  /** Formatted, e.g. "₹1,499.00". */
+  amount: string
+  currency: string
+  description: string
+  status: PaymentLinkStatus
+  shortUrl: string | null
+  expiresAt: string | null
+  source: "manual" | "automation"
+  sourceRefId: string | null
+  createdByUserId: string | null
+  waMessageId: string | null
+  paidAt: string | null
+  amountPaidMinor: number | null
+  providerLinkId: string | null
+  providerPaymentId: string | null
+  lastError: string | null
+  createdAt: string
+}
+
+export async function getRazorpayConnection(accountId: string): Promise<RazorpayConnection> {
+  return apiRequest<RazorpayConnection>(PAYMENTS_ENDPOINTS.RAZORPAY(accountId))
+}
+
+export async function connectRazorpay(accountId: string, keyId: string, keySecret: string): Promise<RazorpayConnection> {
+  return apiRequest<RazorpayConnection>(PAYMENTS_ENDPOINTS.RAZORPAY_CONNECT, {
+    method: "POST",
+    body: JSON.stringify({ accountId, keyId, keySecret }),
+  })
+}
+
+export async function disconnectRazorpay(accountId: string): Promise<{ success: boolean }> {
+  return apiRequest<{ success: boolean }>(PAYMENTS_ENDPOINTS.RAZORPAY_DISCONNECT, {
+    method: "POST",
+    body: JSON.stringify({ accountId }),
+  })
+}
+
+/**
+ * Creates the link at Razorpay and sends it in the chat as a "Pay now" button.
+ * Only inside the 24-hour window (the server answers `outside_24h_window`).
+ * `amount` is rupees as typed: "499", "1,499.50".
+ */
+export async function createPaymentLink(details: {
+  accountId: string
+  phoneNumberId: string
+  to: string
+  amount: string
+  description: string
+  message?: string
+  expiresInHours?: number
+}): Promise<PaymentLink> {
+  return apiRequest<PaymentLink>(PAYMENTS_ENDPOINTS.LINKS, {
+    method: "POST",
+    body: JSON.stringify(details),
+  })
+}
+
+export async function listChatPaymentLinks(
+  accountId: string,
+  phoneNumberId: string,
+  contactWaId: string
+): Promise<PaymentLink[]> {
+  return apiRequest<PaymentLink[]>(PAYMENTS_ENDPOINTS.CHAT_LINKS(accountId, phoneNumberId, contactWaId))
+}
+
+/** Every link on the account, newest first. Owners and admins only. */
+export async function listPaymentLinks(
+  accountId: string,
+  opts: { status?: PaymentLinkStatus; limit?: number; before?: string } = {}
+): Promise<PaymentLink[]> {
+  return apiRequest<PaymentLink[]>(PAYMENTS_ENDPOINTS.LIST(accountId, opts))
+}
+
+/** Asks Razorpay now, instead of waiting for the webhook or the next poll. */
+export async function refreshPaymentLink(id: string, accountId: string): Promise<PaymentLink> {
+  return apiRequest<PaymentLink>(PAYMENTS_ENDPOINTS.REFRESH(id), {
+    method: "POST",
+    body: JSON.stringify({ accountId }),
+  })
+}
+
+export async function cancelPaymentLink(id: string, accountId: string): Promise<PaymentLink> {
+  return apiRequest<PaymentLink>(PAYMENTS_ENDPOINTS.CANCEL(id), {
     method: "POST",
     body: JSON.stringify({ accountId }),
   })

@@ -23,6 +23,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { PageHeader } from "@/components/page-header"
+import { RazorpayCard } from "@/components/integrations/razorpay-card"
 import { getErrorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format-date"
 import {
@@ -381,8 +382,9 @@ function PlatformCard({
 }
 
 /**
- * Store sync: connect an online store so every order arrives as a sale in the
- * revenue ledger, without the owner writing code or posting to our API.
+ * Integrations: connect an online store so every order arrives as a sale in
+ * the revenue ledger, and Razorpay so agents and automations can send payment
+ * links. Neither needs the owner to write code or post to our API.
  */
 export default function IntegrationsPage() {
   const { accountId, resolved } = useAccountId()
@@ -395,8 +397,8 @@ export default function IntegrationsPage() {
         <ConnectResult />
       </Suspense>
       <PageHeader
-        title="Store sync"
-        description="Connect your online store so every order shows up in Revenue, credited to the message that led to it."
+        title="Integrations"
+        description="Connect your online store so every order shows up in Revenue, and Razorpay to take payments inside a chat."
       />
 
       {resolved && !accountId ? (
@@ -421,6 +423,8 @@ export default function IntegrationsPage() {
             loading={isLoading}
             accountId={accountId}
           />
+          <h2 className="pt-2 text-lg font-semibold">Payments</h2>
+          <RazorpayCard accountId={accountId} />
         </>
       )}
     </div>

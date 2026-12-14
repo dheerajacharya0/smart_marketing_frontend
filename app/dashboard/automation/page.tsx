@@ -11,7 +11,7 @@ import { DataTable, type Column } from "@/components/data-table"
 import { EmptyState } from "@/components/empty-state"
 import { PageHeader } from "@/components/page-header"
 import { Explain } from "@/components/explain"
-import { useAutomationRules, useWhatsappPhoneNumbers } from "@/hooks/use-queries"
+import { useAutomationRules, useRazorpayConnection, useWhatsappPhoneNumbers } from "@/hooks/use-queries"
 import { useActiveNumber } from "@/hooks/use-active-number"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { AutomationPickerNote } from "@/components/automation-picker-note"
@@ -126,6 +126,7 @@ export default function AutomationRulesPage() {
   const [attributeKeys, setAttributeKeys] = useState<string[]>([])
   const [knownTags, setKnownTags] = useState<string[]>([])
   const { data, isLoading, error, refetch } = useAutomationRules(accountId)
+  const paymentsConnected = useRazorpayConnection(accountId).data?.connected === true
   // Sorted here rather than in the hook: priority order is how this screen
   // reads the rules, and the backend evaluates them the same way.
   const rules: AutomationRule[] = useMemo(
@@ -538,6 +539,7 @@ export default function AutomationRulesPage() {
                 trigger={form.trigger}
                 onChange={(trigger) => setForm({ ...form, trigger })}
                 issues={issuesFor("trigger").map((i) => i.message)}
+                paymentsConnected={paymentsConnected}
               />
 
               <RuleActionsEditor
@@ -551,6 +553,7 @@ export default function AutomationRulesPage() {
                 accountId={accountId}
                 phoneNumberId={form.phoneNumberId}
                 attributeKeys={attributeKeys}
+                paymentsConnected={paymentsConnected}
               />
 
               <div className="flex items-center justify-between rounded-lg border border-border-subtle p-3">
