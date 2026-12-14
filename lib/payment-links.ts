@@ -64,3 +64,23 @@ export function connectionWarning(connection: RazorpayConnection | undefined): s
   }
   return null
 }
+
+/**
+ * A paid link's refund, for a badge beside "Paid": "Refunded" when all of it
+ * went back, "Refunded ₹100.00" for part. Null when nothing was refunded.
+ */
+export function refundLabel(link: PaymentLink): string | null {
+  const refunded = link.amountRefundedMinor ?? 0
+  if (link.status !== "paid" || refunded <= 0) return null
+  const paid = link.amountPaidMinor ?? link.amountMinor
+  return refunded >= paid ? "Refunded" : `Refunded ${formatPaise(refunded)}`
+}
+
+/**
+ * Whether a chat should list its payment links: while Razorpay is connected,
+ * and after a disconnect too, so links sent before still show.
+ */
+export function showsPaymentLinks(connection: RazorpayConnection | undefined): boolean {
+  if (!connection) return false
+  return connection.connected || connection.previouslyConnected === true
+}

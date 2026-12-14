@@ -424,3 +424,39 @@ describe("payment links in rules", () => {
     expect(defaultAction("send_payment_link")).toEqual({ type: "send_payment_link", amount: "", description: "" })
   })
 })
+
+describe("send_text with a template for a closed window", () => {
+  const storeOrder: AutomationTrigger = { type: "store_order", event: "placed", platforms: [] }
+  const fallback = { templateName: "order_thanks", templateLanguage: "en" }
+
+  it("lets a store-order rule reply with text when it has a template for a closed window", () => {
+    expect(
+      messages(validateRule(rule({ trigger: storeOrder, actions: [{ type: "send_text", text: "Thanks!" }] })))
+    ).toEqual([expect.stringMatching(/template for a closed window/)])
+    expect(
+      validateRule(
+        rule({ trigger: storeOrder, actions: [{ type: "send_text", text: "Thanks!", fallbackTemplate: fallback }] })
+      )
+    ).toEqual([])
+  })
+
+  it("asks for a template once the fallback is turned on", () => {
+    expect(
+      messages(
+        validateRule(
+          rule({
+            actions: [
+              { type: "send_text", text: "Hi", fallbackTemplate: { templateName: "", templateLanguage: "" } },
+            ],
+          })
+        )
+      )
+    ).toEqual(["Template for a closed window: pick a template"])
+  })
+
+  it("says so in the rule summary", () => {
+    expect(describeAction({ type: "send_text", text: "Thanks", fallbackTemplate: fallback })).toBe(
+      "Reply: Thanks (or template order_thanks outside 24h)"
+    )
+  })
+})

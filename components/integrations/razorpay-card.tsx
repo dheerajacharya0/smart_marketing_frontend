@@ -28,6 +28,7 @@ import {
   PAYMENT_STATUS_VARIANT,
   connectionWarning,
   effectiveStatus,
+  refundLabel,
 } from "@/lib/payment-links"
 import { queryKeys, usePaymentLinks, useRazorpayConnection } from "@/hooks/use-queries"
 import { connectRazorpay, disconnectRazorpay } from "@/services/api"
@@ -191,6 +192,12 @@ function WebhookSetup({
           Events: {events.map((e) => <code key={e} className="mr-1.5 text-foreground">{e}</code>)}
         </p>
       )}
+      {events?.includes("refund.processed") && (
+        <p className="text-xs text-muted-foreground">
+          <code className="text-foreground">refund.processed</code> keeps Revenue right when you refund a payment.
+          Set the webhook up before? Edit it in Razorpay and tick this one too.
+        </p>
+      )}
     </div>
   )
 }
@@ -217,6 +224,7 @@ function RecentLinks({ accountId }: { accountId: string }) {
       <ul className="divide-y rounded-md border">
         {links.map((l) => {
           const status = effectiveStatus(l)
+          const refund = refundLabel(l)
           return (
             <li key={l.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 p-2 text-sm">
               <span className="font-medium">{l.amount}</span>
@@ -224,6 +232,7 @@ function RecentLinks({ accountId }: { accountId: string }) {
                 {l.description} · +{l.contactWaId}
               </span>
               <Badge variant={PAYMENT_STATUS_VARIANT[status]}>{PAYMENT_STATUS_LABEL[status]}</Badge>
+              {refund && <Badge variant="outline">{refund}</Badge>}
               <span className="text-xs text-muted-foreground">
                 {formatDateTime(l.paidAt ?? l.createdAt)}
               </span>

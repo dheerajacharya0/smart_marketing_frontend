@@ -74,6 +74,7 @@ import { Badge } from "@/components/ui/badge"
 import { X, Bot, StickyNote, IndianRupee } from "lucide-react"
 import { PaymentRequestDialog, type PaymentRequestInput } from "@/components/chat/payment-request-dialog"
 import { PaymentLinksStrip } from "@/components/chat/payment-links-strip"
+import { showsPaymentLinks } from "@/lib/payment-links"
 import { createPaymentLink } from "@/services/api"
 import type { TemplateHeaderMedia } from "@/services/api"
 import {
@@ -704,13 +705,15 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
         {windowClosed && templatesLoaded && approvedTemplates.length === 0 && (
           <NoApprovedTemplates templates={templates} returnTo={`/dashboard/chat/${chatId}`} />
         )}
-        {/* Only once Razorpay is connected: otherwise every chat would ask for
-            a list that can only be empty. */}
-        {paymentsReady && conversation?.contactWaId && (
+        {/* Once Razorpay has ever been connected: otherwise every chat would
+            ask for a list that can only be empty. After a disconnect the
+            links sent before still show, without check or cancel. */}
+        {showsPaymentLinks(razorpay) && conversation?.contactWaId && (
           <PaymentLinksStrip
             accountId={context.accountId}
             phoneNumberId={context.phoneNumberId}
             contactWaId={conversation.contactWaId}
+            connected={paymentsReady}
           />
         )}
         {approvedTemplates.length > 0 && (

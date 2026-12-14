@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest"
 import type { PaymentLink } from "@/services/api"
-import { connectionWarning, effectiveStatus, formatPaise, sortPaymentLinks } from "./payment-links"
+import {
+  connectionWarning,
+  effectiveStatus,
+  formatPaise,
+  refundLabel,
+  showsPaymentLinks,
+  sortPaymentLinks,
+} from "./payment-links"
 import { parseRupeesToPaise } from "./automation-rules"
 
 const link = (over: Partial<PaymentLink> = {}): PaymentLink => ({
@@ -21,6 +28,7 @@ const link = (over: Partial<PaymentLink> = {}): PaymentLink => ({
   waMessageId: null,
   paidAt: null,
   amountPaidMinor: null,
+  amountRefundedMinor: null,
   providerLinkId: "plink_1",
   providerPaymentId: null,
   lastError: null,
@@ -85,5 +93,26 @@ describe("connectionWarning", () => {
     expect(connectionWarning({ ...base, webhookSeenAt: null })).toMatch(/webhook/)
     expect(connectionWarning(base)).toBeNull()
     expect(connectionWarning({ connected: false })).toBeNull()
+  })
+})
+
+describe("refundLabel", () => {
+  const paid = { ...link(), status: "paid" as const, amountPaidMinor: 49900 }
+  it("is empty without refunds", () => {
+    expect(refundLabel(paid)).toBeNull()
+  })
+  it("names a partial refund's amount", () => {
+    expect(refundLabel({ ...paid, amountRefundedMinor: 10000 })).toBe("Refunded ₹100.00")
+  })
+  it("says Refunded when all of it went back", () => {
+    expect(refundLabel({ ...paid, amountRefundedMinor: 49900 })).toBe("Refunded")
+  })
+})
+
+describe("showsPaymentLinks", () => {
+  it("shows while connected and after a disconnect, not before ever connecting", () => {
+    expect(showsPaymentLinks(undefined)).toBe(false)
+    expect(showsPaymentLinks({ connected: false })).toBe(false)
+    expect(showsPaymentLinks({ connected: false, previouslyConnected: true })).toBe(true)
   })
 })

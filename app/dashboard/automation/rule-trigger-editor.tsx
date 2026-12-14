@@ -382,7 +382,8 @@ export function RuleTriggerEditor({
           </ul>
           <p>
             The buyer usually just left WhatsApp to pay, so their chat is often still inside the
-            24-hour window. If it isn&apos;t, a text reply fails; a template always works.
+            24-hour window, but not always. On a text reply, turn on &quot;send a template
+            instead&quot; so a late payment still gets an answer.
           </p>
         </div>
       )}

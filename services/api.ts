@@ -2643,25 +2643,31 @@ export interface AutomationConditions {
   conditions: AutomationCondition[]
 }
 
+/** What a template send needs: a send_template action, or send_text's closed-window fallback. */
+export interface TemplateActionFields {
+  templateName: string
+  templateLanguage: string
+  parameters?: string[]
+  headerMedia?: TemplateHeaderMedia
+  /** Value for the template's text-header variable ("Hi {{1}},"), when it has one. */
+  headerText?: string
+  /** One value per URL button whose link ends in a variable, in button order. */
+  buttonParameters?: string[]
+}
+
 /**
  * Executed in order, each independently fallible — one failing action does not
  * abort the rest. `start_flow` is how a rule branches: the flow engine owns the
  * graph walk, automation deliberately doesn't duplicate it.
  */
 export type AutomationAction =
-  /** Supports {{name}}, {{waId}}, {{attributes.key}} — same tokens as campaigns. */
-  | { type: "send_text"; text: string }
-  | {
-      type: "send_template"
-      templateName: string
-      templateLanguage: string
-      parameters?: string[]
-      headerMedia?: TemplateHeaderMedia
-      /** Value for the template's text-header variable ("Hi {{1}},"), when it has one. */
-      headerText?: string
-      /** One value per URL button whose link ends in a variable, in button order. */
-      buttonParameters?: string[]
-    }
+  /**
+   * Supports {{name}}, {{waId}}, {{attributes.key}} — same tokens as campaigns.
+   * `fallbackTemplate` is sent instead when the contact's 24-hour window has
+   * closed, where WhatsApp refuses free text.
+   */
+  | { type: "send_text"; text: string; fallbackTemplate?: TemplateActionFields }
+  | ({ type: "send_template" } & TemplateActionFields)
   | { type: "add_tag"; tag: string }
   | { type: "remove_tag"; tag: string }
   | { type: "set_attribute"; key: string; value: string }
@@ -4130,7 +4136,8 @@ export async function disconnectStore(id: string, accountId: string): Promise<St
  * is optional: without it, links settle by polling.
  */
 export type RazorpayConnection =
-  | { connected: false }
+  /** `previouslyConnected`: disconnected, but links sent before still show in their chats. */
+  | { connected: false; previouslyConnected?: boolean }
   | {
       connected: true
       id: string
@@ -4170,6 +4177,8 @@ export interface PaymentLink {
   waMessageId: string | null
   paidAt: string | null
   amountPaidMinor: number | null
+  /** Refunded so far (paise). The link stays "paid"; Revenue counts it net. */
+  amountRefundedMinor: number | null
   providerLinkId: string | null
   providerPaymentId: string | null
   lastError: string | null

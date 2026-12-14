@@ -12,6 +12,7 @@ import {
   PAYMENT_STATUS_LABEL,
   PAYMENT_STATUS_VARIANT,
   effectiveStatus,
+  refundLabel,
   sortPaymentLinks,
 } from "@/lib/payment-links"
 import { queryKeys, useChatPaymentLinks } from "@/hooks/use-queries"
@@ -23,14 +24,23 @@ const COLLAPSED = 2
 function LinkRow({
   link,
   accountId,
+  connected,
   onChanged,
 }: {
   link: PaymentLink
   accountId: string
+  /** Razorpay is connected now. Without it, nothing can ask Razorpay or cancel. */
+  connected: boolean
   onChanged: () => void
 }) {
   const [busy, setBusy] = useState<"refresh" | "cancel" | null>(null)
   const status = effectiveStatus(link)
+  const refund = refundLabel(link)
+  // Waiting: check whether it was paid. Paid: check for refunds.
+  const canCheck = connected && (link.status === "created" || link.status === "paid")
+  // Past its expiry by the clock the link no longer opens, and Razorpay
+  // would refuse a cancel.
+  const open = status === "created"
 
   const run = async (kind: "refresh" | "cancel") => {
     setBusy(kind)
@@ -39,7 +49,9 @@ function LinkRow({
         kind === "refresh"
           ? await refreshPaymentLink(link.id, accountId)
           : await cancelPaymentLink(link.id, accountId)
-      if (kind === "refresh") {
+      if (kind === "refresh" && link.status === "paid") {
+        toast.success(refundLabel(next) ?? "Paid, no refunds")
+      } else if (kind === "refresh") {
         const now = effectiveStatus(next)
         toast.success(now === "paid" ? "Paid!" : now === "created" ? "Not paid yet" : PAYMENT_STATUS_LABEL[now])
       } else {
@@ -78,48 +90,53 @@ function LinkRow({
       <Badge variant={PAYMENT_STATUS_VARIANT[status]} className="shrink-0">
         {PAYMENT_STATUS_LABEL[status]}
       </Badge>
+      {refund && (
+        <Badge variant="outline" className="shrink-0">
+          {refund}
+        </Badge>
+      )}
       <span className="shrink-0 text-xs text-muted-foreground">
         {status === "paid" && link.paidAt ? formatDateTime(link.paidAt) : formatDateTime(link.createdAt)}
       </span>
-      {link.status === "created" && (
+      {(canCheck || open) && (
         <span className="flex shrink-0 items-center">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7"
-            title="Check with Razorpay now"
-            aria-label="Check payment status"
-            disabled={busy !== null}
-            onClick={() => run("refresh")}
-          >
-            {busy === "refresh" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-          </Button>
-          {/* Past its expiry by the clock, only "check now" makes sense: the
-              link no longer opens and Razorpay would refuse a cancel. */}
-          {status === "created" && (
-            <>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7"
-                title="Copy link"
-                aria-label="Copy payment link"
-                onClick={copy}
-              >
-                <Copy className="h-3.5 w-3.5" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7"
-                title="Cancel link"
-                aria-label="Cancel payment link"
-                disabled={busy !== null}
-                onClick={() => run("cancel")}
-              >
-                {busy === "cancel" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <X className="h-3.5 w-3.5" />}
-              </Button>
-            </>
+          {canCheck && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7"
+              title={link.status === "paid" ? "Check Razorpay for refunds" : "Check with Razorpay now"}
+              aria-label={link.status === "paid" ? "Check for refunds" : "Check payment status"}
+              disabled={busy !== null}
+              onClick={() => run("refresh")}
+            >
+              {busy === "refresh" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+            </Button>
+          )}
+          {open && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7"
+              title="Copy link"
+              aria-label="Copy payment link"
+              onClick={copy}
+            >
+              <Copy className="h-3.5 w-3.5" />
+            </Button>
+          )}
+          {open && connected && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7"
+              title="Cancel link"
+              aria-label="Cancel payment link"
+              disabled={busy !== null}
+              onClick={() => run("cancel")}
+            >
+              {busy === "cancel" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <X className="h-3.5 w-3.5" />}
+            </Button>
           )}
         </span>
       )}
@@ -136,10 +153,13 @@ export function PaymentLinksStrip({
   accountId,
   phoneNumberId,
   contactWaId,
+  connected = true,
 }: {
   accountId: string
   phoneNumberId: string
   contactWaId: string
+  /** False after a disconnect: past links still show, without check or cancel. */
+  connected?: boolean
 }) {
   const queryClient = useQueryClient()
   const { data } = useChatPaymentLinks(accountId, phoneNumberId, contactWaId)
@@ -156,7 +176,7 @@ export function PaymentLinksStrip({
   return (
     <div className="space-y-1.5 rounded-md border bg-muted/30 p-2">
       {shown.map((link) => (
-        <LinkRow key={link.id} link={link} accountId={accountId} onChanged={onChanged} />
+        <LinkRow key={link.id} link={link} accountId={accountId} connected={connected} onChanged={onChanged} />
       ))}
       {links.length > COLLAPSED && (
         <button

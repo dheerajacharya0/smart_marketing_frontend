@@ -1,5 +1,6 @@
 import type {
   AutomationAction,
+  TemplateActionFields,
   AutomationCondition,
   AutomationConditions,
   AutomationRuleDetails,
@@ -343,13 +344,37 @@ function validateCondition(condition: AutomationCondition, index: number): RuleI
 /** A template action's saved values, sized to its template. */
 export function templateActionInputs(
   spec: TemplateSpec,
-  action: Extract<AutomationAction, { type: "send_template" }>
+  action: TemplateActionFields
 ): TemplateInputValues {
   return fitTemplateInputs(spec, {
     bodyParameters: action.parameters,
     headerText: action.headerText,
     buttonParameters: action.buttonParameters,
   })
+}
+
+/** What a template send is missing, as the server checks on save. */
+function templateFieldIssues(fields: TemplateActionFields, templates?: readonly WhatsappTemplate[]): string[] {
+  const issues: string[] = []
+  if (!fields.templateName.trim()) issues.push("Pick a template")
+  // Language is filled in from the picked template, so an empty one means
+  // the template list and the selection have gone out of step.
+  else if (!fields.templateLanguage.trim()) issues.push("Template language is missing")
+  if ((fields.parameters?.length ?? 0) > TEMPLATE_PARAMETERS_MAX) {
+    issues.push(`At most ${TEMPLATE_PARAMETERS_MAX} template values`)
+  }
+  // Everything the picked template takes (header variable, body variables,
+  // URL buttons, media header). Skipped while the template list is loading
+  // or the template is unknown.
+  const template = templates?.find(
+    (t) => t.name === fields.templateName && (!fields.templateLanguage || t.language === fields.templateLanguage)
+  )
+  if (template) {
+    const spec = templateSpec(template)
+    const problem = templateInputProblems(spec, templateActionInputs(spec, fields), fields.headerMedia)[0]
+    if (problem) issues.push(problem)
+  }
+  return issues
 }
 
 function validateAction(
@@ -366,28 +391,16 @@ function validateAction(
       else if (action.text.length > SEND_TEXT_MAX) {
         issues.push(at(`Message is limited to ${SEND_TEXT_MAX} characters`))
       }
+      if (action.fallbackTemplate) {
+        issues.push(
+          ...templateFieldIssues(action.fallbackTemplate, templates).map((m) =>
+            at(`Template for a closed window: ${m.charAt(0).toLowerCase()}${m.slice(1)}`)
+          )
+        )
+      }
       break
     case "send_template":
-      if (!action.templateName.trim()) issues.push(at("Pick a template"))
-      // Language is filled in from the picked template, so an empty one means
-      // the template list and the selection have gone out of step.
-      if (!action.templateLanguage.trim()) issues.push(at("Template language is missing"))
-      if ((action.parameters?.length ?? 0) > TEMPLATE_PARAMETERS_MAX) {
-        issues.push(at(`At most ${TEMPLATE_PARAMETERS_MAX} template values`))
-      }
-      // Everything the picked template takes (header variable, body
-      // variables, URL buttons, media header), as the server checks on save.
-      // Skipped while the template list is loading or the template is unknown.
-      {
-        const template = templates?.find(
-          (t) => t.name === action.templateName && (!action.templateLanguage || t.language === action.templateLanguage)
-        )
-        if (template) {
-          const spec = templateSpec(template)
-          const problem = templateInputProblems(spec, templateActionInputs(spec, action), action.headerMedia)[0]
-          if (problem) issues.push(at(problem))
-        }
-      }
+      issues.push(...templateFieldIssues(action, templates).map(at))
       break
     case "add_tag":
     case "remove_tag":
@@ -502,12 +515,12 @@ export function validateRule(
     if (rule.trigger.type === "payment_received" && action.type === "send_payment_link") {
       issues.push({ field: "actions", index: i, message: "A paid link can't send another payment link." })
     }
-    if (rule.trigger.type === "store_order" && action.type === "send_text") {
+    if (rule.trigger.type === "store_order" && action.type === "send_text" && !action.fallbackTemplate) {
       issues.push({
         field: "actions",
         index: i,
         message:
-          "Store customers usually haven't messaged you in the last 24 hours, so WhatsApp only allows a template here. Use \"Send a template\".",
+          "Store customers usually haven't messaged you in the last 24 hours, so WhatsApp only allows a template here. Add a template for a closed window, or use \"Send a template\".",
       })
     }
   })
@@ -570,7 +583,9 @@ export function describeAction(
 ): string {
   switch (action.type) {
     case "send_text":
-      return `Reply: ${action.text}`
+      return action.fallbackTemplate
+        ? `Reply: ${action.text} (or template ${action.fallbackTemplate.templateName} outside 24h)`
+        : `Reply: ${action.text}`
     case "send_template":
       return `Send template ${action.templateName}`
     case "add_tag":
