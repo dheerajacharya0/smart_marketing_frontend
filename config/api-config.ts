@@ -343,6 +343,9 @@ export const CHAT_ENDPOINTS = {
   ADD_NOTE: (conversationId: string) => `${API_BASE_URL}/chat/conversations/${conversationId}/notes`,
   DELETE_NOTE: (conversationId: string, noteId: string, accountId: string) =>
     `${API_BASE_URL}/chat/conversations/${conversationId}/notes/${noteId}?accountId=${accountId}`,
+  /** AI-drafted replies for the agent to pick from. Nothing is sent. */
+  REPLY_SUGGESTIONS: (conversationId: string) =>
+    `${API_BASE_URL}/chat/conversations/${conversationId}/reply-suggestions`,
 }
 
 // Team management endpoints

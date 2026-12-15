@@ -806,6 +806,8 @@ export interface PlanLimits {
   publishedFlows: number | null
   api: boolean
   aiDraftsPerMonth: number | null
+  /** AI reply suggestions in the inbox per month. Optional until every backend sends it. */
+  aiRepliesPerMonth?: number | null
   aiCalling: boolean
   support: "self_serve" | "priority_email" | "priority_dedicated"
 }
@@ -822,6 +824,7 @@ export interface EntitlementUsage {
     chatbotJourneys: number
     publishedFlows: number
     aiDraftsThisMonth: number
+    aiRepliesThisMonth?: number
   }
 }
 
@@ -2104,6 +2107,30 @@ export async function assignConversation(
   return apiRequest<Conversation>(CHAT_ENDPOINTS.ASSIGN(conversationId), {
     method: "POST",
     body: JSON.stringify({ accountId, assigneeId }),
+  })
+}
+
+export interface ReplySuggestions {
+  /** Up to three drafts, for the agent to edit and send. */
+  suggestions: string[]
+  /** Suggestions used this month, this one included. */
+  used: number
+  /** Monthly allowance; null when unlimited. */
+  limit: number | null
+}
+
+/**
+ * Ask the AI for reply drafts for a conversation. Uses one of the account's
+ * monthly AI reply suggestions; a 403 with PLAN_LIMIT_REACHED means none are
+ * left this month.
+ */
+export async function suggestReplies(conversationId: string, accountId: string): Promise<ReplySuggestions> {
+  return apiRequest<ReplySuggestions>(CHAT_ENDPOINTS.REPLY_SUGGESTIONS(conversationId), {
+    method: "POST",
+    body: JSON.stringify({ accountId }),
+    // The backend gives each AI provider 25s and may try a second one, so the
+    // default 20s would abort a result it still produces and counts.
+    timeoutMs: 60_000,
   })
 }
 

@@ -74,6 +74,8 @@ import { Badge } from "@/components/ui/badge"
 import { X, Bot, StickyNote, IndianRupee } from "lucide-react"
 import { PaymentRequestDialog, type PaymentRequestInput } from "@/components/chat/payment-request-dialog"
 import { PaymentLinksStrip } from "@/components/chat/payment-links-strip"
+import { ReplySuggestions } from "@/components/chat/reply-suggestions"
+import { firstPlaceholder, toComposerText } from "@/lib/reply-draft"
 import { showsPaymentLinks } from "@/lib/payment-links"
 import { createPaymentLink } from "@/services/api"
 import type { TemplateHeaderMedia } from "@/services/api"
@@ -129,6 +131,12 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
   const messages = useMemo(
     () => [...threadMessages, ...pendingMessages],
     [threadMessages, pendingMessages],
+  )
+  // AI reply suggestions answer the customer, so they need something from
+  // them; the backend refuses otherwise, and the click would be wasted.
+  const hasCustomerMessage = useMemo(
+    () => threadMessages.some((m) => m.sender === "them"),
+    [threadMessages],
   )
 
   const { handoffFor, dismiss: dismissHandoff } = useFlowHandoffs(context?.accountId ?? null)
@@ -785,6 +793,26 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
               />
             )}
           </div>
+        )}
+        {/* AI drafts are free-form text, so only while the window is open. */}
+        {!windowClosed && hasCustomerMessage && (
+          <ReplySuggestions
+            key={chatId}
+            accountId={context.accountId}
+            conversationId={chatId}
+            onPick={(text) => {
+              const draft = toComposerText(text)
+              setMessage(draft)
+              // Select the first [placeholder] so typing replaces it.
+              requestAnimationFrame(() => {
+                const input = messageInputRef.current
+                if (!input) return
+                input.focus()
+                const slot = firstPlaceholder(draft)
+                if (slot) input.setSelectionRange(slot.start, slot.end)
+              })
+            }}
+          />
         )}
         <div className="flex items-center gap-1 sm:gap-2">
           <EmojiPicker onSelect={insertEmoji} disabled={windowClosed} />
