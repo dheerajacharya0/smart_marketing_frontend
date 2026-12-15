@@ -5319,9 +5319,22 @@ export const WEBHOOK_EVENT_NAMES = [
   "message.delivered",
   "message.read",
   "message.failed",
+  "message.received",
+  "contact.created",
+  "payment.received",
+  "payment.refunded",
+  "order.placed",
+  "order.fulfilled",
+  "order.cancelled",
 ] as const
 
 export type WebhookEventName = (typeof WEBHOOK_EVENT_NAMES)[number]
+
+/**
+ * Who made an endpoint: a person here, or Zapier with an API key when a Zap
+ * was turned on. Absent from an older backend, which only had the first.
+ */
+export type WebhookEndpointSource = "dashboard" | "zapier"
 
 /**
  * An endpoint as the backend presents it — an explicit allowlist on that side,
@@ -5333,6 +5346,7 @@ export interface WebhookEndpoint {
   createdByUserId: string | null
   name: string
   url: string
+  source?: WebhookEndpointSource
   events: WebhookEventName[]
   active: boolean
   lastSuccessAt: string | null

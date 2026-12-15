@@ -35,7 +35,6 @@ import { getErrorMessage } from "@/lib/errors"
 import { useWebhookDeliveries, useWebhookEndpoints } from "@/hooks/use-queries"
 import { toast } from "react-hot-toast"
 import {
-  WEBHOOK_EVENT_NAMES,
   createWebhookEndpoint,
   deleteWebhookEndpoint,
   updateWebhookEndpoint,
@@ -44,14 +43,12 @@ import {
   type WebhookEndpoint,
   type WebhookEventName,
 } from "@/services/api"
-
-/** Plain-English reading of the four events the backend publishes. */
-const EVENT_LABELS: Record<WebhookEventName, string> = {
-  "message.sent": "Sent: we handed it to Meta",
-  "message.delivered": "Delivered: it reached the handset",
-  "message.read": "Read: the recipient opened it",
-  "message.failed": "Failed: Meta rejected it or gave up",
-}
+import {
+  DEFAULT_WEBHOOK_EVENTS,
+  WEBHOOK_EVENT_GROUPS,
+  WEBHOOK_EVENT_LABELS,
+  describeWebhookEvents,
+} from "@/lib/webhook-events"
 
 const DELIVERY_TONE: Record<WebhookDeliveryStatus, "default" | "secondary" | "destructive"> = {
   pending: "secondary",
@@ -197,7 +194,7 @@ export function WebhookEndpointsCard({ accountId }: { accountId: string | null |
   const [showCreate, setShowCreate] = useState(false)
   const [name, setName] = useState("")
   const [url, setUrl] = useState("")
-  const [events, setEvents] = useState<WebhookEventName[]>([...WEBHOOK_EVENT_NAMES])
+  const [events, setEvents] = useState<WebhookEventName[]>([...DEFAULT_WEBHOOK_EVENTS])
   const [isCreating, setIsCreating] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
   const [created, setCreated] = useState<CreatedWebhookEndpoint | null>(null)
@@ -207,7 +204,7 @@ export function WebhookEndpointsCard({ accountId }: { accountId: string | null |
   const resetForm = () => {
     setName("")
     setUrl("")
-    setEvents([...WEBHOOK_EVENT_NAMES])
+    setEvents([...DEFAULT_WEBHOOK_EVENTS])
     setCreateError(null)
   }
 
@@ -290,8 +287,9 @@ export function WebhookEndpointsCard({ accountId }: { accountId: string | null |
             <div>
               <CardTitle>Webhook endpoints</CardTitle>
               <CardDescription>
-                We POST to your URL the moment a message is sent, delivered, read or fails, so your
-                systems can react without asking us repeatedly.
+                We POST to your URL when a message is sent, delivered, read, fails or comes in,
+                and when a contact, payment or store order arrives, so your systems can react
+                without asking us repeatedly. Zaps you turn on in Zapier appear here too.
               </CardDescription>
             </div>
             <Button onClick={() => setShowCreate(true)} disabled={!accountId}>
@@ -321,7 +319,7 @@ export function WebhookEndpointsCard({ accountId }: { accountId: string | null |
             <EmptyState
               icon={Radio}
               title="No webhook endpoints yet"
-              description="Register a URL to be told when your messages are delivered, read, or fail."
+              description="Register a URL to be told when your messages are delivered, read or fail, when customers write in, or when payments and orders arrive."
               hint="It has to be an https:// URL that answers 2xx. We retry a few times, then mark the delivery failed and keep the reason in its history."
             />
           ) : (
@@ -344,14 +342,23 @@ export function WebhookEndpointsCard({ accountId }: { accountId: string | null |
                     return (
                       <Fragment key={endpoint.id}>
                         <TableRow className={endpoint.active ? undefined : "opacity-60"}>
-                          <TableCell className="font-medium">{endpoint.name}</TableCell>
+                          <TableCell className="font-medium">
+                            {endpoint.name}
+                            {endpoint.source === "zapier" && (
+                              <Badge
+                                variant="outline"
+                                className="ml-2 align-middle"
+                                title="Added by Zapier when a Zap was turned on. Turning the Zap off removes it; removing it here stops that Zap's trigger."
+                              >
+                                Zapier
+                              </Badge>
+                            )}
+                          </TableCell>
                           <TableCell className="max-w-[18rem] truncate font-mono text-xs text-muted-foreground">
                             {endpoint.url}
                           </TableCell>
-                          <TableCell className="text-xs text-muted-foreground">
-                            {endpoint.events.length === WEBHOOK_EVENT_NAMES.length
-                              ? "All"
-                              : endpoint.events.map((e) => e.replace("message.", "")).join(", ")}
+                          <TableCell className="max-w-[16rem] text-xs text-muted-foreground">
+                            {describeWebhookEvents(endpoint.events ?? [])}
                           </TableCell>
                           <TableCell>
                             <Badge variant={state.tone}>{state.label}</Badge>
@@ -473,21 +480,33 @@ export function WebhookEndpointsCard({ accountId }: { accountId: string | null |
             </div>
             <div className="grid gap-2">
               <Label>Events</Label>
-              <div className="space-y-2.5 rounded-md border p-3">
-                {WEBHOOK_EVENT_NAMES.map((event) => (
-                  <label key={event} className="flex items-start gap-2.5 text-sm">
-                    <Checkbox
-                      checked={events.includes(event)}
-                      onCheckedChange={(checked) => toggleEvent(event, checked === true)}
-                      className="mt-0.5"
-                    />
-                    <span>
-                      <span className="font-mono text-xs">{event}</span>
-                      <span className="block text-xs text-muted-foreground">
-                        {EVENT_LABELS[event]}
-                      </span>
-                    </span>
-                  </label>
+              {/* No scroll box of its own: the dialog already scrolls, and a
+                  scroll area inside a scroll area traps touch scrolling. */}
+              <div className="space-y-4 rounded-md border p-3">
+                {WEBHOOK_EVENT_GROUPS.map((group) => (
+                  <fieldset key={group.title} className="space-y-2.5">
+                    <legend className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                      {group.title}
+                    </legend>
+                    {group.hint && (
+                      <p className="text-xs text-muted-foreground">{group.hint}</p>
+                    )}
+                    {group.events.map((event) => (
+                      <label key={event} className="flex items-start gap-2.5 text-sm">
+                        <Checkbox
+                          checked={events.includes(event)}
+                          onCheckedChange={(checked) => toggleEvent(event, checked === true)}
+                          className="mt-0.5"
+                        />
+                        <span>
+                          <span className="font-mono text-xs">{event}</span>
+                          <span className="block text-xs text-muted-foreground">
+                            {WEBHOOK_EVENT_LABELS[event]}
+                          </span>
+                        </span>
+                      </label>
+                    ))}
+                  </fieldset>
                 ))}
               </div>
             </div>
