@@ -17,6 +17,7 @@ const SOURCE_LABELS: Record<string, string> = {
   manual: "Inbox replies",
   api: "Your API",
   system: "System messages",
+  ai: "AI auto-reply",
   unattributed: "Not attributed",
 }
 

@@ -1,5 +1,5 @@
 import Cookies from "js-cookie" // If you use js-cookie, otherwise use document.cookie
-import { AUTH_ENDPOINTS, WEBHOOK_ENDPOINTS, LINKS_ENDPOINTS, ADS_ENDPOINTS, CONVERSIONS_ENDPOINTS, LEDGER_ENDPOINTS, INTEGRATIONS_ENDPOINTS, PAYMENTS_ENDPOINTS, API_KEYS_ENDPOINTS, WHATSAPP_FLOWS_ENDPOINTS, FACEBOOK_ENDPOINTS, WHATSAPP_ENDPOINTS, CHAT_ENDPOINTS, AUTOMATION_ENDPOINTS, CONTACTS_ENDPOINTS, CAMPAIGNS_ENDPOINTS, CAMPAIGN_SERIES_ENDPOINTS, ANALYTICS_ENDPOINTS, SEGMENTS_ENDPOINTS, FLOWS_ENDPOINTS, TEAM_ENDPOINTS, DRIPS_ENDPOINTS, ALERTS_ENDPOINTS, SUPPORT_ENDPOINTS, BILLING_ENDPOINTS, ENTITLEMENTS_ENDPOINTS, PUSH_ENDPOINTS, CALL_ENDPOINTS } from "@/config/api-config"
+import { AUTH_ENDPOINTS, WEBHOOK_ENDPOINTS, LINKS_ENDPOINTS, ADS_ENDPOINTS, CONVERSIONS_ENDPOINTS, LEDGER_ENDPOINTS, INTEGRATIONS_ENDPOINTS, PAYMENTS_ENDPOINTS, API_KEYS_ENDPOINTS, WHATSAPP_FLOWS_ENDPOINTS, FACEBOOK_ENDPOINTS, WHATSAPP_ENDPOINTS, CHAT_ENDPOINTS, AUTOMATION_ENDPOINTS, AI_AUTO_REPLY_ENDPOINTS, CONTACTS_ENDPOINTS, CAMPAIGNS_ENDPOINTS, CAMPAIGN_SERIES_ENDPOINTS, ANALYTICS_ENDPOINTS, SEGMENTS_ENDPOINTS, FLOWS_ENDPOINTS, TEAM_ENDPOINTS, DRIPS_ENDPOINTS, ALERTS_ENDPOINTS, SUPPORT_ENDPOINTS, BILLING_ENDPOINTS, ENTITLEMENTS_ENDPOINTS, PUSH_ENDPOINTS, CALL_ENDPOINTS } from "@/config/api-config"
 import type { TemplateComponent } from "@/lib/whatsapp-template"
 import type { MetaErrorCategory } from "@/lib/meta-errors"
 import { isPushActive, setPushActive } from "@/lib/push-state"
@@ -808,6 +808,8 @@ export interface PlanLimits {
   aiDraftsPerMonth: number | null
   /** AI reply suggestions in the inbox per month. Optional until every backend sends it. */
   aiRepliesPerMonth?: number | null
+  /** AI auto-reply messages per month; 0 on plans without it. */
+  aiAutoRepliesPerMonth?: number | null
   aiCalling: boolean
   support: "self_serve" | "priority_email" | "priority_dedicated"
 }
@@ -825,6 +827,7 @@ export interface EntitlementUsage {
     publishedFlows: number
     aiDraftsThisMonth: number
     aiRepliesThisMonth?: number
+    aiAutoRepliesThisMonth?: number
   }
 }
 
@@ -2131,6 +2134,50 @@ export async function suggestReplies(conversationId: string, accountId: string):
     // The backend gives each AI provider 25s and may try a second one, so the
     // default 20s would abort a result it still produces and counts.
     timeoutMs: 60_000,
+  })
+}
+
+export const HOURS_WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const
+export type Weekday = (typeof HOURS_WEEKDAYS)[number]
+/** "HH:MM" 24-hour local time; `end` after `start`. */
+export interface OpenRange {
+  start: string
+  end: string
+}
+/** A day with no ranges is closed all day. */
+export type WeeklyHours = Record<Weekday, OpenRange[]>
+
+export interface AiAutoReplySettings {
+  phoneNumberId: string
+  enabled: boolean
+  /** What the AI may tell customers; it states nothing that isn't here. */
+  businessInfo: string
+  timeZone: string
+  hours: WeeklyHours
+  /** Empty means the default below is sent. */
+  handoffMessage: string
+  defaultHandoffMessage: string
+  /** False on plans without AI auto-reply (Starter). */
+  planAllows: boolean
+}
+
+export type AiAutoReplyInput = Partial<
+  Pick<AiAutoReplySettings, "enabled" | "businessInfo" | "timeZone" | "hours" | "handoffMessage">
+>
+
+/** Owners and admins only: an agent gets a 403. */
+export async function getAiAutoReply(phoneNumberId: string, accountId: string): Promise<AiAutoReplySettings> {
+  return apiRequest<AiAutoReplySettings>(AI_AUTO_REPLY_ENDPOINTS.SETTINGS(phoneNumberId, accountId))
+}
+
+export async function saveAiAutoReply(
+  phoneNumberId: string,
+  accountId: string,
+  input: AiAutoReplyInput,
+): Promise<AiAutoReplySettings> {
+  return apiRequest<AiAutoReplySettings>(AI_AUTO_REPLY_ENDPOINTS.SAVE(phoneNumberId), {
+    method: "PUT",
+    body: JSON.stringify({ accountId, ...input }),
   })
 }
 

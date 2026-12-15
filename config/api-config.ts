@@ -733,6 +733,13 @@ export const SUPPORT_ENDPOINTS = {
 }
 
 // Automation rules endpoints
+/** AI auto-reply outside business hours, one setting per WhatsApp number. */
+export const AI_AUTO_REPLY_ENDPOINTS = {
+  SETTINGS: (phoneNumberId: string, accountId: string) =>
+    `${API_BASE_URL}/ai-auto-reply/${encodeURIComponent(phoneNumberId)}?accountId=${accountId}`,
+  SAVE: (phoneNumberId: string) => `${API_BASE_URL}/ai-auto-reply/${encodeURIComponent(phoneNumberId)}`,
+}
+
 export const AUTOMATION_ENDPOINTS = {
   CREATE_RULE: `${API_BASE_URL}/automation/rules`,
   LIST_RULES: (accountId: string) => `${API_BASE_URL}/automation/rules?accountId=${accountId}`,

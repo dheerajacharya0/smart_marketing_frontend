@@ -1,0 +1,116 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+
+/** The AI auto-reply settings card on the Automation page, API mocked. */
+
+const api = vi.hoisted(() => {
+  class ApiError extends Error {
+    constructor(
+      message: string,
+      public status: number,
+    ) {
+      super(message)
+    }
+  }
+  return {
+    ApiError,
+    HOURS_WEEKDAYS: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const,
+    saveAiAutoReply: vi.fn(),
+  }
+})
+vi.mock("@/services/api", () => api)
+const query = vi.hoisted(() => ({ current: {} as Record<string, unknown> }))
+vi.mock("@/hooks/use-queries", () => ({
+  useAiAutoReply: () => query.current,
+  queryKeys: { aiAutoReply: (a: string, p: string) => ["ai-auto-reply", a, p] },
+}))
+const toastActionError = vi.hoisted(() => vi.fn())
+vi.mock("@/lib/plan-limit-toast", () => ({ toastActionError }))
+vi.mock("react-hot-toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+
+import { AiAutoReplyCard } from "./ai-auto-reply-card"
+
+const day = [{ start: "09:00", end: "18:00" }]
+const settings = {
+  phoneNumberId: "pn1",
+  enabled: false,
+  businessInfo: "",
+  timeZone: "Asia/Kolkata",
+  hours: { mon: day, tue: day, wed: day, thu: day, fri: day, sat: day, sun: [] },
+  handoffMessage: "",
+  defaultHandoffMessage: "A member of our team will get back to you.",
+  planAllows: true,
+}
+
+function renderCard() {
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AiAutoReplyCard accountId="acc" phoneNumberId="pn1" />
+    </QueryClientProvider>,
+  )
+}
+
+afterEach(() => {
+  cleanup()
+  vi.clearAllMocks()
+})
+
+describe("AiAutoReplyCard", () => {
+  it("shows nothing to an agent (403)", () => {
+    query.current = { isError: true, error: new api.ApiError("Forbidden", 403) }
+    const { container } = renderCard()
+    expect(container.textContent).toBe("")
+  })
+
+  it("points a plan without it at the plans page and won't switch on", () => {
+    query.current = { data: { ...settings, planAllows: false } }
+    renderCard()
+    expect(screen.getByText(/part of the Growth and Pro plans/)).toBeTruthy()
+    expect(screen.getByRole("switch").hasAttribute("disabled")).toBe(true)
+  })
+
+  it("won't save switched on without business info", () => {
+    query.current = { data: settings }
+    renderCard()
+    fireEvent.click(screen.getByRole("switch"))
+    expect(screen.getByText(/Add your business info/)).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(true)
+  })
+
+  it("saves the business info, hours and switch together", async () => {
+    query.current = { data: settings }
+    api.saveAiAutoReply.mockResolvedValue({ ...settings, enabled: true, businessInfo: "We sell sarees" })
+    renderCard()
+    fireEvent.click(screen.getByRole("switch"))
+    fireEvent.change(screen.getByLabelText("Business info"), { target: { value: "We sell sarees" } })
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(api.saveAiAutoReply).toHaveBeenCalled())
+    const [phoneNumberId, accountId, input] = api.saveAiAutoReply.mock.calls[0]
+    expect(phoneNumberId).toBe("pn1")
+    expect(accountId).toBe("acc")
+    expect(input).toMatchObject({
+      enabled: true,
+      businessInfo: "We sell sarees",
+      timeZone: "Asia/Kolkata",
+      hours: settings.hours,
+    })
+  })
+
+  it("blocks a closing time before the opening time", () => {
+    query.current = { data: settings }
+    renderCard()
+    fireEvent.change(screen.getByLabelText("Monday closes"), { target: { value: "08:00" } })
+    expect(screen.getByText(/Monday: closing time must be after/)).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(true)
+  })
+
+  it("reports a failed save", async () => {
+    query.current = { data: { ...settings, businessInfo: "Info" } }
+    api.saveAiAutoReply.mockRejectedValue(new Error("boom"))
+    renderCard()
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(toastActionError).toHaveBeenCalled())
+  })
+})
