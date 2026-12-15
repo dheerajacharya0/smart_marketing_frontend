@@ -138,13 +138,13 @@ export function ApiKeysCard({
               <CardTitle>
                 <Explain term="api-key">API keys</Explain>
               </CardTitle>
-              {/* "syncing contacts" was listed here and no key can do it —
-                  `/contacts` is JWT-only, so an integration built against that
-                  promise gets a 401 forever. The scope list under "Using your
-                  key" below is now the honest version. */}
+              {/* "syncing contacts" was listed here when no key could touch
+                  contacts. `/contacts` is still JWT-only; a key can only create
+                  or add to one through `/zapier/contacts`. The scope list under
+                  "Using your key" below is the full version. */}
               <CardDescription>
-                For calling this product from your own systems, sending messages and reporting
-                sales.
+                For calling this product from your own systems, sending messages, adding contacts and
+                reporting sales.
               </CardDescription>
             </div>
             <Button onClick={() => setShowCreate(true)} disabled={!accountId}>

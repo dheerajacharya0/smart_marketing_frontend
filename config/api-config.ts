@@ -628,6 +628,16 @@ export const CONVERSIONS_ENDPOINTS = {
 }
 
 /**
+ * API-key routes for automation tools (Zapier, Make, Pabbly, n8n). Named for
+ * Zapier on the backend, usable by any of them. They take no accountId: the
+ * key's own account is used, and an extra body field is refused with a 400.
+ */
+export const AUTOMATION_TOOL_ENDPOINTS = {
+  /** Create a contact, or add tags and fields to the one with that number. */
+  CONTACTS: `${API_BASE_URL}/zapier/contacts`,
+}
+
+/**
  * The revenue ledger: wallet spend against reported sales, per range. `tz` is
  * the viewer's IANA zone, so daily buckets match the calendar they read in.
  */

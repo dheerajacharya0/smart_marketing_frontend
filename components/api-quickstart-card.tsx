@@ -13,7 +13,7 @@ import { useWhatsappPhoneNumbers } from "@/hooks/use-queries"
 /**
  * The missing half of the keys card: what to do with the key once it's copied.
  *
- * Deliberately three requests and a scope list rather than a reference — see the
+ * Deliberately a handful of requests and a scope list, not a reference — see the
  * note at the top of `lib/api-quickstart.ts` for why an endpoint list doesn't
  * belong in the frontend. The ids in the snippets are the viewer's real ones, so
  * the first call works without editing anything but the key.

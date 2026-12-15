@@ -22,9 +22,11 @@ import { PageHeader } from "@/components/page-header"
  *   an endpoint list written here would be a second source of truth against the
  *   backend, and would start rotting the day it shipped.
  * - **Webhooks** told users to configure a webhook URL in settings and verify
- *   `X-Hub-Signature`. Webhooks run between the backend and Meta; they are not
- *   customer-configurable, and the settings screen it pointed at had only a
- *   hardcoded fake URL and a `whsec_***` secret.
+ *   `X-Hub-Signature`. Webhooks ran only between the backend and Meta then, and
+ *   the settings screen it pointed at had only a hardcoded fake URL and a
+ *   `whsec_***` secret. Customer webhook endpoints since landed on API usage,
+ *   and the automation guide (`docs/automation`) documents them from the real
+ *   event list rather than a hand-written one.
  *
  * Both read as working integration surfaces. A non-functional "Search
  * documentation" box went with them. What's left is real: guides that link to
@@ -80,6 +82,11 @@ const ADVANCED: Guide[] = [
     title: "API keys for your own systems",
     description: "Create a key so your store or CRM can call this account, and see what it calls",
     href: "/dashboard/api-usage",
+  },
+  {
+    title: "Connect Zapier, Make, Pabbly or n8n",
+    description: "Start workflows from new messages, contacts, payments and orders, and send messages from them",
+    href: "/dashboard/docs/automation",
   },
   {
     title: "Template formatting & variables",
