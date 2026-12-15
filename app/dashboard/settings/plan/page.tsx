@@ -140,6 +140,16 @@ function featureLines(entry: PlanCatalogEntry): FeatureLine[] {
     { text: `${l.chatbotJourneys ?? "Unlimited"} chatbot journeys`, included: true },
     { text: `${l.publishedFlows ?? "Unlimited"} published Flows`, included: true },
     { text: `${l.aiDraftsPerMonth ?? "Unlimited"} AI template drafts / month`, included: true },
+    // Absent from a backend that predates reply suggestions: no line rather
+    // than a wrong "Unlimited".
+    ...(l.aiRepliesPerMonth === undefined
+      ? []
+      : [
+          {
+            text: `${l.aiRepliesPerMonth?.toLocaleString("en-IN") ?? "Unlimited"} AI reply suggestions / month`,
+            included: true,
+          },
+        ]),
     { text: l.api ? "API & webhooks" : "No API access", included: l.api },
     { text: l.aiCalling ? "WhatsApp Calling" : "No calling", included: l.aiCalling },
     { text: SUPPORT_LABEL[l.support] ?? l.support, included: true },

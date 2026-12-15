@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 export default function PrivacyPage() {
   const contact = legalContactEmail()
   return (
-    <LegalPage title="Privacy policy" updated="3 November 2026">
+    <LegalPage title="Privacy policy" updated="15 December 2026">
       <LegalSection title="Who we are">
         <p>
           Converszio is a WhatsApp Business messaging platform operated by {LEGAL_ENTITY}, India (&ldquo;we&rdquo;,
@@ -55,8 +55,10 @@ export default function PrivacyPage() {
         <p>
           Only to provide Converszio to you: to send and receive WhatsApp messages on your behalf, show your inbox and
           analytics, manage your templates and phone numbers, run the campaigns and automations you set up, bill for usage,
-          and support you. Message drafts you ask our AI assistant to write are generated from the description you type and
-          your existing approved templates.
+          and support you. Template drafts you ask our AI assistant to write are generated from the description you type
+          and your existing approved templates. When you ask for suggested replies in a chat, the recent messages of that
+          chat (up to 20) are sent to the AI provider to draft them; nothing is sent to your customer until you choose
+          to send it.
         </p>
         <p>
           We do not sell your data, use your customers&apos; messages or contacts for our own marketing, or share them
@@ -74,7 +76,10 @@ export default function PrivacyPage() {
           <li>Razorpay: payments</li>
           <li>Resend: account and notification emails</li>
           <li>Sentry: error reports</li>
-          <li>Google (Gemini) and Anthropic: drafting message templates when you use the AI assistant</li>
+          <li>
+            Google (Gemini) and Anthropic: drafting message templates and suggested chat replies when you use the AI
+            assistant
+          </li>
         </ul>
       </LegalSection>
 
