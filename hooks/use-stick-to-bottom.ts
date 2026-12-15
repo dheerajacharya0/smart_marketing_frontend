@@ -1,0 +1,94 @@
+"use client"
+
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react"
+
+/** How close to the bottom, in px, still counts as "at the bottom". */
+export const STICK_THRESHOLD_PX = 80
+
+/**
+ * Keep a chat thread pinned to its newest message.
+ *
+ * A one-off scroll when the messages arrive is not enough: images load after
+ * it, and the composer below grows once the reply window, templates and
+ * suggestions load, so the bottom slides out of view with nothing to bring
+ * it back. Instead, while the reader is at the bottom, any change in the
+ * size of the thread or its content re-pins it. Once they scroll up to read,
+ * nothing moves under them until they come back down.
+ *
+ * - `resetKey` (the conversation id): a new thread always opens at the bottom.
+ * - `ready`: the thread is rendered (not a loading state), so there is an
+ *   element to watch; becoming ready also starts at the bottom.
+ * - `stick()`: pin again now, for the agent's own sent message.
+ * - `keepPlaceOnPrepend()`: call before loading older messages, so the rows
+ *   added above leave the reader where they were instead of jumping.
+ */
+export function useStickToBottom(resetKey: string, ready: boolean) {
+  const scrollRef = useRef<HTMLDivElement | null>(null)
+  const contentRef = useRef<HTMLDivElement | null>(null)
+  const stuck = useRef(true)
+  /** Distance from the bottom to restore after a prepend; null when none. */
+  const restoreFromBottom = useRef<number | null>(null)
+
+  const toBottom = useCallback(() => {
+    const el = scrollRef.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [])
+
+  const settle = useCallback(() => {
+    const el = scrollRef.current
+    if (!el) return
+    if (restoreFromBottom.current !== null) {
+      el.scrollTop = el.scrollHeight - el.clientHeight - restoreFromBottom.current
+      restoreFromBottom.current = null
+      return
+    }
+    if (stuck.current) toBottom()
+  }, [toBottom])
+
+  const stick = useCallback(() => {
+    stuck.current = true
+    toBottom()
+  }, [toBottom])
+
+  /** settle() once the next render has been painted. */
+  const settleAfterRender = useCallback(() => {
+    requestAnimationFrame(() => requestAnimationFrame(settle))
+  }, [settle])
+
+  const keepPlaceOnPrepend = useCallback(() => {
+    const el = scrollRef.current
+    if (!el) return
+    restoreFromBottom.current = el.scrollHeight - el.clientHeight - el.scrollTop
+  }, [])
+
+  // A new conversation opens at its newest message.
+  useLayoutEffect(() => {
+    stuck.current = true
+    restoreFromBottom.current = null
+    toBottom()
+  }, [resetKey, ready, toBottom])
+
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const onScroll = () => {
+      // A prepend in progress moves scrollTop itself; not the reader's doing.
+      if (restoreFromBottom.current !== null) return
+      stuck.current = el.scrollHeight - el.scrollTop - el.clientHeight <= STICK_THRESHOLD_PX
+    }
+    el.addEventListener("scroll", onScroll, { passive: true })
+    if (typeof ResizeObserver === "undefined") {
+      return () => el.removeEventListener("scroll", onScroll)
+    }
+    const observer = new ResizeObserver(settle)
+    observer.observe(el)
+    if (contentRef.current) observer.observe(contentRef.current)
+    return () => {
+      el.removeEventListener("scroll", onScroll)
+      observer.disconnect()
+    }
+    // Re-attached per conversation: the elements are new after a loading state.
+  }, [resetKey, ready, settle])
+
+  return { scrollRef, contentRef, stick, keepPlaceOnPrepend, settle, settleAfterRender }
+}
