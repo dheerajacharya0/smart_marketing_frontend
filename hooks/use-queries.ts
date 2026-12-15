@@ -77,9 +77,12 @@ import {
   getFacebookAccountsCached,
   getPartnerAccessStatus,
   type FacebookAccount,
+  getAiAutoReply,
 } from "@/services/api"
 
 export const queryKeys = {
+  aiAutoReply: (accountId: string, phoneNumberId: string) =>
+    ["ai-auto-reply", accountId, phoneNumberId] as const,
   segments: (accountId: string) => ["segments", accountId] as const,
   contacts: (accountId: string, filters?: ContactListFilters) =>
     ["contacts", accountId, filters ?? {}] as const,
@@ -1045,5 +1048,18 @@ export function useAdClicks(
     queryKey: queryKeys.adClicks(accountId ?? "", adKey ?? "", days),
     queryFn: () => listAdClicks(accountId as string, adKey as string, days),
     enabled: Boolean(accountId && adKey),
+  })
+}
+
+/**
+ * AI auto-reply settings for one number. Owners and admins only: an agent
+ * gets a 403, which no retry fixes, so the card hides itself on it.
+ */
+export function useAiAutoReply(accountId: string | null | undefined, phoneNumberId: string | null | undefined) {
+  return useQuery({
+    queryKey: queryKeys.aiAutoReply(accountId ?? "", phoneNumberId ?? ""),
+    queryFn: () => getAiAutoReply(phoneNumberId as string, accountId as string),
+    enabled: Boolean(accountId && phoneNumberId),
+    retry: false,
   })
 }

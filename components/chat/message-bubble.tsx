@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState, type ReactNode } from "react"
-import { MousePointerClick, AlertTriangle } from "lucide-react"
+import { MousePointerClick, AlertTriangle, Sparkles } from "lucide-react"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Tick, tickStateOf, statusLabelOf } from "@/components/status-pill"
 import { MediaBubble } from "@/components/chat/media-bubble"
@@ -97,6 +97,11 @@ export function MessageBubble({
           <InteractiveBubble interactive={message.interactive} />
         ) : (
           <>
+            {message.sentByAi && (
+              <p className="mb-0.5 flex items-center gap-1 text-xs opacity-80">
+                <Sparkles className="h-3 w-3" aria-hidden /> Sent by AI auto-reply
+              </p>
+            )}
             {message.isMenuReply && (
               <p className="mb-0.5 flex items-center gap-1 text-xs text-muted-foreground">
                 <MousePointerClick className="h-3 w-3" /> replied to menu

@@ -77,6 +77,7 @@ import { forActiveNumber } from "@/lib/active-number-scope"
 import { RuleActionsEditor } from "./rule-actions-editor"
 import { RuleConditionsEditor } from "./rule-conditions-editor"
 import { RuleTriggerEditor } from "./rule-trigger-editor"
+import { AiAutoReplyCard } from "@/components/automation/ai-auto-reply-card"
 
 interface RuleForm {
   phoneNumberId: string
@@ -119,6 +120,8 @@ export default function AutomationRulesPage() {
     [numbersQuery.data],
   )
   const numbersFailed = numbersQuery.isError && !numbersQuery.data
+  // AI auto-reply is set per number: the one being worked on.
+  const aiNumber = phoneNumbers.find((n) => n.phoneNumberId === activePhoneNumberId) ?? phoneNumbers[0]
   const [templates, setTemplates] = useState<WhatsappTemplate[]>([])
   // Every status, for the "in review / rejected" note; null until loaded.
   const [allTemplates, setAllTemplates] = useState<WhatsappTemplate[] | null>(null)
@@ -650,6 +653,15 @@ export default function AutomationRulesPage() {
           </DialogContent>
 
       <AutomationPickerNote current="automation" />
+
+      {accountId && aiNumber && (
+        <AiAutoReplyCard
+          key={aiNumber.phoneNumberId}
+          accountId={accountId}
+          phoneNumberId={aiNumber.phoneNumberId}
+          numberLabel={phoneNumbers.length > 1 ? aiNumber.displayPhoneNumber || aiNumber.verifiedName || undefined : undefined}
+        />
+      )}
 
       <Card>
         <CardHeader>

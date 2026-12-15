@@ -81,6 +81,8 @@ export interface ConversationMessage {
   interactive?: MessageInteractive
   // Inbound button/list reply — rendered as text with a "replied to menu" note
   isMenuReply?: boolean
+  // Sent by the AI auto-reply outside business hours, not by a person.
+  sentByAi?: boolean
 }
 
 // Media details live under payload.<type> for both directions (Meta echoes the
@@ -309,6 +311,7 @@ function mapSingleEvent(e: any): ConversationMessage {
     media: extractMedia(e.payload),
     interactive: !inbound ? extractInteractive(e.payload) : undefined,
     isMenuReply: inbound ? !!extractMenuReply(e.payload) : undefined,
+    sentByAi: !inbound && e.source === "ai" ? true : undefined,
   }
 }
 

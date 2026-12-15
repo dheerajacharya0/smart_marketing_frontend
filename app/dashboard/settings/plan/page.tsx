@@ -150,6 +150,16 @@ function featureLines(entry: PlanCatalogEntry): FeatureLine[] {
             included: true,
           },
         ]),
+    ...(l.aiAutoRepliesPerMonth === undefined
+      ? []
+      : [
+          l.aiAutoRepliesPerMonth === 0
+            ? { text: "No AI auto-reply", included: false }
+            : {
+                text: `${l.aiAutoRepliesPerMonth?.toLocaleString("en-IN") ?? "Unlimited"} AI auto-replies / month`,
+                included: true,
+              },
+        ]),
     { text: l.api ? "API & webhooks" : "No API access", included: l.api },
     { text: l.aiCalling ? "WhatsApp Calling" : "No calling", included: l.aiCalling },
     { text: SUPPORT_LABEL[l.support] ?? l.support, included: true },
