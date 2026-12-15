@@ -1,4 +1,4 @@
-import { CONVERSIONS_ENDPOINTS, WHATSAPP_ENDPOINTS } from "@/config/api-config"
+import { AUTOMATION_TOOL_ENDPOINTS, CONVERSIONS_ENDPOINTS, WHATSAPP_ENDPOINTS } from "@/config/api-config"
 
 /**
  * A runnable first request for a freshly minted API key.
@@ -15,10 +15,12 @@ import { CONVERSIONS_ENDPOINTS, WHATSAPP_ENDPOINTS } from "@/config/api-config"
  * moves these snippets for free, and the ids are real, so a copied command runs
  * rather than needing to be filled in first.
  *
- * Only two controllers accept a key (`whatsapp/*` and `conversions/*`);
- * contacts, campaigns, segments, links and analytics are JWT-only. Listing what
- * a key *can't* reach is part of the job — the keys card previously advertised
- * "syncing contacts", which no key can do.
+ * Three controllers accept a key (`whatsapp/*`, `conversions/*` and
+ * `zapier/*`, which any automation tool can call). Contacts are JWT-only except
+ * `POST /zapier/contacts`, which creates or adds to one and nothing else;
+ * campaigns, segments, links and analytics are JWT-only. Listing what a key
+ * *can't* reach is part of the job — the keys card once advertised "syncing
+ * contacts" when no key could touch them.
  */
 
 /** Stand-in for the secret. The real key is readable only once, at creation. */
@@ -71,9 +73,17 @@ function curlFor(method: "GET" | "POST", url: string, body?: unknown): string {
 /** Placeholder recipient, used when the account has no number of its own to echo back. */
 const SAMPLE_TO = "+919000000000"
 
+/** "+91 70147 97914" becomes "+917014797914"; empty when no digits are left. */
+function toApiPhone(value: string | null | undefined): string {
+  const digits = (value ?? "").replace(/\D/g, "")
+  return digits ? `+${digits}` : ""
+}
+
 export function buildQuickstart({ accountId, phoneNumberId, to }: QuickstartInput): QuickstartExample[] {
   const examples: QuickstartExample[] = []
-  const recipient = to || SAMPLE_TO
+  // Meta's display form ("+91 70147 97914") fails the API's digits-only check,
+  // so the copied command would 400. Keep the digits and a leading plus.
+  const recipient = toApiPhone(to) || SAMPLE_TO
 
   if (phoneNumberId) {
     const sendBody = {
@@ -118,6 +128,25 @@ export function buildQuickstart({ accountId, phoneNumberId, to }: QuickstartInpu
     })
   }
 
+  // No accountId: this route uses the key's own account and refuses fields
+  // it does not declare. Always the placeholder, never the viewer's number:
+  // run as-is, a real number would rename that contact to "Priya".
+  const contactBody = {
+    phone: SAMPLE_TO,
+    name: "Priya",
+    tags: ["webinar"],
+  }
+  examples.push({
+    id: "contact",
+    title: "Create or update a contact",
+    purpose: "Add someone from a form or CRM, or tag a contact you already have.",
+    method: "POST",
+    url: AUTOMATION_TOOL_ENDPOINTS.CONTACTS,
+    body: contactBody,
+    curl: curlFor("POST", AUTOMATION_TOOL_ENDPOINTS.CONTACTS, contactBody),
+    note: "Put the contact's number in phone: that is what matches an existing contact. On one, a name you send replaces theirs, tags and fields are added to, and opt-in is never changed. Unlike the other calls, leave accountId out: the key's own account is used.",
+  })
+
   const saleBody = {
     accountId,
     waId: recipient,
@@ -144,10 +173,11 @@ export const KEY_SCOPE = {
     "Send text, template, media and interactive messages",
     "Check what happened to a sent message, and whether a 24-hour window is open",
     "Report, list and void sales",
+    "Create a contact, or add tags and fields to one",
     "Register a number and set its greeting or command menu",
   ],
   denied: [
-    "Contacts, campaigns, segments and tracked links",
+    "Listing, editing or deleting contacts; campaigns, segments and tracked links",
     "Creating or editing message templates",
     "Analytics, billing, and managing API keys themselves",
   ],
