@@ -57,7 +57,6 @@ import { MessageBubble, DaySeparator, groupMessages } from "@/components/chat/me
 import { EmojiPicker } from "@/components/chat/emoji-picker"
 import { EmptyState } from "@/components/empty-state"
 import { LoadFailed } from "@/components/load-failed"
-import { Skeleton } from "@/components/ui/skeleton"
 import { ConversationMeta } from "@/components/chat/conversation-meta"
 import { NotesPanel } from "@/components/chat/notes-panel"
 import { CallButton } from "@/components/calls/call-button"
@@ -75,6 +74,8 @@ import { X, Bot, StickyNote, IndianRupee } from "lucide-react"
 import { PaymentRequestDialog, type PaymentRequestInput } from "@/components/chat/payment-request-dialog"
 import { PaymentLinksStrip } from "@/components/chat/payment-links-strip"
 import { ReplySuggestions } from "@/components/chat/reply-suggestions"
+import { ChatThreadSkeleton } from "@/components/chat/chat-thread-skeleton"
+import { useStickToBottom } from "@/hooks/use-stick-to-bottom"
 import { firstPlaceholder, toComposerText } from "@/lib/reply-draft"
 import { showsPaymentLinks } from "@/lib/payment-links"
 import { createPaymentLink } from "@/services/api"
@@ -96,7 +97,6 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
   const [message, setMessage] = useState("")
   const [pendingMessages, setPendingMessages] = useState<ConversationMessage[]>([])
   const [isSending, setIsSending] = useState(false)
-  const messagesEndRef = useRef<HTMLDivElement>(null)
   const messageInputRef = useRef<HTMLInputElement>(null)
 
   const {
@@ -300,9 +300,20 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
     })
   }
 
+  // Pinned to the newest message while the agent is at the bottom, including
+  // while images and the composer finish loading; see useStickToBottom.
+  const thread = useStickToBottom(chatId, !loading && Boolean(context))
+  // The agent's own send (its optimistic bubble) always brings the thread
+  // back down. Anything else arriving, from the customer or sent by
+  // automation, AI auto-reply or the Business app, does not pull them away
+  // from what they're reading higher up.
+  const pendingCount = pendingMessages.length
+  const previousPendingCount = useRef(pendingCount)
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
-  }, [messages.length])
+    if (pendingCount > previousPendingCount.current) thread.stick()
+    previousPendingCount.current = pendingCount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingCount])
 
   // Drop an optimistic bubble once the real outbound row for it lands (webhook
   // -> refetch). Without this the thread shows the message twice, once stuck on
@@ -435,31 +446,9 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
 
 
   if (loading) {
-    // Skeleton of the thread rather than a spinner: the shape of what is
-    // coming is already known, so show it.
-    return (
-      <div className="flex h-full flex-col">
-        <div className="space-y-3 border-b border-border-subtle bg-card p-4">
-          <div className="flex items-center gap-3">
-            <Skeleton className="h-10 w-10 rounded-full" />
-            <div className="space-y-1.5">
-              <Skeleton className="h-4 w-40" />
-              <Skeleton className="h-3 w-20" />
-            </div>
-          </div>
-        </div>
-        <div className="chat-thread flex-1 space-y-3 p-4">
-          {[68, 44, 76, 52, 60].map((width, i) => (
-            <div
-              key={i}
-              className={i % 2 === 0 ? "flex justify-start" : "flex justify-end"}
-            >
-              <Skeleton className="h-10 rounded-bubble" style={{ width: `${width}%` }} />
-            </div>
-          ))}
-        </div>
-      </div>
-    )
+    // The same skeleton as this route's loading.tsx, so the swap from one to
+    // the other is invisible instead of two different shapes in a row.
+    return <ChatThreadSkeleton />
   }
 
   if (!context && conversationsError) {
@@ -628,10 +617,27 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
       )}
 
       {/* Chat messages */}
-      <div className="chat-thread flex-1 overflow-y-auto px-3 py-2 sm:px-4">
+      <div ref={thread.scrollRef} className="chat-thread flex-1 overflow-y-auto px-3 py-2 sm:px-4">
+        <div ref={thread.contentRef}>
         {hasMore && (
           <div className="flex justify-center py-2">
-            <Button variant="ghost" size="sm" onClick={loadOlder} disabled={loadingOlder}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={async () => {
+                // Older rows land above: keep the reader where they are.
+                thread.keepPlaceOnPrepend()
+                try {
+                  await loadOlder()
+                } finally {
+                  // React commits the older rows after this await resolves;
+                  // the resize they cause restores the place. This only
+                  // clears the request when nothing came back.
+                  thread.settleAfterRender()
+                }
+              }}
+              disabled={loadingOlder}
+            >
               {loadingOlder ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               Load older messages
             </Button>
@@ -682,7 +688,8 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
             </div>
           ))
         )}
-        <div ref={messagesEndRef} className="h-2" />
+        <div className="h-2" />
+        </div>
       </div>
       {/* Message input */}
       <div className="p-4 border-t bg-card space-y-2">

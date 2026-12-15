@@ -18,6 +18,7 @@ export default defineConfig({
       "tests/unit/**/*.test.ts",
       "components/**/*.test.tsx",
       "app/**/*.test.tsx",
+      "hooks/**/*.test.{ts,tsx}",
     ],
   },
   resolve: {
