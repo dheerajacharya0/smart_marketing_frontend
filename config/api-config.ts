@@ -747,6 +747,8 @@ export const AI_AUTO_REPLY_ENDPOINTS = {
     `${API_BASE_URL}/ai-auto-reply/${encodeURIComponent(phoneNumberId)}/sources/${sourceId}/refresh`,
   REMOVE_SOURCE: (phoneNumberId: string, sourceId: string, accountId: string) =>
     `${API_BASE_URL}/ai-auto-reply/${encodeURIComponent(phoneNumberId)}/sources/${sourceId}?accountId=${accountId}`,
+  /** What the AI would answer in a test chat; nothing is sent. */
+  TEST: (phoneNumberId: string) => `${API_BASE_URL}/ai-auto-reply/${encodeURIComponent(phoneNumberId)}/test`,
 }
 
 export const AUTOMATION_ENDPOINTS = {
