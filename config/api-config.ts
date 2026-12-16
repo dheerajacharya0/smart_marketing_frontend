@@ -335,6 +335,7 @@ export const CHAT_ENDPOINTS = {
     `${API_BASE_URL}/chat/conversations/${conversationId}/read?accountId=${accountId}`,
   ASSIGN: (conversationId: string) => `${API_BASE_URL}/chat/conversations/${conversationId}/assign`,
   UNASSIGN: (conversationId: string) => `${API_BASE_URL}/chat/conversations/${conversationId}/unassign`,
+  RESUME_AI: (conversationId: string) => `${API_BASE_URL}/chat/conversations/${conversationId}/resume-ai`,
   ADD_LABEL: (conversationId: string) => `${API_BASE_URL}/chat/conversations/${conversationId}/labels`,
   REMOVE_LABEL: (conversationId: string, label: string, accountId: string) =>
     `${API_BASE_URL}/chat/conversations/${conversationId}/labels/${encodeURIComponent(label)}?accountId=${accountId}`,

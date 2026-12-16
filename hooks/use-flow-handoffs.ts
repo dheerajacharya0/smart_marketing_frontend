@@ -8,6 +8,8 @@ export interface FlowHandoff {
   flowName: string
   variables: Record<string, string>
   at: Date
+  /** True for AI auto-reply's handoff, which offers Resume AI. */
+  ai: boolean
 }
 
 // Session-scoped store shared by the chat sidebar and the open thread, so a
@@ -17,6 +19,15 @@ const listeners = new Set<() => void>()
 
 function notify() {
   listeners.forEach((cb) => cb())
+}
+
+/**
+ * The server's handoff time when the event carries one (AI handoffs do), so it
+ * compares with the conversation's aiHandoffAt on one clock; else now.
+ */
+export function handoffTime(at: string | undefined): Date {
+  const t = at ? new Date(at) : null
+  return t && Number.isFinite(t.getTime()) ? t : new Date()
 }
 
 export function useFlowHandoffs(accountId: string | null) {
@@ -38,7 +49,8 @@ export function useFlowHandoffs(accountId: string | null) {
       conversationId,
       flowName: msg.flowName || "chatbot",
       variables: msg.variables || {},
-      at: new Date(),
+      at: handoffTime(msg.at),
+      ai: msg.source === "ai_auto_reply",
     })
     notify()
   }, [])

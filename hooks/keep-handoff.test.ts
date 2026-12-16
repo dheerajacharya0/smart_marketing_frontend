@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest"
+import { handoffTime } from "./use-flow-handoffs"
+import { keepHandoff, type Conversation, type RawConversation } from "./use-whatsapp-conversations"
+
+const row = (aiHandoffAt: string | null): Conversation => ({
+  id: "c1",
+  wabaId: "w1",
+  phoneNumberId: "pn-1",
+  contactWaId: "91",
+  name: "91",
+  lastMessage: "",
+  lastMessageAt: new Date(0),
+  unreadCount: 0,
+  assigneeId: null,
+  assigneeName: null,
+  labels: [],
+  aiHandoffAt,
+})
+const raw = (extra: Partial<RawConversation> = {}): RawConversation => ({
+  id: "c1",
+  wabaId: "w1",
+  phoneNumberId: "pn-1",
+  contactWaId: "91",
+  ...extra,
+})
+
+describe("keepHandoff", () => {
+  const at = "2026-12-16T15:00:00.000Z"
+
+  it("keeps the row's handoff when the payload leaves the field out", () => {
+    expect(keepHandoff(row(null), raw(), row(at)).aiHandoffAt).toBe(at)
+  })
+
+  it("takes the payload's value when it has one, null included", () => {
+    expect(keepHandoff(row(null), raw({ aiHandoffAt: null }), row(at)).aiHandoffAt).toBeNull()
+    expect(keepHandoff(row(at), raw({ aiHandoffAt: at }), row(null)).aiHandoffAt).toBe(at)
+  })
+
+  it("leaves a new row alone", () => {
+    expect(keepHandoff(row(null), raw()).aiHandoffAt).toBeNull()
+  })
+})
+
+describe("handoffTime", () => {
+  it("uses the server's time when the event has one", () => {
+    expect(handoffTime("2026-12-16T15:00:00.000Z").toISOString()).toBe("2026-12-16T15:00:00.000Z")
+  })
+
+  it("falls back to now without one, or with a bad one", () => {
+    const before = Date.now()
+    expect(handoffTime(undefined).getTime()).toBeGreaterThanOrEqual(before)
+    expect(handoffTime("nonsense").getTime()).toBeGreaterThanOrEqual(before)
+  })
+})
