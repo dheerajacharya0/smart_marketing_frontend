@@ -3,6 +3,17 @@
 import { useRef, useState, type FormEvent } from "react"
 import { FileText, Globe, Loader2, RefreshCw, Trash2, Upload } from "lucide-react"
 import { toast } from "react-hot-toast"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -45,6 +56,8 @@ export function AiKnowledgeSources({ accountId, phoneNumberId, settings, onChang
   const maxSourceChars = settings.maxSourceChars ?? KNOWLEDGE_DEFAULTS.maxSourceChars
   const usedChars = settings.knowledgeChars ?? 0
   const full = sources.length >= maxSources
+  // Starter: what's there can still be removed, nothing added or read again.
+  const canAdd = settings.planAllows
 
   const [url, setUrl] = useState("")
   const [busy, setBusy] = useState<Busy>(null)
@@ -108,6 +121,8 @@ export function AiKnowledgeSources({ accountId, phoneNumberId, settings, onChang
     )
 
   const anyTruncated = sources.some((s) => s.truncated)
+  /** Removing this one leaves the AI nothing to answer from, so it turns off. */
+  const turnsOff = settings.enabled && !settings.businessInfo.trim() && sources.length === 1
 
   return (
     <div className="space-y-2">
@@ -122,6 +137,7 @@ export function AiKnowledgeSources({ accountId, phoneNumberId, settings, onChang
           {sources.map((source) => {
             const Icon = source.kind === "website" ? Globe : FileText
             const working = busy && "id" in busy && busy.id === source.id
+            const label = source.kind === "website" ? displayAddress(source.name) : source.name
             return (
               <li key={source.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
                 <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -132,7 +148,7 @@ export function AiKnowledgeSources({ accountId, phoneNumberId, settings, onChang
                   <p className="text-xs text-muted-foreground">{describeSource(source)}</p>
                 </div>
                 <div className="flex items-center gap-1">
-                  {source.kind === "website" && (
+                  {source.kind === "website" && canAdd && (
                     <Button
                       variant="ghost"
                       size="sm"
@@ -148,19 +164,38 @@ export function AiKnowledgeSources({ accountId, phoneNumberId, settings, onChang
                       <span className="ml-1.5 hidden sm:inline">Refresh</span>
                     </Button>
                   )}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={Boolean(busy)}
-                    onClick={() => void remove(source)}
-                    aria-label={`Remove ${source.kind === "website" ? displayAddress(source.name) : source.name}`}
-                  >
-                    {working && busy?.kind === "remove" ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Trash2 className="h-4 w-4" />
-                    )}
-                  </Button>
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={Boolean(busy)}
+                        aria-label={`Remove ${label}`}
+                      >
+                        {working && busy?.kind === "remove" ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Trash2 className="h-4 w-4" />
+                        )}
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle className="break-words">Remove {label}?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          The AI stops answering from it.{" "}
+                          {source.kind === "website"
+                            ? "You can add the website again later."
+                            : "To use it again, you'll need to upload the PDF again."}
+                          {turnsOff && " AI auto-reply also turns off: it has nothing else to answer from."}
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Keep it</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => void remove(source)}>Remove</AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
                 </div>
               </li>
             )
@@ -168,7 +203,11 @@ export function AiKnowledgeSources({ accountId, phoneNumberId, settings, onChang
         </ul>
       )}
 
-      {full ? (
+      {!canAdd ? (
+        <p className="text-xs text-muted-foreground">
+          Upgrade to Growth or Pro to add websites and PDFs.
+        </p>
+      ) : full ? (
         <p className="text-xs text-muted-foreground">
           You&apos;ve added {maxSources} websites and PDFs, the most there can be. Remove one to add another.
         </p>
