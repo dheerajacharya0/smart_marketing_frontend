@@ -98,6 +98,38 @@ describe("AiAutoReplyCard", () => {
     })
   })
 
+  it("switches on with only a website or PDF, no business info", () => {
+    query.current = {
+      data: {
+        ...settings,
+        sources: [{ id: "k1", kind: "pdf", name: "Menu.pdf", pages: 1, chars: 500, truncated: false, fetchedAt: null }],
+      },
+    }
+    renderCard()
+    fireEvent.click(screen.getByRole("switch"))
+    expect(screen.queryByText(/Add your business info/)).toBeNull()
+    expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(false)
+  })
+
+  it("keeps unsaved typing when a website or PDF is added", () => {
+    query.current = { data: settings }
+    const view = renderCard()
+    fireEvent.change(screen.getByLabelText("Business info"), { target: { value: "Typed, not saved" } })
+    query.current = {
+      data: {
+        ...settings,
+        sources: [{ id: "k1", kind: "pdf", name: "Menu.pdf", pages: 1, chars: 500, truncated: false, fetchedAt: null }],
+      },
+    }
+    view.rerender(
+      <QueryClientProvider client={new QueryClient()}>
+        <AiAutoReplyCard accountId="acc" phoneNumberId="pn1" />
+      </QueryClientProvider>,
+    )
+    expect(screen.getByText("Menu.pdf")).toBeTruthy()
+    expect((screen.getByLabelText("Business info") as HTMLTextAreaElement).value).toBe("Typed, not saved")
+  })
+
   it("blocks a closing time before the opening time", () => {
     query.current = { data: settings }
     renderCard()

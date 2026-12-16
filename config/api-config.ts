@@ -739,6 +739,14 @@ export const AI_AUTO_REPLY_ENDPOINTS = {
   SETTINGS: (phoneNumberId: string, accountId: string) =>
     `${API_BASE_URL}/ai-auto-reply/${encodeURIComponent(phoneNumberId)}?accountId=${accountId}`,
   SAVE: (phoneNumberId: string) => `${API_BASE_URL}/ai-auto-reply/${encodeURIComponent(phoneNumberId)}`,
+  /** Websites and PDFs the AI answers from. */
+  ADD_WEBSITE: (phoneNumberId: string) =>
+    `${API_BASE_URL}/ai-auto-reply/${encodeURIComponent(phoneNumberId)}/sources/website`,
+  ADD_PDF: (phoneNumberId: string) => `${API_BASE_URL}/ai-auto-reply/${encodeURIComponent(phoneNumberId)}/sources/pdf`,
+  REFRESH_SOURCE: (phoneNumberId: string, sourceId: string) =>
+    `${API_BASE_URL}/ai-auto-reply/${encodeURIComponent(phoneNumberId)}/sources/${sourceId}/refresh`,
+  REMOVE_SOURCE: (phoneNumberId: string, sourceId: string, accountId: string) =>
+    `${API_BASE_URL}/ai-auto-reply/${encodeURIComponent(phoneNumberId)}/sources/${sourceId}?accountId=${accountId}`,
 }
 
 export const AUTOMATION_ENDPOINTS = {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { aiPausedUntil, fromDayRows, hoursIssue, toDayRows } from "./ai-auto-reply"
+import { aiPausedUntil, describeSource, displayAddress, fromDayRows, hoursIssue, toDayRows } from "./ai-auto-reply"
 import type { WeeklyHours } from "@/services/api"
 
 const hours: WeeklyHours = {
@@ -81,6 +81,31 @@ describe("aiPausedUntil", () => {
     const again = new Date(at.getTime() + 3 * hour)
     expect(aiPausedUntil([at, again], at.getTime() + 4 * hour, resumedAt)?.getTime()).toBe(
       again.getTime() + 24 * hour,
+    )
+  })
+})
+
+describe("displayAddress", () => {
+  it("shows a website address short", () => {
+    expect(displayAddress("https://www.shop.example.com/")).toBe("shop.example.com")
+    expect(displayAddress("http://shop.example.com/menu/?veg=1")).toBe("shop.example.com/menu?veg=1")
+    expect(displayAddress("not a url")).toBe("not a url")
+  })
+})
+
+describe("describeSource", () => {
+  it("says pages, characters and, for a website, when it was read", () => {
+    expect(
+      describeSource(
+        { kind: "website", pages: 4, chars: 12300, fetchedAt: "2026-12-16T09:35:00.000Z" },
+        "Asia/Kolkata",
+      ),
+    ).toBe("4 pages · 12,300 characters · read 16 Dec, 3:05 pm")
+    expect(describeSource({ kind: "pdf", pages: 1, chars: 900, fetchedAt: "2026-12-16T09:35:00.000Z" })).toBe(
+      "1 page · 900 characters",
+    )
+    expect(describeSource({ kind: "website", pages: 2, chars: 10, fetchedAt: "garbage" })).toBe(
+      "2 pages · 10 characters",
     )
   })
 })

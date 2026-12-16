@@ -1,0 +1,219 @@
+"use client"
+
+import { useRef, useState, type FormEvent } from "react"
+import { FileText, Globe, Loader2, RefreshCw, Trash2, Upload } from "lucide-react"
+import { toast } from "react-hot-toast"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { toastActionError } from "@/lib/plan-limit-toast"
+import {
+  KNOWLEDGE_DEFAULTS,
+  MAX_PDF_BYTES,
+  describeSource,
+  displayAddress,
+} from "@/lib/ai-auto-reply"
+import {
+  addAiKnowledgePdf,
+  addAiKnowledgeWebsite,
+  refreshAiKnowledgeSource,
+  removeAiKnowledgeSource,
+  type AiAutoReplySettings,
+  type AiKnowledgeSource,
+} from "@/services/api"
+
+interface Props {
+  accountId: string
+  phoneNumberId: string
+  settings: AiAutoReplySettings
+  /** The settings the server answered with, sources included. */
+  onChange: (settings: AiAutoReplySettings) => void
+}
+
+/** What is running: adding a website or PDF, or refreshing/removing one source. */
+type Busy = { kind: "website" | "pdf" } | { kind: "refresh" | "remove"; id: string } | null
+
+/**
+ * Websites and PDFs the AI auto-reply answers from, besides the business info.
+ * Each change is saved at once (it's read on the server), unlike the form
+ * above it, which waits for Save.
+ */
+export function AiKnowledgeSources({ accountId, phoneNumberId, settings, onChange }: Props) {
+  const sources = settings.sources ?? []
+  const maxSources = settings.maxSources ?? KNOWLEDGE_DEFAULTS.maxSources
+  const maxChars = settings.maxKnowledgeChars ?? KNOWLEDGE_DEFAULTS.maxKnowledgeChars
+  const maxSourceChars = settings.maxSourceChars ?? KNOWLEDGE_DEFAULTS.maxSourceChars
+  const usedChars = settings.knowledgeChars ?? 0
+  const full = sources.length >= maxSources
+
+  const [url, setUrl] = useState("")
+  const [busy, setBusy] = useState<Busy>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
+
+  const run = async (next: NonNullable<Busy>, action: () => Promise<AiAutoReplySettings>, done: string, failed: string) => {
+    setBusy(next)
+    try {
+      onChange(await action())
+      toast.success(done)
+      return true
+    } catch (err) {
+      toastActionError(err, failed)
+      return false
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const addWebsite = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!url.trim() || busy) return
+    const ok = await run(
+      { kind: "website" },
+      () => addAiKnowledgeWebsite(phoneNumberId, accountId, url.trim()),
+      "Website added",
+      "Couldn't read that website",
+    )
+    if (ok) setUrl("")
+  }
+
+  const addPdf = async (file: File | undefined) => {
+    if (fileInput.current) fileInput.current.value = ""
+    if (!file || busy) return
+    if (file.size > MAX_PDF_BYTES) {
+      toast.error("PDFs can be up to 10 MB")
+      return
+    }
+    await run(
+      { kind: "pdf" },
+      () => addAiKnowledgePdf(phoneNumberId, accountId, file),
+      "PDF added",
+      "Couldn't read that PDF",
+    )
+  }
+
+  const refresh = (source: AiKnowledgeSource) =>
+    run(
+      { kind: "refresh", id: source.id },
+      () => refreshAiKnowledgeSource(phoneNumberId, accountId, source.id),
+      "Website read again",
+      "Couldn't read the website again",
+    )
+
+  const remove = (source: AiKnowledgeSource) =>
+    run(
+      { kind: "remove", id: source.id },
+      () => removeAiKnowledgeSource(phoneNumberId, accountId, source.id),
+      "Removed",
+      "Couldn't remove it",
+    )
+
+  const anyTruncated = sources.some((s) => s.truncated)
+
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={`ai-website-${phoneNumberId}`}>Websites and PDFs</Label>
+      <p className="text-xs text-muted-foreground">
+        The AI also answers from these: your website (up to 10 pages of it) or PDFs such as a price list, menu or
+        brochure. Anything here counts as business info, so keep it up to date.
+      </p>
+
+      {sources.length > 0 && (
+        <ul className="divide-y rounded-md border">
+          {sources.map((source) => {
+            const Icon = source.kind === "website" ? Globe : FileText
+            const working = busy && "id" in busy && busy.id === source.id
+            return (
+              <li key={source.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
+                <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium" title={source.name}>
+                    {source.kind === "website" ? displayAddress(source.name) : source.name}
+                  </p>
+                  <p className="text-xs text-muted-foreground">{describeSource(source)}</p>
+                </div>
+                <div className="flex items-center gap-1">
+                  {source.kind === "website" && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={Boolean(busy)}
+                      onClick={() => void refresh(source)}
+                      aria-label={`Read ${displayAddress(source.name)} again`}
+                    >
+                      {working && busy?.kind === "refresh" ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <RefreshCw className="h-4 w-4" />
+                      )}
+                      <span className="ml-1.5 hidden sm:inline">Refresh</span>
+                    </Button>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={Boolean(busy)}
+                    onClick={() => void remove(source)}
+                    aria-label={`Remove ${source.kind === "website" ? displayAddress(source.name) : source.name}`}
+                  >
+                    {working && busy?.kind === "remove" ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Trash2 className="h-4 w-4" />
+                    )}
+                  </Button>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      {full ? (
+        <p className="text-xs text-muted-foreground">
+          You&apos;ve added {maxSources} websites and PDFs, the most there can be. Remove one to add another.
+        </p>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <form onSubmit={(e) => void addWebsite(e)} className="flex min-w-0 flex-1 basis-64 gap-2">
+            <Input
+              id={`ai-website-${phoneNumberId}`}
+              type="text"
+              inputMode="url"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="yourshop.com"
+              disabled={Boolean(busy)}
+              className="min-w-0"
+            />
+            <Button type="submit" variant="outline" disabled={!url.trim() || Boolean(busy)}>
+              {busy?.kind === "website" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {busy?.kind === "website" ? "Reading…" : "Add website"}
+            </Button>
+          </form>
+          <input
+            ref={fileInput}
+            type="file"
+            accept="application/pdf,.pdf"
+            className="hidden"
+            aria-label="PDF to upload"
+            onChange={(e) => void addPdf(e.target.files?.[0])}
+          />
+          <Button variant="outline" disabled={Boolean(busy)} onClick={() => fileInput.current?.click()}>
+            {busy?.kind === "pdf" ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Upload className="mr-2 h-4 w-4" />
+            )}
+            {busy?.kind === "pdf" ? "Reading…" : "Upload PDF"}
+          </Button>
+        </div>
+      )}
+
+      <p className={`text-xs ${anyTruncated ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground"}`}>
+        {anyTruncated
+          ? `Some text was left out: the AI reads up to ${maxSourceChars.toLocaleString("en-IN")} characters of each website or PDF, ${maxChars.toLocaleString("en-IN")} in all. Put what customers ask about most in the business info, or upload a shorter PDF with just that.`
+          : `${usedChars.toLocaleString("en-IN")} / ${maxChars.toLocaleString("en-IN")} characters · ${sources.length} of ${maxSources}`}
+      </p>
+    </div>
+  )
+}

@@ -2165,6 +2165,29 @@ export interface AiAutoReplySettings {
   defaultHandoffMessage: string
   /** False on plans without AI auto-reply (Starter). */
   planAllows: boolean
+  /** Websites and PDFs the AI also answers from. Missing from an older backend. */
+  sources?: AiKnowledgeSource[]
+  /** Characters of text kept from all sources, against maxKnowledgeChars. */
+  knowledgeChars?: number
+  maxKnowledgeChars?: number
+  /** Most characters kept from one website or PDF. */
+  maxSourceChars?: number
+  maxSources?: number
+}
+
+/** A website or PDF whose text the AI answers from (the text itself isn't sent). */
+export interface AiKnowledgeSource {
+  id: string
+  kind: "website" | "pdf"
+  /** The website's address, or the PDF's file name. */
+  name: string
+  /** Website pages read, or PDF pages. */
+  pages: number
+  /** Characters of text kept. */
+  chars: number
+  /** The text was cut to fit the limit. */
+  truncated: boolean
+  fetchedAt: string | null
 }
 
 export type AiAutoReplyInput = Partial<
@@ -2184,6 +2207,62 @@ export async function saveAiAutoReply(
   return apiRequest<AiAutoReplySettings>(AI_AUTO_REPLY_ENDPOINTS.SAVE(phoneNumberId), {
     method: "PUT",
     body: JSON.stringify({ accountId, ...input }),
+  })
+}
+
+// Reading a website (up to 10 pages) or a long PDF takes a while: the backend
+// allows 30s for a website, so the default 20s would abort a read that works.
+const KNOWLEDGE_TIMEOUT_MS = 60_000
+
+/** Reads the website now; answers with the settings, sources included. */
+export async function addAiKnowledgeWebsite(
+  phoneNumberId: string,
+  accountId: string,
+  url: string,
+): Promise<AiAutoReplySettings> {
+  return apiRequest<AiAutoReplySettings>(AI_AUTO_REPLY_ENDPOINTS.ADD_WEBSITE(phoneNumberId), {
+    method: "POST",
+    body: JSON.stringify({ accountId, url }),
+    timeoutMs: KNOWLEDGE_TIMEOUT_MS,
+  })
+}
+
+/** Keeps the PDF's text (up to 10 MB); the file itself isn't stored. */
+export async function addAiKnowledgePdf(
+  phoneNumberId: string,
+  accountId: string,
+  file: File,
+): Promise<AiAutoReplySettings> {
+  const form = new FormData()
+  form.append("accountId", accountId)
+  form.append("file", file)
+  return apiRequest<AiAutoReplySettings>(AI_AUTO_REPLY_ENDPOINTS.ADD_PDF(phoneNumberId), {
+    method: "POST",
+    body: form,
+    timeoutMs: KNOWLEDGE_TIMEOUT_MS,
+  })
+}
+
+/** Reads a website source again; on failure the old text stays. */
+export async function refreshAiKnowledgeSource(
+  phoneNumberId: string,
+  accountId: string,
+  sourceId: string,
+): Promise<AiAutoReplySettings> {
+  return apiRequest<AiAutoReplySettings>(AI_AUTO_REPLY_ENDPOINTS.REFRESH_SOURCE(phoneNumberId, sourceId), {
+    method: "POST",
+    body: JSON.stringify({ accountId }),
+    timeoutMs: KNOWLEDGE_TIMEOUT_MS,
+  })
+}
+
+export async function removeAiKnowledgeSource(
+  phoneNumberId: string,
+  accountId: string,
+  sourceId: string,
+): Promise<AiAutoReplySettings> {
+  return apiRequest<AiAutoReplySettings>(AI_AUTO_REPLY_ENDPOINTS.REMOVE_SOURCE(phoneNumberId, sourceId, accountId), {
+    method: "DELETE",
   })
 }
 
