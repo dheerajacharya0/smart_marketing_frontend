@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { Loader2, Sparkles } from "lucide-react"
 import { toast } from "react-hot-toast"
@@ -27,6 +27,7 @@ import {
   type DayRow,
 } from "@/lib/ai-auto-reply"
 import { saveAiAutoReply, type AiAutoReplySettings } from "@/services/api"
+import { AiKnowledgeSources } from "./ai-knowledge-sources"
 
 interface Props {
   accountId: string
@@ -50,17 +51,24 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
   const [rows, setRows] = useState<DayRow[]>([])
   const [handoffMessage, setHandoffMessage] = useState("")
   const [saving, setSaving] = useState(false)
+  const [formFrom, setFormFrom] = useState<string | null>(null)
 
-  // Loaded (or reloaded for another number): the form starts from the saved values.
-  useEffect(() => {
-    const s = query.data
-    if (!s) return
+  // Loaded (or reloaded for another number): the form starts from the saved
+  // values. Keyed on the form's own fields, not the whole answer: adding or
+  // removing a website or PDF answers with the same fields, and must not
+  // throw away what is typed in the form and not saved yet.
+  const s = query.data
+  const savedForm = s
+    ? JSON.stringify([s.phoneNumberId, s.enabled, s.businessInfo, s.timeZone, s.hours, s.handoffMessage])
+    : null
+  if (s && savedForm !== formFrom) {
+    setFormFrom(savedForm)
     setEnabled(s.enabled)
     setBusinessInfo(s.businessInfo)
     setTimeZone(s.timeZone)
     setRows(toDayRows(s.hours))
     setHandoffMessage(s.handoffMessage)
-  }, [query.data])
+  }
 
   const zones = useMemo(
     () => (COMMON_TIME_ZONES.includes(timeZone) ? COMMON_TIME_ZONES : [timeZone, ...COMMON_TIME_ZONES]),
@@ -76,7 +84,8 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
         AI auto-reply{numberLabel ? ` · ${numberLabel}` : ""}
       </CardTitle>
       <CardDescription>
-        Outside your business hours, AI answers customers using only the business info you write here. Anything it
+        Outside your business hours, AI answers customers using only the business info, websites and PDFs you add
+        here. Anything it
         can&apos;t answer, it tells the customer your team will reply, and marks the chat{" "}
         <span className="font-medium">needs-human</span>. It stays out of chats assigned to someone or answered by
         your automation rules and chatbots.
@@ -113,7 +122,8 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
   const settings = query.data
   const issue = hoursIssue(rows)
   const tooLong = businessInfo.length > MAX_BUSINESS_INFO_CHARS
-  const needsInfo = enabled && !businessInfo.trim()
+  const hasSources = (settings.sources ?? []).length > 0
+  const needsInfo = enabled && !businessInfo.trim() && !hasSources
 
   const updateRow = (index: number, patch: Partial<DayRow>) =>
     setRows((prev) => prev.map((row, i) => (i === index ? { ...row, ...patch } : row)))
@@ -174,10 +184,17 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
           />
           <p className={`text-xs ${tooLong || needsInfo ? "text-destructive" : "text-muted-foreground"}`}>
             {needsInfo
-              ? "Add your business info: the AI answers only from it."
+              ? "Add your business info, a website or a PDF: the AI answers only from them."
               : `The AI never makes up prices, stock or policies. ${businessInfo.length.toLocaleString("en-IN")} / ${MAX_BUSINESS_INFO_CHARS.toLocaleString("en-IN")} characters.`}
           </p>
         </div>
+
+        <AiKnowledgeSources
+          accountId={accountId}
+          phoneNumberId={phoneNumberId}
+          settings={settings}
+          onChange={(next) => queryClient.setQueryData(queryKeys.aiAutoReply(accountId, phoneNumberId), next)}
+        />
 
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">

@@ -94,3 +94,47 @@ export function aiPausedUntil(
   const until = latest + AI_HANDOFF_PAUSE_MS
   return until > now ? new Date(until) : null
 }
+
+/** The server's limits, for a backend too old to send them. */
+export const KNOWLEDGE_DEFAULTS = { maxSources: 5, maxKnowledgeChars: 50_000, maxSourceChars: 20_000 }
+
+/** The backend refuses bigger PDFs; checked here first to skip the upload. */
+export const MAX_PDF_BYTES = 10 * 1024 * 1024
+
+/** "shop.example.com/menu" for "https://www.shop.example.com/menu/". */
+export function displayAddress(address: string): string {
+  try {
+    const url = new URL(address)
+    const path = url.pathname.replace(/\/+$/, "")
+    return `${url.hostname.replace(/^www\./, "")}${path}${url.search}`
+  } catch {
+    return address
+  }
+}
+
+/** "4 pages · 12,300 characters · read 16 Dec, 3:05 pm" */
+export function describeSource(
+  source: { kind: "website" | "pdf"; pages: number; chars: number; fetchedAt: string | null },
+  timeZone?: string,
+): string {
+  const parts = [
+    `${source.pages} ${source.pages === 1 ? "page" : "pages"}`,
+    `${source.chars.toLocaleString("en-IN")} characters`,
+  ]
+  if (source.kind === "website" && source.fetchedAt) {
+    const at = new Date(source.fetchedAt)
+    if (!Number.isNaN(at.getTime())) {
+      parts.push(
+        `read ${at.toLocaleString("en-IN", {
+          day: "numeric",
+          month: "short",
+          hour: "numeric",
+          minute: "2-digit",
+          hour12: true,
+          ...(timeZone ? { timeZone } : {}),
+        })}`,
+      )
+    }
+  }
+  return parts.join(" · ")
+}
