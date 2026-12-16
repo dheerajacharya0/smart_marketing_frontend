@@ -123,7 +123,36 @@ describe("AiKnowledgeSources", () => {
     await waitFor(() => expect(api.refreshAiKnowledgeSource).toHaveBeenCalledWith("pn1", "acc", "k1"))
     await waitFor(() => expect(screen.getByRole("button", { name: "Remove shop.example.com" }).hasAttribute("disabled")).toBe(false))
     fireEvent.click(screen.getByRole("button", { name: "Remove shop.example.com" }))
+    // Asked first; nothing is removed until it's confirmed.
+    expect(screen.getByText("Remove shop.example.com?")).toBeTruthy()
+    expect(api.removeAiKnowledgeSource).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }))
     await waitFor(() => expect(api.removeAiKnowledgeSource).toHaveBeenCalledWith("pn1", "acc", "k1"))
+  })
+
+  it("keeps a source when the removal is cancelled", async () => {
+    renderSources({ sources: [pdf] })
+    fireEvent.click(screen.getByRole("button", { name: "Remove Price list.pdf" }))
+    expect(screen.getByText(/upload the PDF again/)).toBeTruthy()
+    expect(screen.queryByText(/turns off/)).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Keep it" }))
+    await waitFor(() => expect(screen.queryByText("Remove Price list.pdf?")).toBeNull())
+    expect(api.removeAiKnowledgeSource).not.toHaveBeenCalled()
+  })
+
+  it("warns that the AI turns off when its only source goes", () => {
+    renderSources({ sources: [site], enabled: true, businessInfo: "  " })
+    fireEvent.click(screen.getByRole("button", { name: "Remove shop.example.com" }))
+    expect(screen.getByText(/AI auto-reply also turns off/)).toBeTruthy()
+  })
+
+  it("on Starter, lets sources be removed but not added or read again", () => {
+    renderSources({ planAllows: false, sources: [site] })
+    expect(screen.queryByRole("button", { name: "Add website" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Upload PDF" })).toBeNull()
+    expect(screen.queryByRole("button", { name: /^Read .* again$/ })).toBeNull()
+    expect(screen.getByText(/Upgrade to Growth or Pro to add websites/)).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Remove shop.example.com" })).toBeTruthy()
   })
 
   it("hides adding at the limit, and says when text was left out", () => {
