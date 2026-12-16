@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { fromDayRows, hoursIssue, toDayRows } from "./ai-auto-reply"
+import { aiPausedUntil, fromDayRows, hoursIssue, toDayRows } from "./ai-auto-reply"
 import type { WeeklyHours } from "@/services/api"
 
 const hours: WeeklyHours = {
@@ -44,5 +44,43 @@ describe("AI auto-reply hours editor", () => {
     expect(hoursIssue(rows)).toBeNull()
     rows[3] = { ...rows[3], end: "" }
     expect(hoursIssue(rows)).toMatch(/Thursday: enter/)
+  })
+})
+
+describe("aiPausedUntil", () => {
+  const at = new Date("2026-12-16T15:00:00Z")
+  const hour = 60 * 60 * 1000
+
+  it("is paused for a day after a handoff", () => {
+    const until = aiPausedUntil([at.toISOString()], at.getTime() + hour)
+    expect(until?.toISOString()).toBe("2026-12-17T15:00:00.000Z")
+  })
+
+  it("is not paused once the day is over", () => {
+    expect(aiPausedUntil([at.toISOString()], at.getTime() + 24 * hour)).toBeNull()
+  })
+
+  it("is not paused with no handoff", () => {
+    expect(aiPausedUntil([null, undefined], at.getTime())).toBeNull()
+    expect(aiPausedUntil([], at.getTime())).toBeNull()
+  })
+
+  it("ignores a value that is not a date", () => {
+    expect(aiPausedUntil(["not a date"], at.getTime())).toBeNull()
+  })
+
+  it("uses the latest handoff, including one that arrived in realtime", () => {
+    const later = new Date(at.getTime() + 2 * hour)
+    const until = aiPausedUntil([at.toISOString(), later], at.getTime() + 3 * hour)
+    expect(until?.getTime()).toBe(later.getTime() + 24 * hour)
+  })
+
+  it("is not paused after a resume, until the AI hands over again", () => {
+    const resumedAt = at.getTime() + hour
+    expect(aiPausedUntil([at], at.getTime() + 2 * hour, resumedAt)).toBeNull()
+    const again = new Date(at.getTime() + 3 * hour)
+    expect(aiPausedUntil([at, again], at.getTime() + 4 * hour, resumedAt)?.getTime()).toBe(
+      again.getTime() + 24 * hour,
+    )
   })
 })

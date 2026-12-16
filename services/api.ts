@@ -2075,6 +2075,12 @@ export interface Conversation {
   assigneeId?: string | null
   assigneeName?: string | null
   labels: string[]
+  /**
+   * When AI auto-reply last handed this chat to the team. The AI stays out of
+   * the chat for a day after, unless someone resumes it. Absent from backends
+   * before AI auto-reply.
+   */
+  aiHandoffAt?: string | null
   createdAt: string
 }
 
@@ -2186,6 +2192,17 @@ export async function unassignConversation(
   accountId: string
 ): Promise<Conversation> {
   return apiRequest<Conversation>(CHAT_ENDPOINTS.UNASSIGN(conversationId), {
+    method: "POST",
+    body: JSON.stringify({ accountId }),
+  })
+}
+
+/** Lift the AI auto-reply's day-long pause after it handed this chat over. */
+export async function resumeAiAutoReply(
+  conversationId: string,
+  accountId: string
+): Promise<Conversation> {
+  return apiRequest<Conversation>(CHAT_ENDPOINTS.RESUME_AI(conversationId), {
     method: "POST",
     body: JSON.stringify({ accountId }),
   })

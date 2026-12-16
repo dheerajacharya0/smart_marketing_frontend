@@ -26,6 +26,8 @@ export interface Conversation {
   assigneeId: string | null
   assigneeName: string | null
   labels: string[]
+  /** When AI auto-reply last handed this chat to the team, or null. */
+  aiHandoffAt: string | null
 }
 
 /**
@@ -45,6 +47,16 @@ export interface RawConversation {
   assigneeId?: string | null
   assigneeName?: string | null
   labels?: string[] | null
+  aiHandoffAt?: string | null
+}
+
+/**
+ * A realtime payload from a backend that doesn't send `aiHandoffAt` leaves
+ * the field out; mapping that to null would hide the Resume AI banner on
+ * every new message while the AI is still paused.
+ */
+export function keepHandoff(updated: Conversation, raw: RawConversation, prev?: Conversation): Conversation {
+  return raw.aiHandoffAt === undefined && prev ? { ...updated, aiHandoffAt: prev.aiHandoffAt } : updated
 }
 
 function mapConversation(raw: RawConversation): Conversation {
@@ -62,6 +74,7 @@ function mapConversation(raw: RawConversation): Conversation {
     assigneeId: raw.assigneeId ?? null,
     assigneeName: raw.assigneeName ?? null,
     labels: Array.isArray(raw.labels) ? raw.labels : [],
+    aiHandoffAt: raw.aiHandoffAt ?? null,
   }
 }
 
@@ -244,7 +257,7 @@ export function useWhatsappConversations() {
         return prev.filter((c) => c.id !== updated.id)
       }
       const next = prev.some((c) => c.id === updated.id)
-        ? prev.map((c) => (c.id === updated.id ? updated : c))
+        ? prev.map((c) => (c.id === updated.id ? keepHandoff(updated, msg.conversation, c) : c))
         : [updated, ...prev]
       return next.sort((a, b) => b.lastMessageAt.getTime() - a.lastMessageAt.getTime())
     })
@@ -256,7 +269,7 @@ export function useWhatsappConversations() {
       const updated = mapConversation(raw)
       if (contextRef.current && updated.phoneNumberId !== contextRef.current.phoneNumberId) return
       setConversations((prev) =>
-        prev.map((c) => (c.id === updated.id ? updated : c)),
+        prev.map((c) => (c.id === updated.id ? keepHandoff(updated, raw, c) : c)),
       )
     }
     conversationSubscribers.add(apply)

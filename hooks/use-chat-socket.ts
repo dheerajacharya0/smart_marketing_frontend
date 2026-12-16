@@ -17,6 +17,10 @@ export type ChatSocketMessage =
       phoneNumberId?: string
       flowId?: string
       flowName?: string
+      /** "ai_auto_reply" for the AI's handoff; absent for a chatbot flow. */
+      source?: string
+      /** Server time of the AI's handoff (ISO). */
+      at?: string
       variables?: Record<string, string>
     }
 

@@ -66,9 +66,11 @@ import { TemplateMessagePreview } from "@/components/template-message-preview"
 import { NoApprovedTemplates } from "@/components/no-approved-templates"
 import { toast } from "react-hot-toast"
 import { handleFacebookError } from "@/services/facebook-error-handler"
-import { useWhatsappConversations } from "@/hooks/use-whatsapp-conversations"
+import { publishConversationUpdate, useWhatsappConversations } from "@/hooks/use-whatsapp-conversations"
 import { useChatMessages, type ConversationMessage } from "@/hooks/use-chat-messages"
 import { useFlowHandoffs } from "@/hooks/use-flow-handoffs"
+import { AiPausedBanner } from "@/components/chat/ai-paused-banner"
+import { AI_HANDOFF_PAUSE_MS, aiPausedUntil } from "@/lib/ai-auto-reply"
 import { Badge } from "@/components/ui/badge"
 import { X, Bot, StickyNote, IndianRupee } from "lucide-react"
 import { PaymentRequestDialog, type PaymentRequestInput } from "@/components/chat/payment-request-dialog"
@@ -141,6 +143,11 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
 
   const { handoffFor, dismiss: dismissHandoff } = useFlowHandoffs(context?.accountId ?? null)
   const handoff = handoffFor(chatId)
+  const isAiHandoff = handoff?.ai === true
+  // The latest handoff each chat was resumed from: a handoff after it (realtime,
+  // or a refetched row) shows the banner again. Handoff times, not this
+  // browser's clock, so a skewed clock can't bring back the banner just resumed.
+  const [aiResumedAt, setAiResumedAt] = useState<Record<string, number>>({})
 
   // Every status: past messages render from these. Only approved ones can be
   // sent, so the picker uses `approvedTemplates`.
@@ -193,6 +200,21 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
     const id = setInterval(() => setNow(Date.now()), 60_000)
     return () => clearInterval(id)
   }, [sessionWindow?.open, sessionWindow?.expiresAt])
+
+  const aiPausedTill = aiPausedUntil(
+    [conversation?.aiHandoffAt, isAiHandoff ? handoff?.at : null],
+    now,
+    aiResumedAt[chatId],
+  )
+  // `now` only ticks while the session window counts down, so wake once when
+  // the pause runs out or the banner would outlive it.
+  const aiPausedTillMs = aiPausedTill?.getTime()
+  useEffect(() => {
+    if (aiPausedTillMs === undefined) return
+    const ms = Math.min(aiPausedTillMs - Date.now() + 1000, 2 ** 31 - 1)
+    const id = setTimeout(() => setNow(Date.now()), Math.max(ms, 0))
+    return () => clearTimeout(id)
+  }, [aiPausedTillMs])
 
   /** "3h 12m" / "18m" left, or null once it has run out. */
   const windowRemaining = (() => {
@@ -588,8 +610,22 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
         )}
       </div>
 
-      {/* Flow handoff banner */}
-      {handoff && (
+      {aiPausedTill && context && (
+        <AiPausedBanner
+          conversationId={chatId}
+          accountId={context.accountId}
+          pausedUntil={aiPausedTill}
+          onResumed={(updated) => {
+            const resumedFrom = aiPausedTill.getTime() - AI_HANDOFF_PAUSE_MS
+            setAiResumedAt((prev) => ({ ...prev, [chatId]: resumedFrom }))
+            dismissHandoff(chatId)
+            if (updated?.id) publishConversationUpdate(updated)
+          }}
+        />
+      )}
+
+      {/* Flow handoff banner. An AI handoff has its own banner above. */}
+      {handoff && !isAiHandoff && (
         <div className="flex items-start gap-3 border-b bg-warning-soft p-3 text-warning">
           <Bot className="h-5 w-5 shrink-0 mt-0.5" />
           <div className="flex-1 space-y-1">

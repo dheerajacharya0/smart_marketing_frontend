@@ -67,3 +67,30 @@ export function hoursIssue(rows: DayRow[]): string | null {
   }
   return null
 }
+
+/** How long the AI stays out of a chat after handing it over (backend HANDOFF_QUIET_MS). */
+export const AI_HANDOFF_PAUSE_MS = 24 * 60 * 60 * 1000
+
+/**
+ * When the AI's pause on a chat ends, or null if it isn't paused.
+ *
+ * `handoffs` are every handoff time we know of: the conversation row's
+ * `aiHandoffAt`, and a realtime handoff that arrived after the row was loaded.
+ * A handoff at or before `resumedAt` (this tab resumed the AI) doesn't count.
+ */
+export function aiPausedUntil(
+  handoffs: Array<string | Date | null | undefined>,
+  now: number,
+  resumedAt?: number,
+): Date | null {
+  let latest = -Infinity
+  for (const h of handoffs) {
+    if (!h) continue
+    const t = new Date(h).getTime()
+    if (Number.isFinite(t) && t > latest) latest = t
+  }
+  if (!Number.isFinite(latest)) return null
+  if (resumedAt !== undefined && latest <= resumedAt) return null
+  const until = latest + AI_HANDOFF_PAUSE_MS
+  return until > now ? new Date(until) : null
+}
