@@ -28,6 +28,7 @@ import {
 } from "@/lib/ai-auto-reply"
 import { saveAiAutoReply, type AiAutoReplySettings } from "@/services/api"
 import { AiKnowledgeSources } from "./ai-knowledge-sources"
+import { AiTestChat } from "./ai-test-chat"
 
 interface Props {
   accountId: string
@@ -263,6 +264,27 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
             Save
           </Button>
         </div>
+
+        {settings.planAllows && (
+          <div className="border-t pt-5">
+            <AiTestChat
+              accountId={accountId}
+              phoneNumberId={phoneNumberId}
+              businessInfo={businessInfo}
+              timeZone={timeZone}
+              hours={issue ? undefined : fromDayRows(rows)}
+              handoffMessage={handoffMessage}
+              aiOn={settings.enabled}
+              blocked={
+                tooLong
+                  ? `Shorten the business info to ${MAX_BUSINESS_INFO_CHARS.toLocaleString("en-IN")} characters to try it.`
+                  : !businessInfo.trim() && !hasSources
+                    ? "Write some business info, or add a website or PDF, to try it."
+                    : null
+              }
+            />
+          </div>
+        )}
       </CardContent>
     </Card>
   )

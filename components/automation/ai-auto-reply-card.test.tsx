@@ -18,6 +18,7 @@ const api = vi.hoisted(() => {
     ApiError,
     HOURS_WEEKDAYS: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const,
     saveAiAutoReply: vi.fn(),
+    testAiAutoReply: vi.fn(),
   }
 })
 vi.mock("@/services/api", () => api)
@@ -128,6 +129,29 @@ describe("AiAutoReplyCard", () => {
     )
     expect(screen.getByText("Menu.pdf")).toBeTruthy()
     expect((screen.getByLabelText("Business info") as HTMLTextAreaElement).value).toBe("Typed, not saved")
+  })
+
+  it("tries the AI with the unsaved form, and not on Starter", async () => {
+    query.current = { data: settings }
+    api.testAiAutoReply.mockResolvedValue({ action: "reply", text: "Yes, we do.", aiAnswersNow: true })
+    renderCard()
+    // Nothing to answer from yet.
+    expect(screen.getByText("Write some business info, or add a website or PDF, to try it.")).toBeTruthy()
+    fireEvent.change(screen.getByLabelText("Business info"), { target: { value: "Typed, not saved" } })
+    fireEvent.change(screen.getByLabelText("Monday closes"), { target: { value: "08:00" } })
+    fireEvent.change(screen.getByLabelText("Try it as a customer"), { target: { value: "Open now?" } })
+    fireEvent.click(screen.getByRole("button", { name: "Send test message" }))
+    await waitFor(() => expect(screen.getByText("Yes, we do.")).toBeTruthy())
+    const [, , input] = api.testAiAutoReply.mock.calls[0]
+    expect(input).toMatchObject({ businessInfo: "Typed, not saved", messages: [{ from: "customer", text: "Open now?" }] })
+    // The hours in the form aren't valid: the saved ones are used.
+    expect(input).not.toHaveProperty("hours")
+    expect(api.saveAiAutoReply).not.toHaveBeenCalled()
+
+    cleanup()
+    query.current = { data: { ...settings, planAllows: false, businessInfo: "x" } }
+    renderCard()
+    expect(screen.queryByLabelText("Try it as a customer")).toBeNull()
   })
 
   it("blocks a closing time before the opening time", () => {

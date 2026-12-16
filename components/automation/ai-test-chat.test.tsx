@@ -1,0 +1,166 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+
+/** The test chat on the AI auto-reply card, API mocked. */
+
+const api = vi.hoisted(() => {
+  class ApiError extends Error {
+    constructor(
+      message: string,
+      public status: number,
+    ) {
+      super(message)
+    }
+  }
+  return { ApiError, testAiAutoReply: vi.fn() }
+})
+vi.mock("@/services/api", () => api)
+const toastActionError = vi.hoisted(() => vi.fn())
+vi.mock("@/lib/plan-limit-toast", () => ({ toastActionError }))
+
+import { AiTestChat } from "./ai-test-chat"
+
+const day = [{ start: "09:00", end: "18:00" }]
+const hours = { mon: day, tue: day, wed: day, thu: day, fri: day, sat: day, sun: [] }
+
+function renderChat(props: Partial<Parameters<typeof AiTestChat>[0]> = {}) {
+  render(
+    <AiTestChat
+      accountId="acc"
+      phoneNumberId="pn1"
+      businessInfo="We sell sarees"
+      timeZone="Asia/Kolkata"
+      hours={hours}
+      handoffMessage=""
+      {...props}
+    />,
+  )
+}
+
+const box = () => screen.getByLabelText("Try it as a customer") as HTMLInputElement
+const ask = (text: string) => {
+  fireEvent.change(box(), { target: { value: text } })
+  fireEvent.click(screen.getByRole("button", { name: "Send test message" }))
+}
+
+afterEach(() => {
+  cleanup()
+  vi.clearAllMocks()
+})
+
+describe("AiTestChat", () => {
+  it("sends the chat so far with the form values and shows the reply", async () => {
+    api.testAiAutoReply
+      .mockResolvedValueOnce({ action: "reply", text: "Hello! How can we help?", aiAnswersNow: true })
+      .mockResolvedValueOnce({ action: "reply", text: "Yes, to Pune too.", aiAnswersNow: true })
+    renderChat()
+    ask("Hi")
+    await waitFor(() => expect(screen.getByText("Hello! How can we help?")).toBeTruthy())
+    expect(box().value).toBe("")
+    // The box was disabled while waiting: it gets the focus back for the next message.
+    await waitFor(() => expect(document.activeElement).toBe(box()))
+    ask("Do you deliver to Pune?")
+    await waitFor(() => expect(screen.getByText("Yes, to Pune too.")).toBeTruthy())
+    const [phoneNumberId, accountId, input] = api.testAiAutoReply.mock.calls[1]
+    expect(phoneNumberId).toBe("pn1")
+    expect(accountId).toBe("acc")
+    expect(input).toEqual({
+      messages: [
+        { from: "customer", text: "Hi" },
+        { from: "business", text: "Hello! How can we help?" },
+        { from: "customer", text: "Do you deliver to Pune?" },
+      ],
+      businessInfo: "We sell sarees",
+      timeZone: "Asia/Kolkata",
+      hours,
+      handoffMessage: "",
+    })
+    expect(screen.getAllByText("AI reply")).toHaveLength(2)
+  })
+
+  it("marks a handoff and says when the AI wouldn't answer real customers now", async () => {
+    api.testAiAutoReply.mockResolvedValue({
+      action: "handoff",
+      text: "A member of our team will get back to you.",
+      aiAnswersNow: false,
+    })
+    renderChat()
+    ask("I want a refund")
+    await waitFor(() => expect(screen.getByText(/Handed to your team/)).toBeTruthy())
+    expect(screen.getByText("A member of our team will get back to you.")).toBeTruthy()
+    expect(screen.getByText(/within your business hours now/)).toBeTruthy()
+  })
+
+  it("puts the message back when the AI couldn't answer", async () => {
+    const err = new Error("The AI couldn't answer just now. Try again in a minute.")
+    api.testAiAutoReply.mockRejectedValue(err)
+    renderChat()
+    ask("Hello?")
+    await waitFor(() => expect(toastActionError).toHaveBeenCalledWith(err, "Couldn't get an answer from the AI"))
+    expect(box().value).toBe("Hello?")
+    expect(screen.queryByText("Hello?", { selector: "p" })).toBeNull()
+  })
+
+  it("leaves the hours out when the form's aren't valid, and clears the chat", async () => {
+    api.testAiAutoReply.mockResolvedValue({ action: "reply", text: "Hi!", aiAnswersNow: true })
+    renderChat({ hours: undefined })
+    ask("Hi")
+    await waitFor(() => expect(screen.getByText("Hi!")).toBeTruthy())
+    expect(api.testAiAutoReply.mock.calls[0][2]).not.toHaveProperty("hours")
+    fireEvent.click(screen.getByRole("button", { name: "Clear chat" }))
+    expect(screen.queryByText("Hi!")).toBeNull()
+  })
+
+  it("says customers get none of it while the AI is switched off", async () => {
+    api.testAiAutoReply.mockResolvedValue({ action: "reply", text: "Hi!", aiAnswersNow: false })
+    renderChat({ aiOn: false })
+    expect(screen.queryByText(/AI auto-reply is off/)).toBeNull()
+    ask("Hi")
+    await waitFor(() => expect(screen.getByText(/AI auto-reply is off/)).toBeTruthy())
+    // One note at a time: off says more than "within your hours".
+    expect(screen.queryByText(/within your business hours now/)).toBeNull()
+  })
+
+  it("words the per-minute limit plainly, and keeps the daily cap's own message", async () => {
+    const { ApiError } = api
+    api.testAiAutoReply.mockRejectedValueOnce(new ApiError("ThrottlerException: Too Many Requests", 429))
+    renderChat()
+    ask("Hi")
+    await waitFor(() => expect(toastActionError).toHaveBeenCalled())
+    expect((toastActionError.mock.calls[0][0] as Error).message).toMatch(/Wait a minute and send it again/)
+    const daily = new ApiError("You've used all 100 test messages for the last 24 hours. Try again in a few hours.", 429)
+    api.testAiAutoReply.mockRejectedValueOnce(daily)
+    fireEvent.click(screen.getByRole("button", { name: "Send test message" }))
+    await waitFor(() => expect(toastActionError).toHaveBeenCalledTimes(2))
+    expect(toastActionError.mock.calls[1][0]).toBe(daily)
+  })
+
+  it("sends once when Enter is pressed twice quickly", async () => {
+    let answer: (v: unknown) => void = () => {}
+    api.testAiAutoReply.mockReturnValue(new Promise((r) => (answer = r)))
+    renderChat()
+    fireEvent.change(box(), { target: { value: "Hi" } })
+    const form = box().closest("form")!
+    fireEvent.submit(form)
+    fireEvent.submit(form)
+    expect(api.testAiAutoReply).toHaveBeenCalledTimes(1)
+    answer({ action: "reply", text: "Hello", aiAnswersNow: true })
+    await waitFor(() => expect(screen.getByText("Hello")).toBeTruthy())
+  })
+
+  it("gives the box its focus back when the first message fails", async () => {
+    api.testAiAutoReply.mockRejectedValueOnce(new Error("down"))
+    renderChat()
+    ask("Hi")
+    await waitFor(() => expect(box().value).toBe("Hi"))
+    await waitFor(() => expect(document.activeElement).toBe(box()))
+  })
+
+  it("can't send while there is nothing to answer from", () => {
+    renderChat({ blocked: "Add your business info, a website or a PDF first." })
+    expect(box().disabled).toBe(true)
+    expect(screen.getByText("Add your business info, a website or a PDF first.")).toBeTruthy()
+    expect(api.testAiAutoReply).not.toHaveBeenCalled()
+  })
+})

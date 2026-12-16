@@ -2266,6 +2266,37 @@ export async function removeAiKnowledgeSource(
   })
 }
 
+export interface AiTestMessage {
+  from: "customer" | "business"
+  text: string
+}
+
+export interface AiTestReply {
+  /** "handoff": the AI would hand the chat to the team. */
+  action: "reply" | "handoff"
+  /** What the customer would get: the reply, or the handoff message. */
+  text: string
+  /** Whether a real customer writing now would get the AI at all. */
+  aiAnswersNow: boolean
+}
+
+/**
+ * What the AI would answer this chat, from the form's values (saved or not)
+ * and the saved websites and PDFs. Nothing is sent to WhatsApp.
+ */
+export async function testAiAutoReply(
+  phoneNumberId: string,
+  accountId: string,
+  input: Omit<AiAutoReplyInput, "enabled"> & { messages: AiTestMessage[] },
+): Promise<AiTestReply> {
+  return apiRequest<AiTestReply>(AI_AUTO_REPLY_ENDPOINTS.TEST(phoneNumberId), {
+    method: "POST",
+    body: JSON.stringify({ accountId, ...input }),
+    // The backend gives the model up to 25s, and may try a second one.
+    timeoutMs: 60_000,
+  })
+}
+
 export async function unassignConversation(
   conversationId: string,
   accountId: string
