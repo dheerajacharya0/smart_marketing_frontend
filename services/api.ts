@@ -2307,6 +2307,11 @@ export interface AiTestReply {
   aiAnswersNow: boolean
   /** Inside business hours: minutes a real customer would wait for the team first. */
   waitMinutes?: number | null
+  /**
+   * The AI wrote an answer, but it had a number, link or email address your
+   * info doesn't, so it handed over instead. Missing from an older backend.
+   */
+  heldBack?: { kind: "number" | "link" | "email"; value: string } | null
 }
 
 /**
