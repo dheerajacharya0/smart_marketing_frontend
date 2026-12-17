@@ -17,6 +17,8 @@ const CONTEXT_MESSAGES = 20
 interface ChatEntry extends AiTestMessage {
   /** Set on the AI's answer when it handed the chat to the team. */
   handoff?: boolean
+  /** What the AI's own answer had that the business info doesn't. */
+  heldBack?: string
 }
 
 interface Props {
@@ -97,7 +99,15 @@ export function AiTestChat({
         handoffMessage,
         ...(duringHoursWaitMinutes !== undefined ? { duringHoursWaitMinutes } : {}),
       })
-      setChat([...next, { from: "business", text: answer.text, handoff: answer.action === "handoff" }])
+      setChat([
+        ...next,
+        {
+          from: "business",
+          text: answer.text,
+          handoff: answer.action === "handoff",
+          heldBack: answer.heldBack?.value,
+        },
+      ])
       setAnswersNow(answer.aiAnswersNow)
       setWaitNow(answer.waitMinutes ?? null)
     } catch (err) {
@@ -160,6 +170,12 @@ export function AiTestChat({
                 <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-lg bg-primary/10 px-3 py-2 text-sm">
                   {entry.text}
                 </p>
+                {entry.heldBack && (
+                  <span className="max-w-[85%] text-right text-xs text-muted-foreground">
+                    The AI&apos;s answer had &ldquo;{entry.heldBack}&rdquo;, which isn&apos;t in your business info,
+                    websites or PDFs, so it handed over instead. If it&apos;s right, add it there.
+                  </span>
+                )}
                 <span className="flex items-center gap-1 text-xs text-muted-foreground">
                   {entry.handoff ? (
                     <>

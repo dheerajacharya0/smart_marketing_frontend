@@ -200,7 +200,7 @@ describe("AiAutoReplyCard", () => {
     renderCard()
     expect(screen.getByText("Reply with AI")).toBeTruthy()
     expect(screen.getByLabelText("During business hours").textContent).toBe("Reply if no one answers in 10 min")
-    expect(screen.getByText(/If nobody from your team replies within 10 minutes/)).toBeTruthy()
+    expect(screen.getByText(/If nobody from your team replies to a message within 10 minutes/)).toBeTruthy()
     expect(screen.getByText(/During business hours, the AI sends: “We'll get back to you shortly.”/)).toBeTruthy()
     fireEvent.change(screen.getByLabelText("Message when the AI hands over"), { target: { value: "We'll call you." } })
     expect(screen.getByText("Also sent during business hours, so word it to fit both.")).toBeTruthy()

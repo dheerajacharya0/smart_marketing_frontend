@@ -112,6 +112,27 @@ describe("AiTestChat", () => {
     expect(screen.queryByText("Hi!")).toBeNull()
   })
 
+  it("says which value the AI couldn't back up when it held its answer back", async () => {
+    api.testAiAutoReply.mockResolvedValue({
+      action: "handoff",
+      text: "We'll get back to you.",
+      aiAnswersNow: true,
+      heldBack: { kind: "number", value: "1299" },
+    })
+    renderChat()
+    ask("Price?")
+    await waitFor(() => expect(screen.getByText(/The AI's answer had “1299”/)).toBeTruthy())
+    expect(screen.getByText(/Handed to your team/)).toBeTruthy()
+  })
+
+  it("adds no held-back note to a plain handoff or an older backend's answer", async () => {
+    api.testAiAutoReply.mockResolvedValue({ action: "handoff", text: "We'll get back to you.", aiAnswersNow: true })
+    renderChat()
+    ask("Refund?")
+    await waitFor(() => expect(screen.getByText(/Handed to your team/)).toBeTruthy())
+    expect(screen.queryByText(/The AI's answer had/)).toBeNull()
+  })
+
   it("sends the wait and says a real customer waits for the team first", async () => {
     api.testAiAutoReply.mockResolvedValue({ action: "reply", text: "Hi!", aiAnswersNow: true, waitMinutes: 10 })
     renderChat({ duringHoursWaitMinutes: 10 })

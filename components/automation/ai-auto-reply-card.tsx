@@ -103,8 +103,9 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
         Outside your business hours (and during them too, if you choose), AI answers customers using only the
         business info, websites and PDFs you add here. Anything it
         can&apos;t answer, it tells the customer your team will reply, and marks the chat{" "}
-        <span className="font-medium">needs-human</span>. It stays out of chats assigned to someone or answered by
-        your automation rules and chatbots.
+        <span className="font-medium">needs-human</span>. It stays out of chats assigned to someone (assign a chat
+        to yourself to keep the AI out while you handle it) and messages answered by your automation rules and
+        chatbots.
       </CardDescription>
     </CardHeader>
   )
@@ -293,8 +294,8 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
                 : wait === null
                   ? "The AI stays out while your team is in."
                   : wait === 0
-                    ? "The AI answers every new message straight away, unless the chat is assigned to someone or your team replied to it in the last 6 hours."
-                    : `If nobody from your team replies within ${wait} minutes, the AI answers. It stays out of chats assigned to someone or that your team replied to in the last 6 hours.`}
+                    ? "The AI answers every new message straight away, unless the chat is assigned to someone."
+                    : `If nobody from your team replies to a message within ${wait} minutes, the AI answers it. It stays out of chats assigned to someone.`}
             </p>
           </div>
         )}
