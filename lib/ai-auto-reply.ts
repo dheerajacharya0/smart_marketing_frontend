@@ -138,3 +138,20 @@ export function describeSource(
   }
   return parts.join(" · ")
 }
+
+/** What the AI does inside business hours, for the select on the card. */
+export function duringHoursLabel(minutes: number | null): string {
+  if (minutes === null) return "Don't reply: my team answers"
+  if (minutes === 0) return "Reply right away"
+  return `Reply if no one answers in ${minutes} min`
+}
+
+/** The select's value for a wait: "off" for none, else the minutes. */
+export function waitToValue(minutes: number | null): string {
+  return minutes === null ? "off" : String(minutes)
+}
+
+export function valueToWait(value: string): number | null {
+  // Number("") is 0: only digits count as a wait.
+  return /^\d+$/.test(value) ? Number(value) : null
+}

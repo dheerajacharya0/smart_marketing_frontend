@@ -112,6 +112,24 @@ describe("AiTestChat", () => {
     expect(screen.queryByText("Hi!")).toBeNull()
   })
 
+  it("sends the wait and says a real customer waits for the team first", async () => {
+    api.testAiAutoReply.mockResolvedValue({ action: "reply", text: "Hi!", aiAnswersNow: true, waitMinutes: 10 })
+    renderChat({ duringHoursWaitMinutes: 10 })
+    ask("Hi")
+    await waitFor(() => expect(screen.getByText(/doesn't reply within 10 minutes/)).toBeTruthy())
+    expect(api.testAiAutoReply.mock.calls[0][2]).toMatchObject({ duringHoursWaitMinutes: 10 })
+    fireEvent.click(screen.getByRole("button", { name: "Clear chat" }))
+    expect(screen.queryByText(/doesn't reply within/)).toBeNull()
+  })
+
+  it("adds no wait note when the AI answers right away or outside hours", async () => {
+    api.testAiAutoReply.mockResolvedValue({ action: "reply", text: "Hi!", aiAnswersNow: true, waitMinutes: 0 })
+    renderChat({ duringHoursWaitMinutes: 0 })
+    ask("Hi")
+    await waitFor(() => expect(screen.getByText("Hi!")).toBeTruthy())
+    expect(screen.queryByText(/within your business hours now/)).toBeNull()
+  })
+
   it("says customers get none of it while the AI is switched off", async () => {
     api.testAiAutoReply.mockResolvedValue({ action: "reply", text: "Hi!", aiAnswersNow: false })
     renderChat({ aiOn: false })

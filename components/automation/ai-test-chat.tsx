@@ -28,6 +28,8 @@ interface Props {
   /** Left out while the hours in the form aren't valid: the saved ones are used. */
   hours?: WeeklyHours
   handoffMessage: string
+  /** The form's wait during business hours; left out for an older backend. */
+  duringHoursWaitMinutes?: number | null
   /** Why the test can't run yet, shown instead of sending. */
   blocked?: string | null
   /** Whether the AI is switched on (saved): off, customers get none of this. */
@@ -46,6 +48,7 @@ export function AiTestChat({
   timeZone,
   hours,
   handoffMessage,
+  duringHoursWaitMinutes,
   blocked,
   aiOn = true,
 }: Props) {
@@ -53,6 +56,7 @@ export function AiTestChat({
   const [text, setText] = useState("")
   const [asking, setAsking] = useState(false)
   const [answersNow, setAnswersNow] = useState<boolean | null>(null)
+  const [waitNow, setWaitNow] = useState<number | null>(null)
   const log = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
   // Set synchronously, so a second Enter before the re-render can't send twice.
@@ -91,9 +95,11 @@ export function AiTestChat({
         timeZone,
         ...(hours ? { hours } : {}),
         handoffMessage,
+        ...(duringHoursWaitMinutes !== undefined ? { duringHoursWaitMinutes } : {}),
       })
       setChat([...next, { from: "business", text: answer.text, handoff: answer.action === "handoff" }])
       setAnswersNow(answer.aiAnswersNow)
+      setWaitNow(answer.waitMinutes ?? null)
     } catch (err) {
       // Put the message back to send again.
       setChat(chat)
@@ -123,6 +129,7 @@ export function AiTestChat({
             onClick={() => {
               setChat([])
               setAnswersNow(null)
+              setWaitNow(null)
             }}
           >
             Clear chat
@@ -197,10 +204,17 @@ export function AiTestChat({
         <p className="text-xs text-muted-foreground">
           AI auto-reply is off, so customers don&apos;t get these answers until you switch it on and save.
         </p>
+      ) : answersNow === false ? (
+        <p className="text-xs text-muted-foreground">
+          It&apos;s within your business hours now, so a real customer writing now gets your team, not the AI.
+        </p>
       ) : (
-        answersNow === false && (
+        answersNow === true &&
+        waitNow !== null &&
+        waitNow > 0 && (
           <p className="text-xs text-muted-foreground">
-            It&apos;s within your business hours now, so a real customer writing now gets your team, not the AI.
+            It&apos;s within your business hours now, so a real customer writing now gets this only if your team
+            doesn&apos;t reply within {waitNow} minutes.
           </p>
         )
       )}
