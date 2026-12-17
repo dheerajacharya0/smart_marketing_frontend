@@ -61,7 +61,7 @@ export function AiUsageSummary({ usage }: { usage: AiAutoReplyUsage }) {
       </p>
       {full && (
         <p className="text-xs text-destructive">
-          Limit reached. Until {resets}, customers&apos; messages outside business hours wait for your team.{" "}
+          Limit reached. Until {resets}, customers&apos; messages wait for your team.{" "}
           <Link href="/dashboard/settings/plan" className="font-medium underline-offset-4 hover:underline">
             See plans
           </Link>

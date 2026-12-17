@@ -1,6 +1,33 @@
 import { describe, expect, it } from "vitest"
-import { aiPausedUntil, describeSource, displayAddress, fromDayRows, hoursIssue, toDayRows } from "./ai-auto-reply"
+import {
+  aiPausedUntil,
+  describeSource,
+  displayAddress,
+  duringHoursLabel,
+  fromDayRows,
+  hoursIssue,
+  toDayRows,
+  valueToWait,
+  waitToValue,
+} from "./ai-auto-reply"
 import type { WeeklyHours } from "@/services/api"
+
+describe("during business hours", () => {
+  it("labels each choice", () => {
+    expect(duringHoursLabel(null)).toBe("Don't reply: my team answers")
+    expect(duringHoursLabel(0)).toBe("Reply right away")
+    expect(duringHoursLabel(10)).toBe("Reply if no one answers in 10 min")
+  })
+
+  it("round-trips the select value, and reads junk as off", () => {
+    for (const wait of [null, 0, 5, 30]) expect(valueToWait(waitToValue(wait))).toBe(wait)
+    expect(waitToValue(null)).toBe("off")
+    expect(valueToWait("")).toBeNull()
+    expect(valueToWait("abc")).toBeNull()
+    expect(valueToWait("-5")).toBeNull()
+    expect(valueToWait("1.5")).toBeNull()
+  })
+})
 
 const hours: WeeklyHours = {
   mon: [{ start: "09:00", end: "18:00" }],

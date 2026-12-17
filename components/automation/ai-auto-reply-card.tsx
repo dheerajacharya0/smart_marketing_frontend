@@ -21,9 +21,12 @@ import {
   COMMON_TIME_ZONES,
   DAY_LABELS,
   MAX_BUSINESS_INFO_CHARS,
+  duringHoursLabel,
   fromDayRows,
   hoursIssue,
   toDayRows,
+  valueToWait,
+  waitToValue,
   type DayRow,
 } from "@/lib/ai-auto-reply"
 import { saveAiAutoReply, type AiAutoReplySettings } from "@/services/api"
@@ -39,8 +42,9 @@ interface Props {
 }
 
 /**
- * AI auto-reply for one number: outside business hours, the AI answers from
- * the owner's business info and hands anything else to the team. Owners and
+ * AI auto-reply for one number: outside business hours (and inside them, after
+ * a wait for the team, when the owner chooses), the AI answers from the
+ * owner's business info and hands anything else to the team. Owners and
  * admins only; an agent gets a 403 and sees nothing.
  */
 export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props) {
@@ -52,6 +56,7 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
   const [timeZone, setTimeZone] = useState("Asia/Kolkata")
   const [rows, setRows] = useState<DayRow[]>([])
   const [handoffMessage, setHandoffMessage] = useState("")
+  const [wait, setWait] = useState<number | null>(null)
   const [saving, setSaving] = useState(false)
   const [formFrom, setFormFrom] = useState<string | null>(null)
 
@@ -61,7 +66,15 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
   // throw away what is typed in the form and not saved yet.
   const s = query.data
   const savedForm = s
-    ? JSON.stringify([s.phoneNumberId, s.enabled, s.businessInfo, s.timeZone, s.hours, s.handoffMessage])
+    ? JSON.stringify([
+        s.phoneNumberId,
+        s.enabled,
+        s.businessInfo,
+        s.timeZone,
+        s.hours,
+        s.handoffMessage,
+        s.duringHoursWaitMinutes ?? null,
+      ])
     : null
   if (s && savedForm !== formFrom) {
     setFormFrom(savedForm)
@@ -70,6 +83,7 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
     setTimeZone(s.timeZone)
     setRows(toDayRows(s.hours))
     setHandoffMessage(s.handoffMessage)
+    setWait(s.duringHoursWaitMinutes ?? null)
   }
 
   const zones = useMemo(
@@ -86,8 +100,8 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
         AI auto-reply{numberLabel ? ` · ${numberLabel}` : ""}
       </CardTitle>
       <CardDescription>
-        Outside your business hours, AI answers customers using only the business info, websites and PDFs you add
-        here. Anything it
+        Outside your business hours (and during them too, if you choose), AI answers customers using only the
+        business info, websites and PDFs you add here. Anything it
         can&apos;t answer, it tells the customer your team will reply, and marks the chat{" "}
         <span className="font-medium">needs-human</span>. It stays out of chats assigned to someone or answered by
         your automation rules and chatbots.
@@ -126,6 +140,10 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
   const tooLong = businessInfo.length > MAX_BUSINESS_INFO_CHARS
   const hasSources = (settings.sources ?? []).length > 0
   const needsInfo = enabled && !businessInfo.trim() && !hasSources
+  // An older backend doesn't know the setting: leave it out of the form.
+  const waitOptions = settings.duringHoursWaitOptions
+  const waitShown = waitOptions !== undefined
+  const waitValues = waitOptions && wait !== null && !waitOptions.includes(wait) ? [...waitOptions, wait] : waitOptions
 
   const updateRow = (index: number, patch: Partial<DayRow>) =>
     setRows((prev) => prev.map((row, i) => (i === index ? { ...row, ...patch } : row)))
@@ -140,6 +158,7 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
         timeZone,
         hours: fromDayRows(rows),
         handoffMessage,
+        ...(waitShown ? { duringHoursWaitMinutes: wait } : {}),
       })
       queryClient.setQueryData(queryKeys.aiAutoReply(accountId, phoneNumberId), saved)
       toast.success(saved.enabled ? "AI auto-reply is on" : "AI auto-reply settings saved")
@@ -170,7 +189,9 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
             onCheckedChange={setEnabled}
             disabled={!settings.planAllows && !enabled}
           />
-          <Label htmlFor={`ai-auto-reply-${phoneNumberId}`}>Reply with AI outside business hours</Label>
+          <Label htmlFor={`ai-auto-reply-${phoneNumberId}`}>
+            {wait === null ? "Reply with AI outside business hours" : "Reply with AI"}
+          </Label>
         </div>
 
         {settings.planAllows && settings.usage && <AiUsageSummary usage={settings.usage} />}
@@ -250,6 +271,34 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
           {issue && <p className="text-xs text-destructive">{issue}</p>}
         </div>
 
+        {waitShown && (
+          <div className="space-y-2">
+            <Label htmlFor={`ai-during-hours-${phoneNumberId}`}>During business hours</Label>
+            <Select value={waitToValue(wait)} onValueChange={(v) => setWait(valueToWait(v))}>
+              <SelectTrigger id={`ai-during-hours-${phoneNumberId}`} className="h-9 w-full sm:w-[300px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="off">{duringHoursLabel(null)}</SelectItem>
+                {(waitValues ?? []).map((minutes) => (
+                  <SelectItem key={minutes} value={waitToValue(minutes)}>
+                    {duringHoursLabel(minutes)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              {!rows.some((row) => row.open)
+                ? "Every day is closed above, so the AI already answers all the time."
+                : wait === null
+                  ? "The AI stays out while your team is in."
+                  : wait === 0
+                    ? "The AI answers every new message straight away, unless the chat is assigned to someone or your team replied to it in the last 6 hours."
+                    : `If nobody from your team replies within ${wait} minutes, the AI answers. It stays out of chats assigned to someone or that your team replied to in the last 6 hours.`}
+            </p>
+          </div>
+        )}
+
         <div className="space-y-2">
           <Label htmlFor={`ai-handoff-${phoneNumberId}`}>Message when the AI hands over</Label>
           <Input
@@ -259,6 +308,13 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
             onChange={(e) => setHandoffMessage(e.target.value)}
             placeholder={settings.defaultHandoffMessage}
           />
+          {waitShown && wait !== null && (
+            <p className="text-xs text-muted-foreground">
+              {handoffMessage.trim()
+                ? "Also sent during business hours, so word it to fit both."
+                : `During business hours, the AI sends: “${settings.defaultHandoffMessageDuringHours ?? settings.defaultHandoffMessage}”`}
+            </p>
+          )}
         </div>
 
         <div className="flex justify-end">
@@ -277,6 +333,7 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
               timeZone={timeZone}
               hours={issue ? undefined : fromDayRows(rows)}
               handoffMessage={handoffMessage}
+              duringHoursWaitMinutes={waitShown ? wait : undefined}
               aiOn={settings.enabled}
               blocked={
                 tooLong

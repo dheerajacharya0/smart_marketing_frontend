@@ -2163,6 +2163,15 @@ export interface AiAutoReplySettings {
   /** Empty means the default below is sent. */
   handoffMessage: string
   defaultHandoffMessage: string
+  /** The default sent inside business hours. Missing from an older backend. */
+  defaultHandoffMessageDuringHours?: string
+  /**
+   * Inside business hours, minutes the AI waits for the team before answering
+   * (0: right away); null: only outside business hours. Missing from an older backend.
+   */
+  duringHoursWaitMinutes?: number | null
+  /** The waits the backend accepts. Missing from an older backend. */
+  duringHoursWaitOptions?: number[]
   /** False on plans without AI auto-reply (Starter). */
   planAllows: boolean
   /** Websites and PDFs the AI also answers from. Missing from an older backend. */
@@ -2206,7 +2215,10 @@ export interface AiKnowledgeSource {
 }
 
 export type AiAutoReplyInput = Partial<
-  Pick<AiAutoReplySettings, "enabled" | "businessInfo" | "timeZone" | "hours" | "handoffMessage">
+  Pick<
+    AiAutoReplySettings,
+    "enabled" | "businessInfo" | "timeZone" | "hours" | "handoffMessage" | "duringHoursWaitMinutes"
+  >
 >
 
 /** Owners and admins only: an agent gets a 403. */
@@ -2293,6 +2305,8 @@ export interface AiTestReply {
   text: string
   /** Whether a real customer writing now would get the AI at all. */
   aiAnswersNow: boolean
+  /** Inside business hours: minutes a real customer would wait for the team first. */
+  waitMinutes?: number | null
 }
 
 /**

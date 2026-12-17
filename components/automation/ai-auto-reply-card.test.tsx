@@ -186,6 +186,67 @@ describe("AiAutoReplyCard", () => {
     expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(true)
   })
 
+  it("shows and saves the wait during business hours", async () => {
+    query.current = {
+      data: {
+        ...settings,
+        businessInfo: "Info",
+        duringHoursWaitMinutes: 10,
+        duringHoursWaitOptions: [0, 2, 5, 10, 15, 30],
+        defaultHandoffMessageDuringHours: "We'll get back to you shortly.",
+      },
+    }
+    api.saveAiAutoReply.mockResolvedValue({ ...settings, businessInfo: "Info" })
+    renderCard()
+    expect(screen.getByText("Reply with AI")).toBeTruthy()
+    expect(screen.getByLabelText("During business hours").textContent).toBe("Reply if no one answers in 10 min")
+    expect(screen.getByText(/If nobody from your team replies within 10 minutes/)).toBeTruthy()
+    expect(screen.getByText(/During business hours, the AI sends: “We'll get back to you shortly.”/)).toBeTruthy()
+    fireEvent.change(screen.getByLabelText("Message when the AI hands over"), { target: { value: "We'll call you." } })
+    expect(screen.getByText("Also sent during business hours, so word it to fit both.")).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(api.saveAiAutoReply).toHaveBeenCalled())
+    expect(api.saveAiAutoReply.mock.calls[0][2]).toMatchObject({ duringHoursWaitMinutes: 10 })
+  })
+
+  it("says the AI stays out during hours when off, and saves null", async () => {
+    query.current = {
+      data: { ...settings, businessInfo: "Info", duringHoursWaitMinutes: null, duringHoursWaitOptions: [0, 5] },
+    }
+    api.saveAiAutoReply.mockResolvedValue({ ...settings, businessInfo: "Info" })
+    renderCard()
+    expect(screen.getByText("Reply with AI outside business hours")).toBeTruthy()
+    expect(screen.getByText("The AI stays out while your team is in.")).toBeTruthy()
+    expect(screen.queryByText(/During business hours, the AI sends/)).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(api.saveAiAutoReply).toHaveBeenCalled())
+    expect(api.saveAiAutoReply.mock.calls[0][2]).toMatchObject({ duringHoursWaitMinutes: null })
+  })
+
+  it("says the wait changes nothing when every day is closed", () => {
+    const closed = { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] }
+    query.current = {
+      data: { ...settings, hours: closed, duringHoursWaitMinutes: 5, duringHoursWaitOptions: [0, 5] },
+    }
+    renderCard()
+    expect(screen.getByText("Every day is closed above, so the AI already answers all the time.")).toBeTruthy()
+  })
+
+  it("leaves the wait out for an older backend", async () => {
+    query.current = { data: { ...settings, businessInfo: "Info" } }
+    api.saveAiAutoReply.mockResolvedValue({ ...settings, businessInfo: "Info" })
+    api.testAiAutoReply.mockResolvedValue({ action: "reply", text: "Hi!", aiAnswersNow: true })
+    renderCard()
+    expect(screen.queryByLabelText("During business hours")).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(api.saveAiAutoReply).toHaveBeenCalled())
+    expect(api.saveAiAutoReply.mock.calls[0][2]).not.toHaveProperty("duringHoursWaitMinutes")
+    fireEvent.change(screen.getByLabelText("Try it as a customer"), { target: { value: "Hi" } })
+    fireEvent.click(screen.getByRole("button", { name: "Send test message" }))
+    await waitFor(() => expect(screen.getByText("Hi!")).toBeTruthy())
+    expect(api.testAiAutoReply.mock.calls[0][2]).not.toHaveProperty("duringHoursWaitMinutes")
+  })
+
   it("reports a failed save", async () => {
     query.current = { data: { ...settings, businessInfo: "Info" } }
     api.saveAiAutoReply.mockRejectedValue(new Error("boom"))
