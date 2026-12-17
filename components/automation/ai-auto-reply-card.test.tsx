@@ -72,6 +72,30 @@ describe("AiAutoReplyCard", () => {
     expect(screen.getByRole("switch").hasAttribute("disabled")).toBe(true)
   })
 
+  it("shows this month's AI usage", () => {
+    query.current = {
+      data: { ...settings, usage: { used: 120, limit: 1000, replies: 90, handoffs: 30, resetsOn: "2027-01-01" } },
+    }
+    renderCard()
+    expect(screen.getByText("120 of 1,000 AI messages used this month")).toBeTruthy()
+  })
+
+  it("shows no usage from an older backend or on a plan without AI auto-reply", () => {
+    query.current = { data: settings }
+    renderCard()
+    expect(screen.queryByTestId("ai-usage-summary")).toBeNull()
+    cleanup()
+    query.current = {
+      data: {
+        ...settings,
+        planAllows: false,
+        usage: { used: 0, limit: 0, replies: 0, handoffs: 0, resetsOn: "2027-01-01" },
+      },
+    }
+    renderCard()
+    expect(screen.queryByTestId("ai-usage-summary")).toBeNull()
+  })
+
   it("won't save switched on without business info", () => {
     query.current = { data: settings }
     renderCard()

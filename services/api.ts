@@ -2173,6 +2173,21 @@ export interface AiAutoReplySettings {
   /** Most characters kept from one website or PDF. */
   maxSourceChars?: number
   maxSources?: number
+  /** This month's AI messages; null on a plan without AI auto-reply, missing from an older backend. */
+  usage?: AiAutoReplyUsage | null
+}
+
+/** AI auto-reply messages this month. */
+export interface AiAutoReplyUsage {
+  /** All the account's numbers together, against the plan's monthly allowance. */
+  used: number
+  /** Null when the plan has no monthly cap. */
+  limit: number | null
+  /** This number: answers sent, and chats handed to the team. */
+  replies: number
+  handoffs: number
+  /** The day the count starts again, YYYY-MM-DD. */
+  resetsOn: string
 }
 
 /** A website or PDF whose text the AI answers from (the text itself isn't sent). */
