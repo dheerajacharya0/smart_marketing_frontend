@@ -29,6 +29,7 @@ import {
 import { saveAiAutoReply, type AiAutoReplySettings } from "@/services/api"
 import { AiKnowledgeSources } from "./ai-knowledge-sources"
 import { AiTestChat } from "./ai-test-chat"
+import { AiUsageSummary } from "./ai-usage-summary"
 
 interface Props {
   accountId: string
@@ -171,6 +172,8 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
           />
           <Label htmlFor={`ai-auto-reply-${phoneNumberId}`}>Reply with AI outside business hours</Label>
         </div>
+
+        {settings.planAllows && settings.usage && <AiUsageSummary usage={settings.usage} />}
 
         <div className="space-y-2">
           <Label htmlFor={`ai-business-info-${phoneNumberId}`}>Business info</Label>
