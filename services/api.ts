@@ -2212,6 +2212,8 @@ export interface AiKnowledgeSource {
   /** The text was cut to fit the limit. */
   truncated: boolean
   fetchedAt: string | null
+  /** Website photos the AI may send. Missing from an older backend. */
+  photos?: number
 }
 
 export type AiAutoReplyInput = Partial<
@@ -2312,6 +2314,8 @@ export interface AiTestReply {
    * info doesn't, so it handed over instead. Missing from an older backend.
    */
   heldBack?: { kind: "number" | "link" | "email"; value: string } | null
+  /** Website photos sent after the reply. Missing from an older backend. */
+  photos?: { url: string; alt: string }[]
 }
 
 /**

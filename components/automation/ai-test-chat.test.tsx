@@ -92,6 +92,36 @@ describe("AiTestChat", () => {
     expect(screen.getByText(/within your business hours now/)).toBeTruthy()
   })
 
+  it("shows the website photos the AI would send after its reply", async () => {
+    api.testAiAutoReply.mockResolvedValue({
+      action: "reply",
+      text: "Sending photos of the deluxe room.",
+      aiAnswersNow: true,
+      photos: [
+        { url: "https://hotel.example.com/media/bed.jpg", alt: "Carved king bed" },
+        { url: "https://hotel.example.com/media/bath.jpg", alt: "Marble bathroom" },
+      ],
+    })
+    renderChat()
+    ask("deluxe room photos?")
+    await waitFor(() => expect(screen.getByText("AI reply, then 2 photos from your website")).toBeTruthy())
+    const bed = screen.getByAltText("Carved king bed") as HTMLImageElement
+    expect(bed.src).toBe("https://hotel.example.com/media/bed.jpg")
+    expect(bed.closest("a")?.getAttribute("rel")).toBe("noopener noreferrer nofollow")
+    expect(screen.getByAltText("Marble bathroom")).toBeTruthy()
+
+    // The next message tells the AI which photos it already sent.
+    ask("any more?")
+    await waitFor(() => expect(api.testAiAutoReply).toHaveBeenCalledTimes(2))
+    expect(api.testAiAutoReply.mock.calls[1][2].messages).toEqual([
+      { from: "customer", text: "deluxe room photos?" },
+      { from: "business", text: "Sending photos of the deluxe room." },
+      { from: "business", text: "[Sent a photo: Carved king bed]" },
+      { from: "business", text: "[Sent a photo: Marble bathroom]" },
+      { from: "customer", text: "any more?" },
+    ])
+  })
+
   it("puts the message back when the AI couldn't answer", async () => {
     const err = new Error("The AI couldn't answer just now. Try again in a minute.")
     api.testAiAutoReply.mockRejectedValue(err)

@@ -129,7 +129,8 @@ export function AiKnowledgeSources({ accountId, phoneNumberId, settings, onChang
       <Label htmlFor={`ai-website-${phoneNumberId}`}>Websites and PDFs</Label>
       <p className="text-xs text-muted-foreground">
         The AI also answers from these: your website (up to 10 pages of it) or PDFs such as a price list, menu or
-        brochure. Anything here counts as business info, so keep it up to date.
+        brochure. Anything here counts as business info, so keep it up to date. Photos on your website that have a
+        description can be sent by the AI when a customer asks to see something; refresh a website to load them.
       </p>
 
       {sources.length > 0 && (

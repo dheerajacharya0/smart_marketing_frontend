@@ -135,4 +135,16 @@ describe("describeSource", () => {
       "2 pages · 10 characters",
     )
   })
+
+  it("counts a website's photos, when the backend says", () => {
+    expect(describeSource({ kind: "website", pages: 2, chars: 10, fetchedAt: null, photos: 1 })).toBe(
+      "2 pages · 10 characters · 1 photo",
+    )
+    expect(describeSource({ kind: "website", pages: 2, chars: 10, fetchedAt: null, photos: 0 })).toBe(
+      "2 pages · 10 characters · 0 photos",
+    )
+    expect(describeSource({ kind: "pdf", pages: 2, chars: 10, fetchedAt: null, photos: 0 })).toBe(
+      "2 pages · 10 characters",
+    )
+  })
 })

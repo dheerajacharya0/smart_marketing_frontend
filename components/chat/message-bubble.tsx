@@ -6,6 +6,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Tick, tickStateOf, statusLabelOf } from "@/components/status-pill"
 import { MediaBubble } from "@/components/chat/media-bubble"
 import { InteractiveBubble } from "@/components/chat/interactive-bubble"
+import { LinkedText } from "@/components/linked-text"
 import type { ConversationMessage } from "@/hooks/use-chat-messages"
 import {
   failureLink,
@@ -26,6 +27,11 @@ import { cn } from "@/lib/utils"
  * timestamp. A thread where every line repeats the same avatar and clock is
  * noisier to read and says nothing extra.
  */
+
+/** Text with its links clickable; anything else (a template, an element) as it is. */
+function withLinks(content: ReactNode): ReactNode {
+  return typeof content === "string" ? <LinkedText text={content} /> : content
+}
 
 function formatTime(date: Date) {
   return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
@@ -108,7 +114,7 @@ export function MessageBubble({
               </p>
             )}
             <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
-              {renderContent(message)}
+              {withLinks(renderContent(message))}
             </p>
           </>
         )}
