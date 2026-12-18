@@ -114,13 +114,16 @@ export function displayAddress(address: string): string {
 
 /** "4 pages · 12,300 characters · read 16 Dec, 3:05 pm" */
 export function describeSource(
-  source: { kind: "website" | "pdf"; pages: number; chars: number; fetchedAt: string | null },
+  source: { kind: "website" | "pdf"; pages: number; chars: number; fetchedAt: string | null; photos?: number },
   timeZone?: string,
 ): string {
   const parts = [
     `${source.pages} ${source.pages === 1 ? "page" : "pages"}`,
     `${source.chars.toLocaleString("en-IN")} characters`,
   ]
+  if (source.kind === "website" && source.photos !== undefined) {
+    parts.push(`${source.photos} ${source.photos === 1 ? "photo" : "photos"}`)
+  }
   if (source.kind === "website" && source.fetchedAt) {
     const at = new Date(source.fetchedAt)
     if (!Number.isNaN(at.getTime())) {

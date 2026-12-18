@@ -20,6 +20,8 @@ interface ChatEntry extends AiTestMessage {
   handoff?: boolean
   /** What the AI's own answer had that the business info doesn't. */
   heldBack?: string
+  /** Website photos the AI would send after its reply. */
+  photos?: { url: string; alt: string }[]
 }
 
 interface Props {
@@ -93,7 +95,13 @@ export function AiTestChat({
     setAsking(true)
     try {
       const answer = await testAiAutoReply(phoneNumberId, accountId, {
-        messages: next.slice(-CONTEXT_MESSAGES).map(({ from, text }) => ({ from, text })),
+        // Photos sent go in as a real chat has them, so the AI knows which it sent.
+        messages: next
+          .flatMap(({ from, text, photos }) => [
+            { from, text },
+            ...(photos ?? []).map((photo) => ({ from: "business" as const, text: `[Sent a photo: ${photo.alt}]` })),
+          ])
+          .slice(-CONTEXT_MESSAGES),
         businessInfo,
         timeZone,
         ...(hours ? { hours } : {}),
@@ -107,6 +115,7 @@ export function AiTestChat({
           text: answer.text,
           handoff: answer.action === "handoff",
           heldBack: answer.heldBack?.value,
+          photos: answer.photos,
         },
       ])
       setAnswersNow(answer.aiAnswersNow)
@@ -171,6 +180,25 @@ export function AiTestChat({
                 <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-lg bg-primary/10 px-3 py-2 text-sm">
                   <LinkedText text={entry.text} />
                 </p>
+                {entry.photos && entry.photos.length > 0 && (
+                  <ul className="flex max-w-[85%] flex-wrap justify-end gap-1.5" aria-label="Photos the AI sends">
+                    {entry.photos.map((photo) => (
+                      <li key={photo.url}>
+                        <a href={photo.url} target="_blank" rel="noopener noreferrer nofollow" title={photo.alt}>
+                          {/* A photo from the business's own website, any host: not next/image. */}
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={photo.url}
+                            alt={photo.alt}
+                            loading="lazy"
+                            referrerPolicy="no-referrer"
+                            className="h-20 w-20 rounded-md border object-cover"
+                          />
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 {entry.heldBack && (
                   <span className="max-w-[85%] text-right text-xs text-muted-foreground">
                     The AI&apos;s answer had &ldquo;{entry.heldBack}&rdquo;, which isn&apos;t in your business info,
@@ -184,6 +212,8 @@ export function AiTestChat({
                       Handed to your team. In a real chat it's marked needs-human and the AI stays out of it for 24
                       hours, or until someone taps Resume AI.
                     </>
+                  ) : entry.photos?.length ? (
+                    `AI reply, then ${entry.photos.length} ${entry.photos.length === 1 ? "photo" : "photos"} from your website`
                   ) : (
                     "AI reply"
                   )}
