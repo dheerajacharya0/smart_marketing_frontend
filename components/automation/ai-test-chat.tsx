@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label"
 import { getErrorMessage, getErrorStatus } from "@/lib/errors"
 import { toastActionError } from "@/lib/plan-limit-toast"
 import { testAiAutoReply, type AiTestMessage, type WeeklyHours } from "@/services/api"
+import { LinkedText } from "@/components/linked-text"
 
 /** The same length a real chat line is cut to on the server. */
 const MAX_TEST_TEXT = 600
@@ -162,13 +163,13 @@ export function AiTestChat({
             entry.from === "customer" ? (
               <div key={i} className="flex justify-start">
                 <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-lg bg-muted px-3 py-2 text-sm">
-                  {entry.text}
+                  <LinkedText text={entry.text} />
                 </p>
               </div>
             ) : (
               <div key={i} className="flex flex-col items-end gap-1">
                 <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-lg bg-primary/10 px-3 py-2 text-sm">
-                  {entry.text}
+                  <LinkedText text={entry.text} />
                 </p>
                 {entry.heldBack && (
                   <span className="max-w-[85%] text-right text-xs text-muted-foreground">
