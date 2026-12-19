@@ -9,6 +9,7 @@ const api = vi.hoisted(() => ({
   addAiKnowledgePdf: vi.fn(),
   refreshAiKnowledgeSource: vi.fn(),
   removeAiKnowledgeSource: vi.fn(),
+  setAiKnowledgeSourceSendable: vi.fn(),
 }))
 vi.mock("@/services/api", () => api)
 const toastActionError = vi.hoisted(() => vi.fn())
@@ -144,6 +145,41 @@ describe("AiKnowledgeSources", () => {
     renderSources({ sources: [site], enabled: true, businessInfo: "  " })
     fireEvent.click(screen.getByRole("button", { name: "Remove shop.example.com" }))
     expect(screen.getByText(/AI auto-reply also turns off/)).toBeTruthy()
+  })
+
+  it("lets the owner switch on sending a kept PDF", async () => {
+    const after = { ...base, sources: [{ ...pdf, canSend: true, sendable: true }] }
+    api.setAiKnowledgeSourceSendable.mockResolvedValue(after)
+    const onChange = renderSources({ sources: [{ ...pdf, canSend: true, sendable: false }] })
+    const toggle = screen.getByRole("switch", { name: "The AI may send this file to customers" })
+    expect(toggle.getAttribute("aria-checked")).toBe("false")
+    fireEvent.click(toggle)
+    await waitFor(() => expect(api.setAiKnowledgeSourceSendable).toHaveBeenCalledWith("pn1", "acc", "k2", true))
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith(after))
+    expect(toast.success).toHaveBeenCalledWith("The AI can send this PDF")
+  })
+
+  it("asks for an old PDF again instead of a switch, and shows none for a website or an older backend", () => {
+    renderSources({ sources: [{ ...pdf, canSend: false }, { ...site, canSend: false }] })
+    expect(screen.queryByRole("switch")).toBeNull()
+    expect(screen.getByText(/Remove it and upload it again to let the AI send it/)).toBeTruthy()
+    cleanup()
+    renderSources({ sources: [pdf] })
+    expect(screen.queryByRole("switch")).toBeNull()
+    expect(screen.queryByText(/upload it again to let the AI send it/)).toBeNull()
+  })
+
+  it("on Starter, lets sending be switched off but not on", () => {
+    renderSources({
+      planAllows: false,
+      sources: [
+        { ...pdf, canSend: true, sendable: true },
+        { ...pdf, id: "k3", name: "Menu.pdf", canSend: true, sendable: false },
+      ],
+    })
+    const [on, off] = screen.getAllByRole("switch")
+    expect(on.hasAttribute("disabled")).toBe(false)
+    expect(off.hasAttribute("disabled")).toBe(true)
   })
 
   it("on Starter, lets sources be removed but not added or read again", () => {

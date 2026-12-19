@@ -17,6 +17,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Switch } from "@/components/ui/switch"
 import { toastActionError } from "@/lib/plan-limit-toast"
 import {
   KNOWLEDGE_DEFAULTS,
@@ -29,6 +30,7 @@ import {
   addAiKnowledgeWebsite,
   refreshAiKnowledgeSource,
   removeAiKnowledgeSource,
+  setAiKnowledgeSourceSendable,
   type AiAutoReplySettings,
   type AiKnowledgeSource,
 } from "@/services/api"
@@ -41,8 +43,8 @@ interface Props {
   onChange: (settings: AiAutoReplySettings) => void
 }
 
-/** What is running: adding a website or PDF, or refreshing/removing one source. */
-type Busy = { kind: "website" | "pdf" } | { kind: "refresh" | "remove"; id: string } | null
+/** What is running: adding a website or PDF, or refreshing/removing/switching one source. */
+type Busy = { kind: "website" | "pdf" } | { kind: "refresh" | "remove" | "send"; id: string } | null
 
 /**
  * Websites and PDFs the AI auto-reply answers from, besides the business info.
@@ -120,6 +122,14 @@ export function AiKnowledgeSources({ accountId, phoneNumberId, settings, onChang
       "Couldn't remove it",
     )
 
+  const setSendable = (source: AiKnowledgeSource, sendable: boolean) =>
+    run(
+      { kind: "send", id: source.id },
+      () => setAiKnowledgeSourceSendable(phoneNumberId, accountId, source.id, sendable),
+      sendable ? "The AI can send this PDF" : "The AI won't send this PDF",
+      "Couldn't change that",
+    )
+
   const anyTruncated = sources.some((s) => s.truncated)
   /** Removing this one leaves the AI nothing to answer from, so it turns off. */
   const turnsOff = settings.enabled && !settings.businessInfo.trim() && sources.length === 1
@@ -130,7 +140,8 @@ export function AiKnowledgeSources({ accountId, phoneNumberId, settings, onChang
       <p className="text-xs text-muted-foreground">
         The AI also answers from these: your website (up to 10 pages of it) or PDFs such as a price list, menu or
         brochure. Anything here counts as business info, so keep it up to date. Photos on your website that have a
-        description can be sent by the AI when a customer asks to see something; refresh a website to load them.
+        description can be sent by the AI when a customer asks to see something; refresh a website to load them. A PDF
+        such as a rate card or brochure can be sent too, if you switch that on for it.
       </p>
 
       {sources.length > 0 && (
@@ -147,6 +158,28 @@ export function AiKnowledgeSources({ accountId, phoneNumberId, settings, onChang
                     {source.kind === "website" ? displayAddress(source.name) : source.name}
                   </p>
                   <p className="text-xs text-muted-foreground">{describeSource(source)}</p>
+                  {source.kind === "pdf" && source.canSend === true && (
+                    <div className="mt-1.5 flex items-center gap-2">
+                      <Switch
+                        id={`ai-send-${source.id}`}
+                        checked={Boolean(source.sendable)}
+                        // Off is always allowed; on needs a plan with the AI.
+                        disabled={Boolean(busy) || (!canAdd && !source.sendable)}
+                        onCheckedChange={(on) => void setSendable(source, on)}
+                      />
+                      <Label htmlFor={`ai-send-${source.id}`} className="text-xs font-normal">
+                        The AI may send this file to customers
+                      </Label>
+                      {working && busy?.kind === "send" && (
+                        <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" aria-hidden />
+                      )}
+                    </div>
+                  )}
+                  {source.kind === "pdf" && source.canSend === false && canAdd && (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Added before PDFs could be sent. Remove it and upload it again to let the AI send it.
+                    </p>
+                  )}
                 </div>
                 <div className="flex items-center gap-1">
                   {source.kind === "website" && canAdd && (

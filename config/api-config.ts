@@ -745,6 +745,9 @@ export const AI_AUTO_REPLY_ENDPOINTS = {
   ADD_PDF: (phoneNumberId: string) => `${API_BASE_URL}/ai-auto-reply/${encodeURIComponent(phoneNumberId)}/sources/pdf`,
   REFRESH_SOURCE: (phoneNumberId: string, sourceId: string) =>
     `${API_BASE_URL}/ai-auto-reply/${encodeURIComponent(phoneNumberId)}/sources/${sourceId}/refresh`,
+  /** PATCH: whether the AI may send a PDF source to customers. */
+  SOURCE: (phoneNumberId: string, sourceId: string) =>
+    `${API_BASE_URL}/ai-auto-reply/${encodeURIComponent(phoneNumberId)}/sources/${sourceId}`,
   REMOVE_SOURCE: (phoneNumberId: string, sourceId: string, accountId: string) =>
     `${API_BASE_URL}/ai-auto-reply/${encodeURIComponent(phoneNumberId)}/sources/${sourceId}?accountId=${accountId}`,
   /** What the AI would answer in a test chat; nothing is sent. */
