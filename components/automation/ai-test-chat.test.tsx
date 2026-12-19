@@ -124,6 +124,32 @@ describe("AiTestChat", () => {
     ])
   })
 
+  it("shows the PDFs the AI would send, and tells it next time which it sent", async () => {
+    api.testAiAutoReply.mockResolvedValue({
+      action: "reply",
+      text: "Sending our rate card.",
+      aiAnswersNow: true,
+      photos: [{ url: "https://hotel.example.com/media/bed.jpg", alt: "Carved king bed" }],
+      files: [{ name: "Rate card.pdf" }],
+    })
+    renderChat()
+    ask("rate card please")
+    await waitFor(() =>
+      expect(screen.getByText("AI reply, then 1 photo from your website and 1 file")).toBeTruthy(),
+    )
+    expect(screen.getByRole("list", { name: "Files the AI sends" }).textContent).toContain("Rate card.pdf")
+
+    ask("thanks")
+    await waitFor(() => expect(api.testAiAutoReply).toHaveBeenCalledTimes(2))
+    expect(api.testAiAutoReply.mock.calls[1][2].messages).toEqual([
+      { from: "customer", text: "rate card please" },
+      { from: "business", text: "Sending our rate card." },
+      { from: "business", text: "[Sent a photo: Carved king bed]" },
+      { from: "business", text: "[Sent a file: Rate card.pdf]" },
+      { from: "customer", text: "thanks" },
+    ])
+  })
+
   it("puts the message back when the AI couldn't answer", async () => {
     const err = new Error("The AI couldn't answer just now. Try again in a minute.")
     api.testAiAutoReply.mockRejectedValue(err)

@@ -2214,6 +2214,13 @@ export interface AiKnowledgeSource {
   fetchedAt: string | null
   /** Website photos the AI may send. Missing from an older backend. */
   photos?: number
+  /** The AI may send this PDF to customers. Missing from an older backend. */
+  sendable?: boolean
+  /**
+   * The PDF's file was kept, so the AI can send it; false for a PDF uploaded
+   * before files were kept. Missing from an older backend.
+   */
+  canSend?: boolean
 }
 
 export type AiAutoReplyInput = Partial<
@@ -2256,7 +2263,7 @@ export async function addAiKnowledgeWebsite(
   })
 }
 
-/** Keeps the PDF's text (up to 10 MB); the file itself isn't stored. */
+/** Keeps the PDF's text (up to 10 MB) and the file, for the AI to send once allowed. */
 export async function addAiKnowledgePdf(
   phoneNumberId: string,
   accountId: string,
@@ -2282,6 +2289,19 @@ export async function refreshAiKnowledgeSource(
     method: "POST",
     body: JSON.stringify({ accountId }),
     timeoutMs: KNOWLEDGE_TIMEOUT_MS,
+  })
+}
+
+/** Lets the AI send a PDF source to customers, or stops it. */
+export async function setAiKnowledgeSourceSendable(
+  phoneNumberId: string,
+  accountId: string,
+  sourceId: string,
+  sendable: boolean,
+): Promise<AiAutoReplySettings> {
+  return apiRequest<AiAutoReplySettings>(AI_AUTO_REPLY_ENDPOINTS.SOURCE(phoneNumberId, sourceId), {
+    method: "PATCH",
+    body: JSON.stringify({ accountId, sendable }),
   })
 }
 
@@ -2316,6 +2336,8 @@ export interface AiTestReply {
   heldBack?: { kind: "number" | "link" | "email"; value: string } | null
   /** Website photos sent after the reply. Missing from an older backend. */
   photos?: { url: string; alt: string }[]
+  /** PDFs sent after the photos, by file name. Missing from an older backend. */
+  files?: { name: string }[]
 }
 
 /**

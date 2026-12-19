@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState, type FormEvent } from "react"
-import { Loader2, Send, UserRound } from "lucide-react"
+import { FileText, Loader2, Send, UserRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -22,6 +22,8 @@ interface ChatEntry extends AiTestMessage {
   heldBack?: string
   /** Website photos the AI would send after its reply. */
   photos?: { url: string; alt: string }[]
+  /** PDFs the AI would send after the photos. */
+  files?: { name: string }[]
 }
 
 interface Props {
@@ -95,11 +97,12 @@ export function AiTestChat({
     setAsking(true)
     try {
       const answer = await testAiAutoReply(phoneNumberId, accountId, {
-        // Photos sent go in as a real chat has them, so the AI knows which it sent.
+        // Photos and files sent go in as a real chat has them, so the AI knows which it sent.
         messages: next
-          .flatMap(({ from, text, photos }) => [
+          .flatMap(({ from, text, photos, files }) => [
             { from, text },
             ...(photos ?? []).map((photo) => ({ from: "business" as const, text: `[Sent a photo: ${photo.alt}]` })),
+            ...(files ?? []).map((file) => ({ from: "business" as const, text: `[Sent a file: ${file.name}]` })),
           ])
           .slice(-CONTEXT_MESSAGES),
         businessInfo,
@@ -116,6 +119,7 @@ export function AiTestChat({
           handoff: answer.action === "handoff",
           heldBack: answer.heldBack?.value,
           photos: answer.photos,
+          files: answer.files,
         },
       ])
       setAnswersNow(answer.aiAnswersNow)
@@ -204,6 +208,21 @@ export function AiTestChat({
                     ))}
                   </ul>
                 )}
+                {entry.files && entry.files.length > 0 && (
+                  <ul className="flex max-w-[85%] flex-col items-end gap-1" aria-label="Files the AI sends">
+                    {entry.files.map((file, i) => (
+                      <li
+                        key={`${i}-${file.name}`}
+                        className="flex max-w-full items-center gap-2 rounded-md border bg-background px-3 py-2 text-sm"
+                      >
+                        <FileText className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                        <span className="truncate" title={file.name}>
+                          {file.name}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 {entry.heldBack && (
                   <span className="max-w-[85%] text-right text-xs text-muted-foreground">
                     The AI&apos;s answer had &ldquo;{entry.heldBack}&rdquo;, which isn&apos;t in your business info,
@@ -217,10 +236,8 @@ export function AiTestChat({
                       Handed to your team. In a real chat it's marked needs-human and the AI stays out of it for 24
                       hours, or until someone taps Resume AI.
                     </>
-                  ) : entry.photos?.length ? (
-                    `AI reply, then ${entry.photos.length} ${entry.photos.length === 1 ? "photo" : "photos"} from your website`
                   ) : (
-                    "AI reply"
+                    sentWith(entry)
                   )}
                 </span>
               </div>
@@ -272,4 +289,15 @@ export function AiTestChat({
       )}
     </div>
   )
+}
+
+/** What a reply is sent with: "AI reply, then 2 photos from your website and 1 file". */
+function sentWith(entry: ChatEntry): string {
+  const photos = entry.photos?.length ?? 0
+  const files = entry.files?.length ?? 0
+  const parts = [
+    ...(photos ? [`${photos} ${photos === 1 ? "photo" : "photos"} from your website`] : []),
+    ...(files ? [`${files} ${files === 1 ? "file" : "files"}`] : []),
+  ]
+  return parts.length ? `AI reply, then ${parts.join(" and ")}` : "AI reply"
 }
