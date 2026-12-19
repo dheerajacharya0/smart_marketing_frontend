@@ -181,20 +181,25 @@ export function AiTestChat({
                   <LinkedText text={entry.text} />
                 </p>
                 {entry.photos && entry.photos.length > 0 && (
-                  <ul className="flex max-w-[85%] flex-wrap justify-end gap-1.5" aria-label="Photos the AI sends">
+                  <ul className="flex max-w-[85%] flex-wrap justify-end gap-2" aria-label="Photos the AI sends">
                     {entry.photos.map((photo) => (
-                      <li key={photo.url}>
-                        <a href={photo.url} target="_blank" rel="noopener noreferrer nofollow" title={photo.alt}>
-                          {/* A photo from the business's own website, any host: not next/image. */}
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={photo.url}
-                            alt={photo.alt}
-                            loading="lazy"
-                            referrerPolicy="no-referrer"
-                            className="h-20 w-20 rounded-md border object-cover"
-                          />
-                        </a>
+                      <li key={photo.url} className="w-28">
+                        <figure>
+                          <a href={photo.url} target="_blank" rel="noopener noreferrer nofollow">
+                            {/* A photo from the business's own website, any host: not next/image. */}
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={photo.url}
+                              alt={photo.alt}
+                              loading="lazy"
+                              referrerPolicy="no-referrer"
+                              className="h-28 w-28 rounded-md border object-cover"
+                            />
+                          </a>
+                          {/* The caption the customer sees with it on WhatsApp; the
+                              image's alt already reads it out, so said once. */}
+                          <figcaption aria-hidden="true" className="mt-1 line-clamp-2 text-xs text-muted-foreground">{photo.alt}</figcaption>
+                        </figure>
                       </li>
                     ))}
                   </ul>

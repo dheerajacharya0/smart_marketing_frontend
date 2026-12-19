@@ -109,6 +109,8 @@ describe("AiTestChat", () => {
     expect(bed.src).toBe("https://hotel.example.com/media/bed.jpg")
     expect(bed.closest("a")?.getAttribute("rel")).toBe("noopener noreferrer nofollow")
     expect(screen.getByAltText("Marble bathroom")).toBeTruthy()
+    // Each photo shows the caption the customer gets with it.
+    expect(screen.getByText("Carved king bed", { selector: "figcaption" })).toBeTruthy()
 
     // The next message tells the AI which photos it already sent.
     ask("any more?")
