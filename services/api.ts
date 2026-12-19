@@ -2172,6 +2172,17 @@ export interface AiAutoReplySettings {
   duringHoursWaitMinutes?: number | null
   /** The waits the backend accepts. Missing from an older backend. */
   duringHoursWaitOptions?: number[]
+  /** The online booking page the AI links to; "" for none. Missing from an older backend. */
+  bookingUrl?: string
+  /** The saved link as a customer staying a week from now would get it. */
+  bookingLinkExample?: {
+    url: string
+    /** Their dates are in it; when not, the link goes as it is. */
+    filled: boolean
+    checkin: string
+    checkout: string
+    adults?: number
+  } | null
   /** False on plans without AI auto-reply (Starter). */
   planAllows: boolean
   /** Websites and PDFs the AI also answers from. Missing from an older backend. */
@@ -2226,7 +2237,7 @@ export interface AiKnowledgeSource {
 export type AiAutoReplyInput = Partial<
   Pick<
     AiAutoReplySettings,
-    "enabled" | "businessInfo" | "timeZone" | "hours" | "handoffMessage" | "duringHoursWaitMinutes"
+    "enabled" | "businessInfo" | "timeZone" | "hours" | "handoffMessage" | "duringHoursWaitMinutes" | "bookingUrl"
   >
 >
 

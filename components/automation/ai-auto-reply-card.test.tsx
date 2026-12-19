@@ -247,6 +247,68 @@ describe("AiAutoReplyCard", () => {
     expect(api.testAiAutoReply.mock.calls[0][2]).not.toHaveProperty("duringHoursWaitMinutes")
   })
 
+  it("saves the booking link, sends it with test messages, and shows how customers get it", async () => {
+    const link = "https://letsbook.me/booking/nest"
+    query.current = {
+      data: {
+        ...settings,
+        businessInfo: "Info",
+        bookingUrl: link,
+        bookingLinkExample: {
+          url: `${link}?checkin=2027-01-06&checkout=2027-01-07&adults=2&children=0`,
+          filled: true,
+          checkin: "2027-01-06",
+          checkout: "2027-01-07",
+          adults: 2,
+        },
+      },
+    }
+    api.saveAiAutoReply.mockResolvedValue({ ...settings, businessInfo: "Info", bookingUrl: link })
+    api.testAiAutoReply.mockResolvedValue({ action: "reply", text: "Hi!", aiAnswersNow: true })
+    renderCard()
+    const input = screen.getByLabelText("Online booking link (optional)") as HTMLInputElement
+    expect(input.value).toBe(link)
+    expect(screen.getByText(/A customer asking about 6 Jan to 7 Jan, 2 adults, gets:/)).toBeTruthy()
+
+    // Edited and not saved: the example is of the saved link, so it hides.
+    fireEvent.change(input, { target: { value: "https://hotel.example.com/book" } })
+    expect(screen.queryByText(/A customer asking about/)).toBeNull()
+    fireEvent.change(screen.getByLabelText("Try it as a customer"), { target: { value: "Hi" } })
+    fireEvent.click(screen.getByRole("button", { name: "Send test message" }))
+    await waitFor(() => expect(api.testAiAutoReply).toHaveBeenCalled())
+    expect(api.testAiAutoReply.mock.calls[0][2]).toMatchObject({ bookingUrl: "https://hotel.example.com/book" })
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(api.saveAiAutoReply).toHaveBeenCalled())
+    expect(api.saveAiAutoReply.mock.calls[0][2]).toMatchObject({ bookingUrl: "https://hotel.example.com/book" })
+  })
+
+  it("says when a saved booking link has no dates to fill in", () => {
+    query.current = {
+      data: {
+        ...settings,
+        bookingUrl: "https://hotel.example.com/book",
+        bookingLinkExample: {
+          url: "https://hotel.example.com/book",
+          filled: false,
+          checkin: "2027-01-06",
+          checkout: "2027-01-07",
+        },
+      },
+    }
+    renderCard()
+    expect(screen.getByText(/Customers' dates can't be filled into this link, so they get it as it is/)).toBeTruthy()
+  })
+
+  it("leaves the booking link out for an older backend", async () => {
+    query.current = { data: { ...settings, businessInfo: "Info" } }
+    api.saveAiAutoReply.mockResolvedValue({ ...settings, businessInfo: "Info" })
+    renderCard()
+    expect(screen.queryByLabelText("Online booking link (optional)")).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(api.saveAiAutoReply).toHaveBeenCalled())
+    expect(api.saveAiAutoReply.mock.calls[0][2]).not.toHaveProperty("bookingUrl")
+  })
+
   it("reports a failed save", async () => {
     query.current = { data: { ...settings, businessInfo: "Info" } }
     api.saveAiAutoReply.mockRejectedValue(new Error("boom"))

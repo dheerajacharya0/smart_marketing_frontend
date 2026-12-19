@@ -57,6 +57,7 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
   const [rows, setRows] = useState<DayRow[]>([])
   const [handoffMessage, setHandoffMessage] = useState("")
   const [wait, setWait] = useState<number | null>(null)
+  const [bookingUrl, setBookingUrl] = useState("")
   const [saving, setSaving] = useState(false)
   const [formFrom, setFormFrom] = useState<string | null>(null)
 
@@ -74,6 +75,7 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
         s.hours,
         s.handoffMessage,
         s.duringHoursWaitMinutes ?? null,
+        s.bookingUrl ?? "",
       ])
     : null
   if (s && savedForm !== formFrom) {
@@ -84,6 +86,7 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
     setRows(toDayRows(s.hours))
     setHandoffMessage(s.handoffMessage)
     setWait(s.duringHoursWaitMinutes ?? null)
+    setBookingUrl(s.bookingUrl ?? "")
   }
 
   const zones = useMemo(
@@ -145,6 +148,10 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
   const waitOptions = settings.duringHoursWaitOptions
   const waitShown = waitOptions !== undefined
   const waitValues = waitOptions && wait !== null && !waitOptions.includes(wait) ? [...waitOptions, wait] : waitOptions
+  // An older backend refuses a field it doesn't know: send it only when it's there.
+  const bookingShown = settings.bookingUrl !== undefined
+  const example = settings.bookingLinkExample
+  const exampleShown = example && bookingUrl.trim() === settings.bookingUrl
 
   const updateRow = (index: number, patch: Partial<DayRow>) =>
     setRows((prev) => prev.map((row, i) => (i === index ? { ...row, ...patch } : row)))
@@ -160,6 +167,7 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
         hours: fromDayRows(rows),
         handoffMessage,
         ...(waitShown ? { duringHoursWaitMinutes: wait } : {}),
+        ...(bookingShown ? { bookingUrl } : {}),
       })
       queryClient.setQueryData(queryKeys.aiAutoReply(accountId, phoneNumberId), saved)
       toast.success(saved.enabled ? "AI auto-reply is on" : "AI auto-reply settings saved")
@@ -318,6 +326,41 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
           )}
         </div>
 
+        {bookingShown && (
+          <div className="space-y-2">
+            <Label htmlFor={`ai-booking-${phoneNumberId}`}>Online booking link (optional)</Label>
+            <Input
+              id={`ai-booking-${phoneNumberId}`}
+              type="url"
+              inputMode="url"
+              value={bookingUrl}
+              maxLength={500}
+              onChange={(e) => setBookingUrl(e.target.value)}
+              placeholder="https://"
+            />
+            <p className="text-xs text-muted-foreground">
+              If customers can book on your website, search any dates on your booking page and paste the address here.
+              When a customer gives their dates, the AI sends this link with their dates filled in, so they see live
+              prices and availability and can book.
+            </p>
+            {exampleShown &&
+              (example.filled ? (
+                <p className="break-all text-xs text-muted-foreground">
+                  A customer asking about {shortDate(example.checkin)} to {shortDate(example.checkout)}
+                  {example.adults ? `, ${example.adults} adults` : ""}, gets:{" "}
+                  <a href={example.url} target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                    {example.url}
+                  </a>
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Customers&apos; dates can&apos;t be filled into this link, so they get it as it is. Search a
+                  check-in and check-out date on your booking page first, then copy the address from there.
+                </p>
+              ))}
+          </div>
+        )}
+
         <div className="flex justify-end">
           <Button onClick={() => void save()} disabled={saving || Boolean(issue) || tooLong || needsInfo}>
             {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -335,6 +378,7 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
               hours={issue ? undefined : fromDayRows(rows)}
               handoffMessage={handoffMessage}
               duringHoursWaitMinutes={waitShown ? wait : undefined}
+              bookingUrl={bookingShown ? bookingUrl : undefined}
               aiOn={settings.enabled}
               blocked={
                 tooLong
@@ -349,4 +393,10 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
       </CardContent>
     </Card>
   )
+}
+
+/** "6 Jan" from "2027-01-06". */
+function shortDate(ymd: string): string {
+  const date = new Date(`${ymd}T00:00:00`)
+  return Number.isNaN(date.getTime()) ? ymd : date.toLocaleDateString("en-IN", { day: "numeric", month: "short" })
 }

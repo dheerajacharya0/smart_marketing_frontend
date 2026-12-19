@@ -37,6 +37,8 @@ interface Props {
   handoffMessage: string
   /** The form's wait during business hours; left out for an older backend. */
   duringHoursWaitMinutes?: number | null
+  /** The form's booking link; left out for an older backend. */
+  bookingUrl?: string
   /** Why the test can't run yet, shown instead of sending. */
   blocked?: string | null
   /** Whether the AI is switched on (saved): off, customers get none of this. */
@@ -56,6 +58,7 @@ export function AiTestChat({
   hours,
   handoffMessage,
   duringHoursWaitMinutes,
+  bookingUrl,
   blocked,
   aiOn = true,
 }: Props) {
@@ -110,6 +113,7 @@ export function AiTestChat({
         ...(hours ? { hours } : {}),
         handoffMessage,
         ...(duringHoursWaitMinutes !== undefined ? { duringHoursWaitMinutes } : {}),
+        ...(bookingUrl !== undefined ? { bookingUrl } : {}),
       })
       setChat([
         ...next,
