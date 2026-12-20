@@ -22,6 +22,7 @@ import { toastActionError } from "@/lib/plan-limit-toast"
 import {
   KNOWLEDGE_DEFAULTS,
   MAX_PDF_BYTES,
+  PDF_COMPRESS_ABOVE_BYTES,
   describeSource,
   displayAddress,
 } from "@/lib/ai-auto-reply"
@@ -44,7 +45,12 @@ interface Props {
 }
 
 /** What is running: adding a website or PDF, or refreshing/removing/switching one source. */
-type Busy = { kind: "website" | "pdf" } | { kind: "refresh" | "remove" | "send"; id: string } | null
+type Busy =
+  | { kind: "website" }
+  /** `big`: its photos are being shrunk on the server, which takes a while. */
+  | { kind: "pdf"; big: boolean }
+  | { kind: "refresh" | "remove" | "send"; id: string }
+  | null
 
 /**
  * Websites and PDFs the AI auto-reply answers from, besides the business info.
@@ -95,11 +101,11 @@ export function AiKnowledgeSources({ accountId, phoneNumberId, settings, onChang
     if (fileInput.current) fileInput.current.value = ""
     if (!file || busy) return
     if (file.size > MAX_PDF_BYTES) {
-      toast.error("PDFs can be up to 10 MB")
+      toast.error("PDFs can be up to 50 MB")
       return
     }
     await run(
-      { kind: "pdf" },
+      { kind: "pdf", big: file.size > PDF_COMPRESS_ABOVE_BYTES },
       () => addAiKnowledgePdf(phoneNumberId, accountId, file),
       "PDF added",
       "Couldn't read that PDF",
@@ -280,6 +286,12 @@ export function AiKnowledgeSources({ accountId, phoneNumberId, settings, onChang
             {busy?.kind === "pdf" ? "Reading…" : "Upload PDF"}
           </Button>
         </div>
+      )}
+
+      {busy?.kind === "pdf" && busy.big && (
+        <p className="text-xs text-muted-foreground" role="status">
+          Shrinking the photos in this PDF so it&apos;s quick to open on WhatsApp. This can take a minute.
+        </p>
       )}
 
       <p className={`text-xs ${anyTruncated ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground"}`}>
