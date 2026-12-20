@@ -160,6 +160,16 @@ function featureLines(entry: PlanCatalogEntry): FeatureLine[] {
                 included: true,
               },
         ]),
+    ...(l.aiTagsPerMonth === undefined
+      ? []
+      : [
+          l.aiTagsPerMonth === 0
+            ? { text: "No AI tagging", included: false }
+            : {
+                text: `AI tagging: ${l.aiTagsPerMonth?.toLocaleString("en-IN") ?? "unlimited"} checks / month`,
+                included: true,
+              },
+        ]),
     { text: l.api ? "API & webhooks" : "No API access", included: l.api },
     { text: l.aiCalling ? "WhatsApp Calling" : "No calling", included: l.aiCalling },
     { text: SUPPORT_LABEL[l.support] ?? l.support, included: true },

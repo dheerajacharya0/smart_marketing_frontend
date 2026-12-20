@@ -304,28 +304,29 @@ export function DripBuilder({ context, drip }: { context: WhatsappContext; drip?
                 <p className="text-xs text-muted-foreground mb-2">
                   Opted-in contacts are auto-enrolled the moment this tag is added to them.
                 </p>
-                {triggerType === "tag" &&
-                  (knownTags.length > 0 ? (
-                    <Select value={triggerTag} onValueChange={setTriggerTag}>
-                      <SelectTrigger className="h-8 w-56">
-                        <SelectValue placeholder="Select tag" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {knownTags.map((t) => (
-                          <SelectItem key={t} value={t}>
-                            {t}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  ) : (
+                {/* Typed, with the contacts' tags as suggestions: a tag no
+                    contact has yet (one AI tags will add, say) must be
+                    choosable too, and so must a saved tag nobody has any more. */}
+                {triggerType === "tag" && (
+                  <>
                     <Input
+                      id="trigger-tag-name"
                       value={triggerTag}
-                      onChange={(e) => setTriggerTag(e.target.value.trim().toLowerCase())}
+                      // Trimmed on save: trimming each keystroke made a tag with a
+                      // space ("hot lead") impossible to type.
+                      onChange={(e) => setTriggerTag(e.target.value.toLowerCase())}
                       placeholder="tag name"
+                      aria-label="Trigger tag"
+                      list="drip-known-tags"
                       className="h-8 w-56"
                     />
-                  ))}
+                    <datalist id="drip-known-tags">
+                      {knownTags.map((t) => (
+                        <option key={t} value={t} />
+                      ))}
+                    </datalist>
+                  </>
+                )}
               </div>
             </div>
           </RadioGroup>
