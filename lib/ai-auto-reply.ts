@@ -98,8 +98,14 @@ export function aiPausedUntil(
 /** The server's limits, for a backend too old to send them. */
 export const KNOWLEDGE_DEFAULTS = { maxSources: 5, maxKnowledgeChars: 50_000, maxSourceChars: 20_000 }
 
-/** The backend refuses bigger PDFs; checked here first to skip the upload. */
-export const MAX_PDF_BYTES = 10 * 1024 * 1024
+/**
+ * The backend takes PDFs up to this size, shrinks their photos and keeps the
+ * result if it is 10 MB or less. Checked here first to skip the upload.
+ */
+export const MAX_PDF_BYTES = 50 * 1024 * 1024
+
+/** Uploads above this are shrunk on the server, which takes a while. */
+export const PDF_COMPRESS_ABOVE_BYTES = 1024 * 1024
 
 /** "shop.example.com/menu" for "https://www.shop.example.com/menu/". */
 export function displayAddress(address: string): string {

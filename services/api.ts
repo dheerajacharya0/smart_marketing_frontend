@@ -2274,6 +2274,12 @@ export async function saveAiAutoReply(
 // Reading a website (up to 10 pages) or a long PDF takes a while: the backend
 // allows 30s for a website, so the default 20s would abort a read that works.
 const KNOWLEDGE_TIMEOUT_MS = 60_000
+// A PDF up to 50 MB is uploaded, read and then has its photos shrunk (up to
+// 60s on the server, one at a time): a slow mobile connection needs minutes.
+// Giving up early is worse than waiting: the server still saves the PDF, the
+// list here isn't updated, and a retry adds it twice. Node's own limit for
+// receiving a request is 5 minutes, so wait that long.
+const PDF_UPLOAD_TIMEOUT_MS = 300_000
 
 /** Reads the website now; answers with the settings, sources included. */
 export async function addAiKnowledgeWebsite(
@@ -2300,7 +2306,7 @@ export async function addAiKnowledgePdf(
   return apiRequest<AiAutoReplySettings>(AI_AUTO_REPLY_ENDPOINTS.ADD_PDF(phoneNumberId), {
     method: "POST",
     body: form,
-    timeoutMs: KNOWLEDGE_TIMEOUT_MS,
+    timeoutMs: PDF_UPLOAD_TIMEOUT_MS,
   })
 }
 

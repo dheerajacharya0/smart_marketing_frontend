@@ -100,20 +100,37 @@ describe("AiKnowledgeSources", () => {
     expect((screen.getByLabelText("Websites and PDFs") as HTMLInputElement).value).toBe("intranet.local")
   })
 
-  it("uploads a PDF, refusing one over 10 MB without sending it", async () => {
+  it("uploads a PDF, refusing one over 50 MB without sending it", async () => {
     api.addAiKnowledgePdf.mockResolvedValue({ ...base, sources: [pdf] })
     const onChange = renderSources()
     const input = screen.getByLabelText("PDF to upload")
     const big = new File(["x"], "big.pdf", { type: "application/pdf" })
-    Object.defineProperty(big, "size", { value: 11 * 1024 * 1024 })
+    Object.defineProperty(big, "size", { value: 51 * 1024 * 1024 })
     fireEvent.change(input, { target: { files: [big] } })
-    expect(toast.error).toHaveBeenCalledWith("PDFs can be up to 10 MB")
+    expect(toast.error).toHaveBeenCalledWith("PDFs can be up to 50 MB")
     expect(api.addAiKnowledgePdf).not.toHaveBeenCalled()
+    // A small one says nothing about shrinking photos.
+    expect(screen.queryByText(/Shrinking the photos/)).toBeNull()
 
     const file = new File(["%PDF-1.4"], "Price list.pdf", { type: "application/pdf" })
     fireEvent.change(input, { target: { files: [file] } })
     await waitFor(() => expect(onChange).toHaveBeenCalled())
     expect(api.addAiKnowledgePdf).toHaveBeenCalledWith("pn1", "acc", file)
+  })
+
+  it("uploads a 36 MB PDF and says its photos are being shrunk until it's done", async () => {
+    let finish: (settings: AiAutoReplySettings) => void = () => {}
+    api.addAiKnowledgePdf.mockReturnValue(new Promise<AiAutoReplySettings>((resolve) => (finish = resolve)))
+    const onChange = renderSources()
+    const brochure = new File(["%PDF-1.4"], "Rate card.pdf", { type: "application/pdf" })
+    Object.defineProperty(brochure, "size", { value: 36 * 1024 * 1024 })
+    fireEvent.change(screen.getByLabelText("PDF to upload"), { target: { files: [brochure] } })
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(api.addAiKnowledgePdf).toHaveBeenCalledWith("pn1", "acc", brochure)
+    expect(await screen.findByText(/Shrinking the photos in this PDF/)).toBeTruthy()
+    finish({ ...base, sources: [pdf] })
+    await waitFor(() => expect(onChange).toHaveBeenCalled())
+    expect(screen.queryByText(/Shrinking the photos/)).toBeNull()
   })
 
   it("refreshes and removes a source", async () => {
