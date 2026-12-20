@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { getErrorMessage, getErrorStatus } from "@/lib/errors"
 import { toastActionError } from "@/lib/plan-limit-toast"
-import { testAiAutoReply, type AiTestMessage, type WeeklyHours } from "@/services/api"
+import { testAiAutoReply, type AiTestMessage, type AiTestReply, type WeeklyHours } from "@/services/api"
 import { LinkedText } from "@/components/linked-text"
 
 /** The same length a real chat line is cut to on the server. */
@@ -24,6 +24,10 @@ interface ChatEntry extends AiTestMessage {
   photos?: { url: string; alt: string }[]
   /** PDFs the AI would send after the photos. */
   files?: { name: string }[]
+  /** What became of reading the booking page for this answer. */
+  live?: AiTestReply["liveAvailability"]
+  /** The "checking availability now" line before an answer. */
+  checking?: boolean
 }
 
 interface Props {
@@ -39,6 +43,8 @@ interface Props {
   duringHoursWaitMinutes?: number | null
   /** The form's booking link; left out for an older backend. */
   bookingUrl?: string
+  /** The form's live availability switch; left out for an older backend. */
+  bookingLookup?: boolean
   /** Why the test can't run yet, shown instead of sending. */
   blocked?: string | null
   /** Whether the AI is switched on (saved): off, customers get none of this. */
@@ -59,6 +65,7 @@ export function AiTestChat({
   handoffMessage,
   duringHoursWaitMinutes,
   bookingUrl,
+  bookingLookup,
   blocked,
   aiOn = true,
 }: Props) {
@@ -114,9 +121,12 @@ export function AiTestChat({
         handoffMessage,
         ...(duringHoursWaitMinutes !== undefined ? { duringHoursWaitMinutes } : {}),
         ...(bookingUrl !== undefined ? { bookingUrl } : {}),
+        ...(bookingLookup !== undefined ? { bookingLookup } : {}),
       })
       setChat([
         ...next,
+        // Sent first while the AI read the booking page.
+        ...(answer.checking ? [{ from: "business" as const, text: answer.checking, checking: true }] : []),
         {
           from: "business",
           text: answer.text,
@@ -124,6 +134,7 @@ export function AiTestChat({
           heldBack: answer.heldBack?.value,
           photos: answer.photos,
           files: answer.files,
+          live: answer.liveAvailability,
         },
       ])
       setAnswersNow(answer.aiAnswersNow)
@@ -227,6 +238,9 @@ export function AiTestChat({
                     ))}
                   </ul>
                 )}
+                {entry.live && liveNote(entry.live) && (
+                  <span className="max-w-[85%] text-right text-xs text-muted-foreground">{liveNote(entry.live)}</span>
+                )}
                 {entry.heldBack && (
                   <span className="max-w-[85%] text-right text-xs text-muted-foreground">
                     The AI&apos;s answer had &ldquo;{entry.heldBack}&rdquo;, which isn&apos;t in your business info,
@@ -297,6 +311,7 @@ export function AiTestChat({
 
 /** What a reply is sent with: "AI reply, then 2 photos from your website and 1 file". */
 function sentWith(entry: ChatEntry): string {
+  if (entry.checking) return "AI reply, sent while it reads your booking page"
   const photos = entry.photos?.length ?? 0
   const files = entry.files?.length ?? 0
   const parts = [
@@ -304,4 +319,24 @@ function sentWith(entry: ChatEntry): string {
     ...(files ? [`${files} ${files === 1 ? "file" : "files"}`] : []),
   ]
   return parts.length ? `AI reply, then ${parts.join(" and ")}` : "AI reply"
+}
+
+/**
+ * What became of the live availability lookup for an answer, when it was
+ * asked for; nothing when it was off or the customer gave no date.
+ */
+export function liveNote(live: NonNullable<AiTestReply["liveAvailability"]>): string | null {
+  switch (live) {
+    case "found":
+      return "Checked live on your booking page for these dates."
+    case "off":
+    case "no-dates":
+      return null
+    case "link-without-dates":
+      return "Couldn't put the dates into your booking link, so it wasn't checked live."
+    case "blocked":
+      return "Your booking page didn't let the AI read it, so the customer gets the link instead."
+    default:
+      return "Couldn't read your booking page just now, so the customer gets the link instead."
+  }
 }

@@ -260,4 +260,63 @@ describe("AiTestChat", () => {
     expect(screen.getByText("Add your business info, a website or a PDF first.")).toBeTruthy()
     expect(api.testAiAutoReply).not.toHaveBeenCalled()
   })
+
+  it("sends the live availability switch and says the page was checked", async () => {
+    api.testAiAutoReply.mockResolvedValue({
+      action: "reply",
+      text: "Retro is free at ₹10,290 for 2 nights.",
+      aiAnswersNow: true,
+      liveAvailability: "found",
+    })
+    renderChat({ bookingUrl: "https://letsbook.me/booking/nest", bookingLookup: true })
+    ask("10 to 12 Jan?")
+    await waitFor(() => expect(screen.getByText("Checked live on your booking page for these dates.")).toBeTruthy())
+    expect(api.testAiAutoReply.mock.calls[0][2]).toMatchObject({ bookingLookup: true })
+  })
+
+  it("says when the booking page couldn't be read, and nothing when it wasn't asked", async () => {
+    api.testAiAutoReply.mockResolvedValueOnce({
+      action: "reply",
+      text: "See the link below.",
+      aiAnswersNow: true,
+      liveAvailability: "blocked",
+    })
+    renderChat({ bookingLookup: true })
+    ask("10 to 12 Jan?")
+    await waitFor(() =>
+      expect(screen.getByText(/Your booking page didn't let the AI read it/)).toBeTruthy(),
+    )
+    api.testAiAutoReply.mockResolvedValueOnce({ action: "reply", text: "Hello!", aiAnswersNow: true, liveAvailability: "off" })
+    ask("Hi")
+    await waitFor(() => expect(screen.getByText("Hello!")).toBeTruthy())
+    expect(screen.getAllByText(/booking page/).length).toBe(1)
+  })
+
+  it("shows the checking line before the answer, and sends both as context", async () => {
+    api.testAiAutoReply.mockResolvedValueOnce({
+      action: "reply",
+      text: "Retro is free at ₹10,290.",
+      aiAnswersNow: true,
+      liveAvailability: "found",
+      checking: "One moment, checking 10 to 12 Jan 🙏",
+    })
+    renderChat({ bookingLookup: true })
+    ask("10 to 12 Jan?")
+    await waitFor(() => expect(screen.getByText("Retro is free at ₹10,290.")).toBeTruthy())
+    expect(screen.getByText("One moment, checking 10 to 12 Jan 🙏")).toBeTruthy()
+    expect(screen.getByText("AI reply, sent while it reads your booking page")).toBeTruthy()
+    api.testAiAutoReply.mockResolvedValueOnce({ action: "reply", text: "Ok!", aiAnswersNow: true })
+    ask("Thanks")
+    await waitFor(() => expect(screen.getByText("Ok!")).toBeTruthy())
+    const sent = api.testAiAutoReply.mock.calls[1][2].messages.map((m: { text: string }) => m.text)
+    expect(sent).toEqual(["10 to 12 Jan?", "One moment, checking 10 to 12 Jan 🙏", "Retro is free at ₹10,290.", "Thanks"])
+  })
+
+  it("leaves the switch out for an older backend", async () => {
+    api.testAiAutoReply.mockResolvedValue({ action: "reply", text: "Hi!", aiAnswersNow: true })
+    renderChat()
+    ask("Hi")
+    await waitFor(() => expect(screen.getByText("Hi!")).toBeTruthy())
+    expect(api.testAiAutoReply.mock.calls[0][2]).not.toHaveProperty("bookingLookup")
+  })
 })
