@@ -116,9 +116,10 @@ export function AiBookingSettings({
             <Label htmlFor={`ai-booking-lookup-${phoneNumberId}`}>Check live availability on this page</Label>
           </div>
           <p className="text-xs text-muted-foreground">
-            The AI opens your booking page for the customer&apos;s date and answers with what&apos;s free and the prices
-            it shows, then sends the link to book. Prices are always said to be live from your page. If the page
-            can&apos;t be read, the customer gets the link instead.
+            The AI opens your booking page for the customer&apos;s date and answers right in the chat with what&apos;s
+            free and the prices it shows, then asks which one they&apos;d like so your team can confirm. The link is
+            added only when the customer asks for it. If the page can&apos;t be read, the customer gets the link
+            instead.
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <Button
