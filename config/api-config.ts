@@ -336,6 +336,9 @@ export const CHAT_ENDPOINTS = {
   ASSIGN: (conversationId: string) => `${API_BASE_URL}/chat/conversations/${conversationId}/assign`,
   UNASSIGN: (conversationId: string) => `${API_BASE_URL}/chat/conversations/${conversationId}/unassign`,
   RESUME_AI: (conversationId: string) => `${API_BASE_URL}/chat/conversations/${conversationId}/resume-ai`,
+  /** Tags the AI added to the contact in this chat. */
+  AI_TAGS: (conversationId: string, accountId: string) =>
+    `${API_BASE_URL}/chat/conversations/${conversationId}/ai-tags?accountId=${accountId}`,
   ADD_LABEL: (conversationId: string) => `${API_BASE_URL}/chat/conversations/${conversationId}/labels`,
   REMOVE_LABEL: (conversationId: string, label: string, accountId: string) =>
     `${API_BASE_URL}/chat/conversations/${conversationId}/labels/${encodeURIComponent(label)}?accountId=${accountId}`,
@@ -755,6 +758,15 @@ export const AI_AUTO_REPLY_ENDPOINTS = {
   /** What the AI would read on the booking page for a booking a week ahead. */
   TEST_BOOKING_LOOKUP: (phoneNumberId: string) =>
     `${API_BASE_URL}/ai-auto-reply/${encodeURIComponent(phoneNumberId)}/booking-lookup/test`,
+}
+
+/** AI tagging of incoming messages, one setting per WhatsApp number. */
+export const AI_TAGS_ENDPOINTS = {
+  SETTINGS: (phoneNumberId: string, accountId: string) =>
+    `${API_BASE_URL}/ai-tags/${encodeURIComponent(phoneNumberId)}?accountId=${accountId}`,
+  SAVE: (phoneNumberId: string) => `${API_BASE_URL}/ai-tags/${encodeURIComponent(phoneNumberId)}`,
+  /** Which tags a message would get; nothing is tagged. */
+  TEST: (phoneNumberId: string) => `${API_BASE_URL}/ai-tags/${encodeURIComponent(phoneNumberId)}/test`,
 }
 
 export const AUTOMATION_ENDPOINTS = {

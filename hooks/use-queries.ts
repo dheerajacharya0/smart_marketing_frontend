@@ -78,11 +78,16 @@ import {
   getPartnerAccessStatus,
   type FacebookAccount,
   getAiAutoReply,
+  getAiTags,
+  getConversationAiTags,
 } from "@/services/api"
 
 export const queryKeys = {
   aiAutoReply: (accountId: string, phoneNumberId: string) =>
     ["ai-auto-reply", accountId, phoneNumberId] as const,
+  aiTags: (accountId: string, phoneNumberId: string) => ["ai-tags", accountId, phoneNumberId] as const,
+  conversationAiTags: (accountId: string, conversationId: string) =>
+    ["conversation-ai-tags", accountId, conversationId] as const,
   segments: (accountId: string) => ["segments", accountId] as const,
   contacts: (accountId: string, filters?: ContactListFilters) =>
     ["contacts", accountId, filters ?? {}] as const,
@@ -1060,6 +1065,35 @@ export function useAiAutoReply(accountId: string | null | undefined, phoneNumber
     queryKey: queryKeys.aiAutoReply(accountId ?? "", phoneNumberId ?? ""),
     queryFn: () => getAiAutoReply(phoneNumberId as string, accountId as string),
     enabled: Boolean(accountId && phoneNumberId),
+    retry: false,
+  })
+}
+
+/**
+ * AI tagging settings for one number. Owners and admins only: an agent gets
+ * a 403, and an older backend a 404; the card hides itself on either.
+ */
+export function useAiTags(accountId: string | null | undefined, phoneNumberId: string | null | undefined) {
+  return useQuery({
+    queryKey: queryKeys.aiTags(accountId ?? "", phoneNumberId ?? ""),
+    queryFn: () => getAiTags(phoneNumberId as string, accountId as string),
+    enabled: Boolean(accountId && phoneNumberId),
+    retry: false,
+  })
+}
+
+/**
+ * Tags the AI added in a chat, newest first. The AI tags a minute after the
+ * customer goes quiet, so this looks again every minute while the chat is open.
+ */
+export function useConversationAiTags(accountId: string | null | undefined, conversationId: string | null | undefined) {
+  return useQuery({
+    queryKey: queryKeys.conversationAiTags(accountId ?? "", conversationId ?? ""),
+    queryFn: () => getConversationAiTags(conversationId as string, accountId as string),
+    enabled: Boolean(accountId && conversationId),
+    // Not after an error: an older backend has no such route, and would be
+    // asked again every minute for as long as the chat is open.
+    refetchInterval: (q) => (q.state.status === "error" ? false : 60_000),
     retry: false,
   })
 }

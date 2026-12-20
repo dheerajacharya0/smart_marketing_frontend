@@ -70,6 +70,7 @@ import { publishConversationUpdate, useWhatsappConversations } from "@/hooks/use
 import { useChatMessages, type ConversationMessage } from "@/hooks/use-chat-messages"
 import { useFlowHandoffs } from "@/hooks/use-flow-handoffs"
 import { AiPausedBanner } from "@/components/chat/ai-paused-banner"
+import { AiTagsNote } from "@/components/chat/ai-tags-note"
 import { AI_HANDOFF_PAUSE_MS, aiPausedUntil } from "@/lib/ai-auto-reply"
 import { Badge } from "@/components/ui/badge"
 import { X, Bot, StickyNote, IndianRupee } from "lucide-react"
@@ -609,6 +610,8 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
           />
         )}
       </div>
+
+      {context && <AiTagsNote conversationId={chatId} accountId={context.accountId} />}
 
       {aiPausedTill && context && (
         <AiPausedBanner

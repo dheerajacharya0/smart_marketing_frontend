@@ -1,5 +1,5 @@
 import Cookies from "js-cookie" // If you use js-cookie, otherwise use document.cookie
-import { AUTH_ENDPOINTS, WEBHOOK_ENDPOINTS, LINKS_ENDPOINTS, ADS_ENDPOINTS, CONVERSIONS_ENDPOINTS, LEDGER_ENDPOINTS, INTEGRATIONS_ENDPOINTS, PAYMENTS_ENDPOINTS, API_KEYS_ENDPOINTS, WHATSAPP_FLOWS_ENDPOINTS, FACEBOOK_ENDPOINTS, WHATSAPP_ENDPOINTS, CHAT_ENDPOINTS, AUTOMATION_ENDPOINTS, AI_AUTO_REPLY_ENDPOINTS, CONTACTS_ENDPOINTS, CAMPAIGNS_ENDPOINTS, CAMPAIGN_SERIES_ENDPOINTS, ANALYTICS_ENDPOINTS, SEGMENTS_ENDPOINTS, FLOWS_ENDPOINTS, TEAM_ENDPOINTS, DRIPS_ENDPOINTS, ALERTS_ENDPOINTS, SUPPORT_ENDPOINTS, BILLING_ENDPOINTS, ENTITLEMENTS_ENDPOINTS, PUSH_ENDPOINTS, CALL_ENDPOINTS } from "@/config/api-config"
+import { AUTH_ENDPOINTS, WEBHOOK_ENDPOINTS, LINKS_ENDPOINTS, ADS_ENDPOINTS, CONVERSIONS_ENDPOINTS, LEDGER_ENDPOINTS, INTEGRATIONS_ENDPOINTS, PAYMENTS_ENDPOINTS, API_KEYS_ENDPOINTS, WHATSAPP_FLOWS_ENDPOINTS, FACEBOOK_ENDPOINTS, WHATSAPP_ENDPOINTS, CHAT_ENDPOINTS, AUTOMATION_ENDPOINTS, AI_AUTO_REPLY_ENDPOINTS, AI_TAGS_ENDPOINTS, CONTACTS_ENDPOINTS, CAMPAIGNS_ENDPOINTS, CAMPAIGN_SERIES_ENDPOINTS, ANALYTICS_ENDPOINTS, SEGMENTS_ENDPOINTS, FLOWS_ENDPOINTS, TEAM_ENDPOINTS, DRIPS_ENDPOINTS, ALERTS_ENDPOINTS, SUPPORT_ENDPOINTS, BILLING_ENDPOINTS, ENTITLEMENTS_ENDPOINTS, PUSH_ENDPOINTS, CALL_ENDPOINTS } from "@/config/api-config"
 import type { TemplateComponent } from "@/lib/whatsapp-template"
 import type { MetaErrorCategory } from "@/lib/meta-errors"
 import { isPushActive, setPushActive } from "@/lib/push-state"
@@ -810,6 +810,8 @@ export interface PlanLimits {
   aiRepliesPerMonth?: number | null
   /** AI auto-reply messages per month; 0 on plans without it. */
   aiAutoRepliesPerMonth?: number | null
+  /** AI tagging checks per month; 0 on plans without it. Missing from an older backend. */
+  aiTagsPerMonth?: number | null
   aiCalling: boolean
   support: "self_serve" | "priority_email" | "priority_dedicated"
 }
@@ -828,6 +830,7 @@ export interface EntitlementUsage {
     aiDraftsThisMonth: number
     aiRepliesThisMonth?: number
     aiAutoRepliesThisMonth?: number
+    aiTagsThisMonth?: number
   }
 }
 
@@ -2430,6 +2433,69 @@ export async function testAiAutoReply(
     // live availability it reads the booking page (up to 30s) and asks again.
     timeoutMs: 120_000,
   })
+}
+
+/** One tag the AI may add, and what it means. The AI reads the meaning. */
+export interface AiTagDefinition {
+  name: string
+  meaning: string
+}
+
+/** AI tagging for one number. */
+export interface AiTagSettings {
+  phoneNumberId: string
+  enabled: boolean
+  tags: AiTagDefinition[]
+  /** Nothing saved yet: `tags` are suggestions. */
+  suggested: boolean
+  /** False on plans without AI tagging (Starter). */
+  planAllows: boolean
+  /** This month's checks for the whole account; null on a plan without AI tagging. */
+  usage: { used: number; limit: number | null; resetsOn: string } | null
+  maxTags: number
+  maxTagNameChars: number
+  maxTagMeaningChars: number
+}
+
+/** Owners and admins only: an agent gets a 403. */
+export async function getAiTags(phoneNumberId: string, accountId: string): Promise<AiTagSettings> {
+  return apiRequest<AiTagSettings>(AI_TAGS_ENDPOINTS.SETTINGS(phoneNumberId, accountId))
+}
+
+export async function saveAiTags(
+  phoneNumberId: string,
+  accountId: string,
+  input: { enabled?: boolean; tags?: AiTagDefinition[] },
+): Promise<AiTagSettings> {
+  return apiRequest<AiTagSettings>(AI_TAGS_ENDPOINTS.SAVE(phoneNumberId), {
+    method: "PUT",
+    body: JSON.stringify({ accountId, ...input }),
+  })
+}
+
+/** Which of the tags (the form's, saved or not) a message would get. Nothing is tagged. */
+export async function testAiTags(
+  phoneNumberId: string,
+  accountId: string,
+  input: { text: string; tags: AiTagDefinition[] },
+): Promise<{ tags: string[] }> {
+  return apiRequest<{ tags: string[] }>(AI_TAGS_ENDPOINTS.TEST(phoneNumberId), {
+    method: "POST",
+    body: JSON.stringify({ accountId, ...input }),
+    // The backend gives the model 20s, and may try a second one.
+    timeoutMs: 60_000,
+  })
+}
+
+/** A tag the AI added to the contact in a chat. */
+export interface ConversationAiTag {
+  tag: string
+  createdAt: string
+}
+
+/** Newest first. */
+export async function getConversationAiTags(conversationId: string, accountId: string): Promise<ConversationAiTag[]> {
+  return apiRequest<ConversationAiTag[]>(CHAT_ENDPOINTS.AI_TAGS(conversationId, accountId))
 }
 
 export async function unassignConversation(

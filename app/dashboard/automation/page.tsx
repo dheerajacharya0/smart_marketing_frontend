@@ -78,6 +78,7 @@ import { RuleActionsEditor } from "./rule-actions-editor"
 import { RuleConditionsEditor } from "./rule-conditions-editor"
 import { RuleTriggerEditor } from "./rule-trigger-editor"
 import { AiAutoReplyCard } from "@/components/automation/ai-auto-reply-card"
+import { AiTagsCard } from "@/components/automation/ai-tags-card"
 
 interface RuleForm {
   phoneNumberId: string
@@ -657,6 +658,15 @@ export default function AutomationRulesPage() {
       {accountId && aiNumber && (
         <AiAutoReplyCard
           key={aiNumber.phoneNumberId}
+          accountId={accountId}
+          phoneNumberId={aiNumber.phoneNumberId}
+          numberLabel={phoneNumbers.length > 1 ? aiNumber.displayPhoneNumber || aiNumber.verifiedName || undefined : undefined}
+        />
+      )}
+
+      {accountId && aiNumber && (
+        <AiTagsCard
+          key={`tags-${aiNumber.phoneNumberId}`}
           accountId={accountId}
           phoneNumberId={aiNumber.phoneNumberId}
           numberLabel={phoneNumbers.length > 1 ? aiNumber.displayPhoneNumber || aiNumber.verifiedName || undefined : undefined}

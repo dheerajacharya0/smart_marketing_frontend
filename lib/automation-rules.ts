@@ -112,7 +112,8 @@ export const TRIGGER_HINTS: Record<AutomationTriggerType, string> = {
   keyword: "Fires on inbound text. Use the catch-all match to reply to anything.",
   button: "Fires when someone taps a button in one of your messages.",
   new_contact: "Fires once, when the contact is first created.",
-  tag_added: "Fires whenever this tag is added, including by another rule.",
+  tag_added:
+    "Fires the first time a contact gets this tag: added on the contact, through the API or Zapier, or by AI tags. Not by bulk tagging, a CSV import or another rule.",
   no_reply: "Fires when your last message has gone unanswered for this long.",
   ad_click:
     "Fires on the first message of a chat started from a Click-to-WhatsApp ad. Checked before your bot flows and your other rules, so the ad's own reply wins.",
