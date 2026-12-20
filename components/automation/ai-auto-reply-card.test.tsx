@@ -268,7 +268,7 @@ describe("AiAutoReplyCard", () => {
     renderCard()
     const input = screen.getByLabelText("Online booking link (optional)") as HTMLInputElement
     expect(input.value).toBe(link)
-    expect(screen.getByText(/A customer asking about 6 Jan to 7 Jan, 2 adults, gets:/)).toBeTruthy()
+    expect(screen.getByText(/A customer asking about 6 Jan to 7 Jan, 2 people, gets:/)).toBeTruthy()
 
     // Edited and not saved: the example is of the saved link, so it hides.
     fireEvent.change(input, { target: { value: "https://hotel.example.com/book" } })
@@ -299,6 +299,36 @@ describe("AiAutoReplyCard", () => {
     expect(screen.getByText(/Customers' dates can't be filled into this link, so they get it as it is/)).toBeTruthy()
   })
 
+  it("saves the live availability switch with the form", async () => {
+    query.current = {
+      data: {
+        ...settings,
+        businessInfo: "Info",
+        bookingUrl: "https://letsbook.me/booking/nest",
+        bookingLookup: false,
+        bookingLookupAvailable: true,
+      },
+    }
+    api.saveAiAutoReply.mockResolvedValue({ ...settings, businessInfo: "Info" })
+    renderCard()
+    fireEvent.click(screen.getByLabelText("Check live availability on this page"))
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(api.saveAiAutoReply).toHaveBeenCalled())
+    expect(api.saveAiAutoReply.mock.calls[0][2]).toMatchObject({ bookingLookup: true })
+  })
+
+  it("leaves the hidden switch out of the save where the server can't look up", async () => {
+    query.current = {
+      data: { ...settings, businessInfo: "Info", bookingUrl: "", bookingLookup: true, bookingLookupAvailable: false },
+    }
+    api.saveAiAutoReply.mockResolvedValue({ ...settings, businessInfo: "Info" })
+    renderCard()
+    expect(screen.queryByLabelText("Check live availability on this page")).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(api.saveAiAutoReply).toHaveBeenCalled())
+    expect(api.saveAiAutoReply.mock.calls[0][2]).not.toHaveProperty("bookingLookup")
+  })
+
   it("leaves the booking link out for an older backend", async () => {
     query.current = { data: { ...settings, businessInfo: "Info" } }
     api.saveAiAutoReply.mockResolvedValue({ ...settings, businessInfo: "Info" })
@@ -307,6 +337,7 @@ describe("AiAutoReplyCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }))
     await waitFor(() => expect(api.saveAiAutoReply).toHaveBeenCalled())
     expect(api.saveAiAutoReply.mock.calls[0][2]).not.toHaveProperty("bookingUrl")
+    expect(api.saveAiAutoReply.mock.calls[0][2]).not.toHaveProperty("bookingLookup")
   })
 
   it("reports a failed save", async () => {

@@ -2174,15 +2174,22 @@ export interface AiAutoReplySettings {
   duringHoursWaitOptions?: number[]
   /** The online booking page the AI links to; "" for none. Missing from an older backend. */
   bookingUrl?: string
-  /** The saved link as a customer staying a week from now would get it. */
+  /**
+   * The saved link as a customer booking a week from now would get it: a stay
+   * (checkin to checkout) or one date (no checkout), whichever the link takes.
+   */
   bookingLinkExample?: {
     url: string
     /** Their dates are in it; when not, the link goes as it is. */
     filled: boolean
     checkin: string
-    checkout: string
+    checkout?: string | null
     adults?: number
   } | null
+  /** The AI reads the booking page for the customer's dates and answers from it. Missing from an older backend. */
+  bookingLookup?: boolean
+  /** Whether the server can read booking pages at all. */
+  bookingLookupAvailable?: boolean
   /** False on plans without AI auto-reply (Starter). */
   planAllows: boolean
   /** Websites and PDFs the AI also answers from. Missing from an older backend. */
@@ -2237,7 +2244,14 @@ export interface AiKnowledgeSource {
 export type AiAutoReplyInput = Partial<
   Pick<
     AiAutoReplySettings,
-    "enabled" | "businessInfo" | "timeZone" | "hours" | "handoffMessage" | "duringHoursWaitMinutes" | "bookingUrl"
+    | "enabled"
+    | "businessInfo"
+    | "timeZone"
+    | "hours"
+    | "handoffMessage"
+    | "duringHoursWaitMinutes"
+    | "bookingUrl"
+    | "bookingLookup"
   >
 >
 
@@ -2349,6 +2363,49 @@ export interface AiTestReply {
   photos?: { url: string; alt: string }[]
   /** PDFs sent after the photos, by file name. Missing from an older backend. */
   files?: { name: string }[]
+  /**
+   * Live availability for this message: "found" when the AI answered from the
+   * booking page, "off" when it wasn't asked to, else why the page wasn't read.
+   */
+  liveAvailability?:
+    | "found"
+    | "off"
+    | "no-dates"
+    | "link-without-dates"
+    | "unavailable"
+    | "busy"
+    | "blocked"
+    | "refused"
+    | "failed"
+  /** "Checking availability now…", sent before the answer while the page was read. */
+  checking?: string | null
+}
+
+/** What the AI read on the booking page in a lookup test. */
+export interface AiBookingLookupTest {
+  /** The page, with the sample booking's dates in it. */
+  url: string
+  checkin: string
+  checkout: string | null
+  adults: number | null
+  ok: boolean
+  reason: "unavailable" | "busy" | "blocked" | "refused" | "failed" | null
+  /** The start of the page text the AI reads. */
+  text: string | null
+}
+
+/** Reads the booking page (the form's link, else the saved one) as the AI would. */
+export async function testAiBookingLookup(
+  phoneNumberId: string,
+  accountId: string,
+  bookingUrl?: string,
+): Promise<AiBookingLookupTest> {
+  return apiRequest<AiBookingLookupTest>(AI_AUTO_REPLY_ENDPOINTS.TEST_BOOKING_LOOKUP(phoneNumberId), {
+    method: "POST",
+    body: JSON.stringify({ accountId, ...(bookingUrl !== undefined ? { bookingUrl } : {}) }),
+    // Opening the page takes the backend up to 30s.
+    timeoutMs: 60_000,
+  })
 }
 
 /**
@@ -2363,8 +2420,9 @@ export async function testAiAutoReply(
   return apiRequest<AiTestReply>(AI_AUTO_REPLY_ENDPOINTS.TEST(phoneNumberId), {
     method: "POST",
     body: JSON.stringify({ accountId, ...input }),
-    // The backend gives the model up to 25s, and may try a second one.
-    timeoutMs: 60_000,
+    // The backend gives the model up to 25s, and may try a second one; with
+    // live availability it reads the booking page (up to 30s) and asks again.
+    timeoutMs: 120_000,
   })
 }
 

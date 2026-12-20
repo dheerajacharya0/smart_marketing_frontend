@@ -30,6 +30,7 @@ import {
   type DayRow,
 } from "@/lib/ai-auto-reply"
 import { saveAiAutoReply, type AiAutoReplySettings } from "@/services/api"
+import { AiBookingSettings } from "./ai-booking-settings"
 import { AiKnowledgeSources } from "./ai-knowledge-sources"
 import { AiTestChat } from "./ai-test-chat"
 import { AiUsageSummary } from "./ai-usage-summary"
@@ -58,6 +59,7 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
   const [handoffMessage, setHandoffMessage] = useState("")
   const [wait, setWait] = useState<number | null>(null)
   const [bookingUrl, setBookingUrl] = useState("")
+  const [bookingLookup, setBookingLookup] = useState(false)
   const [saving, setSaving] = useState(false)
   const [formFrom, setFormFrom] = useState<string | null>(null)
 
@@ -76,6 +78,7 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
         s.handoffMessage,
         s.duringHoursWaitMinutes ?? null,
         s.bookingUrl ?? "",
+        s.bookingLookup ?? false,
       ])
     : null
   if (s && savedForm !== formFrom) {
@@ -87,6 +90,7 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
     setHandoffMessage(s.handoffMessage)
     setWait(s.duringHoursWaitMinutes ?? null)
     setBookingUrl(s.bookingUrl ?? "")
+    setBookingLookup(s.bookingLookup ?? false)
   }
 
   const zones = useMemo(
@@ -150,8 +154,8 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
   const waitValues = waitOptions && wait !== null && !waitOptions.includes(wait) ? [...waitOptions, wait] : waitOptions
   // An older backend refuses a field it doesn't know: send it only when it's there.
   const bookingShown = settings.bookingUrl !== undefined
-  const example = settings.bookingLinkExample
-  const exampleShown = example && bookingUrl.trim() === settings.bookingUrl
+  // Only where the server can look pages up: the switch is hidden otherwise.
+  const lookupShown = settings.bookingLookup !== undefined && settings.bookingLookupAvailable === true
 
   const updateRow = (index: number, patch: Partial<DayRow>) =>
     setRows((prev) => prev.map((row, i) => (i === index ? { ...row, ...patch } : row)))
@@ -168,6 +172,7 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
         handoffMessage,
         ...(waitShown ? { duringHoursWaitMinutes: wait } : {}),
         ...(bookingShown ? { bookingUrl } : {}),
+        ...(lookupShown ? { bookingLookup } : {}),
       })
       queryClient.setQueryData(queryKeys.aiAutoReply(accountId, phoneNumberId), saved)
       toast.success(saved.enabled ? "AI auto-reply is on" : "AI auto-reply settings saved")
@@ -327,38 +332,15 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
         </div>
 
         {bookingShown && (
-          <div className="space-y-2">
-            <Label htmlFor={`ai-booking-${phoneNumberId}`}>Online booking link (optional)</Label>
-            <Input
-              id={`ai-booking-${phoneNumberId}`}
-              type="url"
-              inputMode="url"
-              value={bookingUrl}
-              maxLength={500}
-              onChange={(e) => setBookingUrl(e.target.value)}
-              placeholder="https://"
-            />
-            <p className="text-xs text-muted-foreground">
-              If customers can book on your website, search any dates on your booking page and paste the address here.
-              When a customer gives their dates, the AI sends this link with their dates filled in, so they see live
-              prices and availability and can book.
-            </p>
-            {exampleShown &&
-              (example.filled ? (
-                <p className="break-all text-xs text-muted-foreground">
-                  A customer asking about {shortDate(example.checkin)} to {shortDate(example.checkout)}
-                  {example.adults ? `, ${example.adults} adults` : ""}, gets:{" "}
-                  <a href={example.url} target="_blank" rel="noopener noreferrer" className="text-primary underline">
-                    {example.url}
-                  </a>
-                </p>
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  Customers&apos; dates can&apos;t be filled into this link, so they get it as it is. Search a
-                  check-in and check-out date on your booking page first, then copy the address from there.
-                </p>
-              ))}
-          </div>
+          <AiBookingSettings
+            accountId={accountId}
+            phoneNumberId={phoneNumberId}
+            settings={settings}
+            bookingUrl={bookingUrl}
+            onBookingUrlChange={setBookingUrl}
+            lookup={bookingLookup}
+            onLookupChange={setBookingLookup}
+          />
         )}
 
         <div className="flex justify-end">
@@ -379,6 +361,7 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
               handoffMessage={handoffMessage}
               duringHoursWaitMinutes={waitShown ? wait : undefined}
               bookingUrl={bookingShown ? bookingUrl : undefined}
+              bookingLookup={lookupShown ? bookingLookup : undefined}
               aiOn={settings.enabled}
               blocked={
                 tooLong
@@ -395,8 +378,3 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
   )
 }
 
-/** "6 Jan" from "2027-01-06". */
-function shortDate(ymd: string): string {
-  const date = new Date(`${ymd}T00:00:00`)
-  return Number.isNaN(date.getTime()) ? ymd : date.toLocaleDateString("en-IN", { day: "numeric", month: "short" })
-}
