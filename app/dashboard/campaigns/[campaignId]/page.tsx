@@ -684,6 +684,9 @@ export default function CampaignDetailPage() {
                 )}
               </DetailRow>
               <DetailRow label="Link tracking">{campaign.trackLinks ? "On" : "Off"}</DetailRow>
+              <DetailRow label="Automatic retry">
+                {campaign.autoRetryMarketingLimit ? "Once, 24h after Meta's marketing limit" : "Off"}
+              </DetailRow>
               {campaign.scheduledAt && (
                 <DetailRow label="Scheduled">{formatDateTime(campaign.scheduledAt)}</DetailRow>
               )}

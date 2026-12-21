@@ -96,6 +96,33 @@ describe("CampaignFailureGroups", () => {
   })
 })
 
+describe("repeat failures", () => {
+  it("warns beside the retry when some already failed again", () => {
+    render(
+      <CampaignFailureGroups
+        campaign={{ id: "c1", status: "completed" }}
+        accountId="acc-1"
+        groups={[
+          {
+            ...billing,
+            code: 131049,
+            category: "marketing_limit",
+            label: "Meta's marketing limit",
+            fixUrl: null,
+            count: 18,
+            readyCount: 18,
+            repeatCount: 10,
+          },
+        ]}
+        onResent={() => {}}
+      />
+    )
+    expect(screen.getByText(/10 of these were already retried and Meta refused again/)).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: /Retry 18 people anyway/ }))
+    expect(screen.getByRole("alertdialog").textContent).toMatch(/Meta refused again/)
+  })
+})
+
 describe("failure-rate pause", () => {
   const paused = {
     status: "paused" as const,

@@ -3955,6 +3955,8 @@ export interface Campaign {
   clickedCount?: number
   /** Whether URLs in this campaign's parameters were rewritten as tracked links. */
   trackLinks?: boolean
+  /** Opt-in: 131049 failures are sent once more automatically, 24h later. */
+  autoRetryMarketingLimit?: boolean
   /** Labels added to each contact once their message was sent. */
   recipientTags?: string[]
   startedAt: string | null
@@ -4080,6 +4082,11 @@ export async function createCampaign(details: {
    * recipient actually sees, which is the customer's call, not a default.
    */
   trackLinks?: boolean
+  /**
+   * Send once more, automatically, to people Meta refused for its marketing
+   * limit (131049), 24h after the failure. Off by default: retries cost money.
+   */
+  autoRetryMarketingLimit?: boolean
   /** Labels added to each contact once their message is sent (max 5). */
   recipientTags?: string[]
   // At most one of audienceTag, segmentId, audienceRules, followUpCampaignId (400 otherwise)
@@ -4736,6 +4743,21 @@ export interface CampaignFailureGroup {
   readyCount: number
   /** When the next waiting one becomes resendable. */
   readyAt: string | null
+  /**
+   * How many of `count` failed again after already being resent from this
+   * page. Optional: a backend from before the field omits it.
+   */
+  repeatCount?: number
+  /**
+   * Of `readyCount`, how many were already resent (repeats still inside
+   * Meta's 24h aren't counted). Optional, like `repeatCount`.
+   */
+  readyRepeatCount?: number
+  /**
+   * Meta's marketing limit only: when an automatic retry (if the campaign has
+   * it on) sends the never-resent ones. In the past means "on the next sweep".
+   */
+  autoRetryAt?: string | null
 }
 
 export async function getCampaignFailures(

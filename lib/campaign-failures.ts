@@ -14,9 +14,50 @@ export function resendLabel(group: CampaignFailureGroup): string | null {
   const people = n === 1 ? "1 person" : `${n.toLocaleString()} people`
   // Billing and account problems are fixed by the customer first; the rest
   // (throttling, Meta hiccups, the marketing cap) just needed time.
-  return group.category === "billing" || group.category === "account"
-    ? `Resend to ${people}`
-    : `Retry ${people}`
+  if (group.category === "billing" || group.category === "account") return `Resend to ${people}`
+  // Some of the ones this would send already failed the same way after a
+  // retry: still allowed, but not presented as the obvious next step.
+  return readyRepeats(group) > 0 ? `Retry ${people} anyway` : `Retry ${people}`
+}
+
+/** How many in the group failed again after already being resent. */
+function repeats(group: CampaignFailureGroup): number {
+  return group.resendable ? Math.min(group.repeatCount ?? 0, group.count) : 0
+}
+
+/**
+ * Of the ones a resend would send now, how many were already resent. A
+ * backend from before `readyRepeatCount` only gives the group total, which is
+ * the best guess then.
+ */
+function readyRepeats(group: CampaignFailureGroup): number {
+  if (!group.resendable) return 0
+  return Math.min(group.readyRepeatCount ?? repeats(group), group.readyCount)
+}
+
+/**
+ * The warning under a group where some failed again after a retry, or null.
+ * For Meta's marketing limit a second refusal means Meta still judges these
+ * people unlikely to engage, and Meta's docs say repeated resends to a capped
+ * person cause more failures; time alone won't fix it.
+ */
+export function repeatWarning(group: CampaignFailureGroup): string | null {
+  return warningFor(group, repeats(group), group.count)
+}
+
+/** The repeat warning for `n` of `total` people. */
+function warningFor(group: CampaignFailureGroup, n: number, total: number): string | null {
+  if (n === 0) return null
+  const who =
+    n === total
+      ? n === 1
+        ? "This person was"
+        : `All ${n.toLocaleString()} were`
+      : `${n.toLocaleString()} of these ${n === 1 ? "was" : "were"}`
+  if (group.category === "marketing_limit") {
+    return `${who} already retried and Meta refused again. Meta keeps holding back marketing to people it expects won't engage, and repeated retries can keep them blocked longer. Reach them with a message they start instead, such as a click-to-WhatsApp ad or a QR code.`
+  }
+  return `${who} already retried and failed the same way again. Retrying without changing anything will likely fail again.`
 }
 
 /**
@@ -35,6 +76,26 @@ export function waitingNote(group: CampaignFailureGroup): string | null {
     : `Can be retried from ${formatDateTime(group.readyAt)}, 24 hours after Meta refused.`
 }
 
+/**
+ * On a campaign with automatic retry: the line saying Meta's marketing-limit
+ * failures that were never resent will go once more by themselves, replacing
+ * the waiting note. Null when it doesn't apply.
+ */
+export function autoRetryNote(
+  group: CampaignFailureGroup,
+  autoRetry: boolean | undefined,
+  now: number = Date.now()
+): string | null {
+  if (!autoRetry || group.category !== "marketing_limit" || !group.resendable) return null
+  const pending = group.count - repeats(group)
+  if (pending <= 0) return null
+  const who = pending === 1 ? "1 person" : `${pending.toLocaleString()} people`
+  const at = group.autoRetryAt ? new Date(group.autoRetryAt) : null
+  return at && !Number.isNaN(at.getTime()) && at.getTime() > now
+    ? `Automatic retry is on: ${who} will be sent again from ${formatDateTime(group.autoRetryAt!)}, 24 hours after Meta refused.`
+    : `Automatic retry is on: ${who} will be sent again shortly.`
+}
+
 /** What the confirm dialog warns before a resend. */
 export function resendConfirmText(group: CampaignFailureGroup): string {
   const n = group.readyCount
@@ -43,7 +104,10 @@ export function resendConfirmText(group: CampaignFailureGroup): string {
     group.category === "billing" || group.category === "account"
       ? " Fix the problem in Meta first, or they will fail the same way."
       : ""
-  return `The campaign's message goes to ${them} again, and the campaign shows as running until they are sent. Meta charges for each delivered message.${fixFirst}`
+  // Only about the people this resend sends, not repeats still waiting.
+  const warning = warningFor(group, readyRepeats(group), n)
+  const again = warning ? ` ${warning}` : ""
+  return `The campaign's message goes to ${them} again, and the campaign shows as running until they are sent. Meta charges for each delivered message.${fixFirst}${again}`
 }
 
 /** Whether the campaign paused itself because most of its messages failed. */

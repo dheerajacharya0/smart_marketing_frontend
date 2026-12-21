@@ -42,6 +42,13 @@ describe("duplicatePrefill", () => {
     })
   })
 
+  it("carries automatic retry into a duplicate, not a follow-up", () => {
+    const withRetry = { ...campaign, autoRetryMarketingLimit: true } as Campaign
+    expect(duplicatePrefill(withRetry, oct1).autoRetryMarketingLimit).toBe(true)
+    expect(duplicatePrefill(campaign, oct1).autoRetryMarketingLimit).toBe(false)
+    expect(followUpPrefill(withRetry, "not_replied").autoRetryMarketingLimit).toBeUndefined()
+  })
+
   it("keeps following the same campaign when duplicating a follow-up", () => {
     const p = duplicatePrefill(
       { ...campaign, followUpCampaignId: "c0", followUpFilter: "not_read" } as Campaign,
