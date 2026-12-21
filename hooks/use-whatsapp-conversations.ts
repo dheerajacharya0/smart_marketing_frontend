@@ -28,6 +28,8 @@ export interface Conversation {
   labels: string[]
   /** When AI auto-reply last handed this chat to the team, or null. */
   aiHandoffAt: string | null
+  /** What the AI told the team the customer wants at that handoff, or null. */
+  aiHandoffSummary: string | null
 }
 
 /**
@@ -48,15 +50,22 @@ export interface RawConversation {
   assigneeName?: string | null
   labels?: string[] | null
   aiHandoffAt?: string | null
+  aiHandoffSummary?: string | null
 }
 
 /**
  * A realtime payload from a backend that doesn't send `aiHandoffAt` leaves
  * the field out; mapping that to null would hide the Resume AI banner on
- * every new message while the AI is still paused.
+ * every new message while the AI is still paused. The handoff summary is kept
+ * the same way, each field on its own.
  */
 export function keepHandoff(updated: Conversation, raw: RawConversation, prev?: Conversation): Conversation {
-  return raw.aiHandoffAt === undefined && prev ? { ...updated, aiHandoffAt: prev.aiHandoffAt } : updated
+  if (!prev) return updated
+  return {
+    ...updated,
+    ...(raw.aiHandoffAt === undefined && { aiHandoffAt: prev.aiHandoffAt }),
+    ...(raw.aiHandoffSummary === undefined && { aiHandoffSummary: prev.aiHandoffSummary }),
+  }
 }
 
 function mapConversation(raw: RawConversation): Conversation {
@@ -75,6 +84,7 @@ function mapConversation(raw: RawConversation): Conversation {
     assigneeName: raw.assigneeName ?? null,
     labels: Array.isArray(raw.labels) ? raw.labels : [],
     aiHandoffAt: raw.aiHandoffAt ?? null,
+    aiHandoffSummary: raw.aiHandoffSummary ?? null,
   }
 }
 

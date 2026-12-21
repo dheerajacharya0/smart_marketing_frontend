@@ -95,6 +95,22 @@ export function aiPausedUntil(
   return until > now ? new Date(until) : null
 }
 
+/**
+ * The AI's summary for the paused-chat banner: from the handoff that just
+ * arrived over the socket when it is at least as new as the chat's saved one,
+ * else the saved one. Null when there is none.
+ */
+export function handoffSummaryFor(
+  conversation: { aiHandoffAt?: string | null; aiHandoffSummary?: string | null } | null | undefined,
+  live: { at: Date; summary: string | null } | null | undefined,
+): string | null {
+  const saved = conversation?.aiHandoffSummary?.trim() || null
+  if (!live) return saved
+  const savedAt = conversation?.aiHandoffAt ? new Date(conversation.aiHandoffAt).getTime() : NaN
+  if (Number.isFinite(savedAt) && savedAt > live.at.getTime()) return saved
+  return live.summary
+}
+
 /** The server's limits, for a backend too old to send them. */
 export const KNOWLEDGE_DEFAULTS = { maxSources: 5, maxKnowledgeChars: 50_000, maxSourceChars: 20_000 }
 

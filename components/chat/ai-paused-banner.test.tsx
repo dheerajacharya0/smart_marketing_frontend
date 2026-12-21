@@ -14,12 +14,13 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-const show = (onResumed = vi.fn()) => {
+const show = (onResumed = vi.fn(), summary?: string | null) => {
   render(
     <AiPausedBanner
       conversationId="c1"
       accountId="acc-1"
       pausedUntil={new Date("2026-12-17T15:00:00Z")}
+      summary={summary}
       onResumed={onResumed}
     />,
   )
@@ -30,6 +31,14 @@ describe("AiPausedBanner", () => {
   it("says the AI handed the chat over", () => {
     show()
     expect(screen.getByText(/AI auto-reply handed this chat to your team/)).toBeTruthy()
+    expect(screen.queryByTestId("ai-handoff-summary")).toBeNull()
+  })
+
+  it("shows what the customer wants when the AI wrote it", () => {
+    show(vi.fn(), "Wants 2 cottages on 28 Dec; asks the total.")
+    expect(screen.getByTestId("ai-handoff-summary").textContent).toBe(
+      "Customer wants: Wants 2 cottages on 28 Dec; asks the total.",
+    )
   })
 
   it("resumes the AI for this chat", async () => {

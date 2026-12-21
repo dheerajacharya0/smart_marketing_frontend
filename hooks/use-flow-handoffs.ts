@@ -10,6 +10,8 @@ export interface FlowHandoff {
   at: Date
   /** True for AI auto-reply's handoff, which offers Resume AI. */
   ai: boolean
+  /** The AI's summary for the team; null for a flow or when it wrote none. */
+  summary: string | null
 }
 
 // Session-scoped store shared by the chat sidebar and the open thread, so a
@@ -51,6 +53,7 @@ export function useFlowHandoffs(accountId: string | null) {
       variables: msg.variables || {},
       at: handoffTime(msg.at),
       ai: msg.source === "ai_auto_reply",
+      summary: typeof msg.summary === "string" && msg.summary.trim() ? msg.summary.trim() : null,
     })
     notify()
   }, [])

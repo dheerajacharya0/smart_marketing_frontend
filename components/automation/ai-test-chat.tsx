@@ -18,6 +18,8 @@ const CONTEXT_MESSAGES = 20
 interface ChatEntry extends AiTestMessage {
   /** Set on the AI's answer when it handed the chat to the team. */
   handoff?: boolean
+  /** For a handoff: what the team would see the customer wants. */
+  summary?: string | null
   /** What the AI's own answer had that the business info doesn't. */
   heldBack?: string
   /** Website photos the AI would send after its reply. */
@@ -131,6 +133,7 @@ export function AiTestChat({
           from: "business",
           text: answer.text,
           handoff: answer.action === "handoff",
+          summary: answer.action === "handoff" ? answer.summary?.trim() || null : null,
           heldBack: answer.heldBack?.value,
           photos: answer.photos,
           files: answer.files,
@@ -245,6 +248,11 @@ export function AiTestChat({
                   <span className="max-w-[85%] text-right text-xs text-muted-foreground">
                     The AI&apos;s answer had &ldquo;{entry.heldBack}&rdquo;, which isn&apos;t in your business info,
                     websites or PDFs, so it handed over instead. If it&apos;s right, add it there.
+                  </span>
+                )}
+                {entry.handoff && entry.summary && (
+                  <span className="max-w-[85%] text-right text-xs text-muted-foreground">
+                    Your team would see: &ldquo;{entry.summary}&rdquo;
                   </span>
                 )}
                 <span className="flex items-center gap-1 text-xs text-muted-foreground">

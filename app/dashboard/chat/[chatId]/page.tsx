@@ -71,7 +71,7 @@ import { useChatMessages, type ConversationMessage } from "@/hooks/use-chat-mess
 import { useFlowHandoffs } from "@/hooks/use-flow-handoffs"
 import { AiPausedBanner } from "@/components/chat/ai-paused-banner"
 import { AiTagsNote } from "@/components/chat/ai-tags-note"
-import { AI_HANDOFF_PAUSE_MS, aiPausedUntil } from "@/lib/ai-auto-reply"
+import { AI_HANDOFF_PAUSE_MS, aiPausedUntil, handoffSummaryFor } from "@/lib/ai-auto-reply"
 import { Badge } from "@/components/ui/badge"
 import { X, Bot, StickyNote, IndianRupee } from "lucide-react"
 import { PaymentRequestDialog, type PaymentRequestInput } from "@/components/chat/payment-request-dialog"
@@ -618,6 +618,7 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
           conversationId={chatId}
           accountId={context.accountId}
           pausedUntil={aiPausedTill}
+          summary={handoffSummaryFor(conversation, isAiHandoff ? handoff : null)}
           onResumed={(updated) => {
             const resumedFrom = aiPausedTill.getTime() - AI_HANDOFF_PAUSE_MS
             setAiResumedAt((prev) => ({ ...prev, [chatId]: resumedFrom }))

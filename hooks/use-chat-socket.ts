@@ -21,6 +21,8 @@ export type ChatSocketMessage =
       source?: string
       /** Server time of the AI's handoff (ISO). */
       at?: string
+      /** The AI's summary for the team: what the customer wants. */
+      summary?: string | null
       variables?: Record<string, string>
     }
 

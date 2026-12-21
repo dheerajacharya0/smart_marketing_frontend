@@ -2084,6 +2084,11 @@ export interface Conversation {
    * before AI auto-reply.
    */
   aiHandoffAt?: string | null
+  /**
+   * What the AI told the team when it last handed the chat over: what the
+   * customer wants. Absent from older backends; null when it wrote none.
+   */
+  aiHandoffSummary?: string | null
   createdAt: string
 }
 
@@ -2357,6 +2362,8 @@ export interface AiTestMessage {
 export interface AiTestReply {
   /** "handoff": the AI would hand the chat to the team. */
   action: "reply" | "handoff"
+  /** For a handoff: the summary the team would see. Missing from an older backend. */
+  summary?: string | null
   /** What the customer would get: the reply, or the handoff message. */
   text: string
   /** Whether a real customer writing now would get the AI at all. */

@@ -189,6 +189,21 @@ describe("AiTestChat", () => {
     ask("Refund?")
     await waitFor(() => expect(screen.getByText(/Handed to your team/)).toBeTruthy())
     expect(screen.queryByText(/The AI's answer had/)).toBeNull()
+    expect(screen.queryByText(/Your team would see/)).toBeNull()
+  })
+
+  it("shows the summary the team would get with a handoff, never with a reply", async () => {
+    api.testAiAutoReply.mockResolvedValueOnce({
+      action: "handoff",
+      text: "We'll get back to you.",
+      summary: "Wants a refund for a broken parcel.",
+      aiAnswersNow: true,
+    })
+    renderChat()
+    ask("My parcel came broken, refund please")
+    await waitFor(() =>
+      expect(screen.getByText(/Your team would see: .Wants a refund for a broken parcel../)).toBeTruthy(),
+    )
   })
 
   it("sends the wait and says a real customer waits for the team first", async () => {

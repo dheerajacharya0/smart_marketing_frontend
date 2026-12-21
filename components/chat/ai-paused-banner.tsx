@@ -16,11 +16,14 @@ export function AiPausedBanner({
   conversationId,
   accountId,
   pausedUntil,
+  summary,
   onResumed,
 }: {
   conversationId: string
   accountId: string
   pausedUntil: Date
+  /** What the AI says the customer wants; left out when it wrote none. */
+  summary?: string | null
   onResumed: (conversation: Conversation) => void
 }) {
   const [resuming, setResuming] = useState(false)
@@ -47,10 +50,17 @@ export function AiPausedBanner({
   return (
     <div className="flex flex-wrap items-center gap-3 border-b bg-warning-soft p-3 text-warning">
       <Bot className="h-5 w-5 shrink-0" />
-      <p className="min-w-0 flex-1 text-sm">
-        <span className="font-medium">AI auto-reply handed this chat to your team.</span>{" "}
-        It won&apos;t reply here until {until}.
-      </p>
+      <div className="min-w-0 flex-1 text-sm">
+        <p>
+          <span className="font-medium">AI auto-reply handed this chat to your team.</span>{" "}
+          It won&apos;t reply here until {until}.
+        </p>
+        {summary && (
+          <p className="mt-1 break-words text-foreground" data-testid="ai-handoff-summary">
+            <span className="font-medium">Customer wants:</span> {summary}
+          </p>
+        )}
+      </div>
       <Button size="sm" variant="outline" className="h-8 shrink-0" onClick={resume} disabled={resuming}>
         {resuming ? "Resuming…" : "Resume AI"}
       </Button>

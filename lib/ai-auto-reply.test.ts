@@ -5,6 +5,7 @@ import {
   displayAddress,
   duringHoursLabel,
   fromDayRows,
+  handoffSummaryFor,
   hoursIssue,
   toDayRows,
   valueToWait,
@@ -146,5 +147,31 @@ describe("describeSource", () => {
     expect(describeSource({ kind: "pdf", pages: 2, chars: 10, fetchedAt: null, photos: 0 })).toBe(
       "2 pages · 10 characters",
     )
+  })
+})
+
+describe("handoffSummaryFor", () => {
+  const at = "2026-12-21T10:00:00.000Z"
+
+  it("uses the saved summary when no handoff came over the socket", () => {
+    expect(handoffSummaryFor({ aiHandoffAt: at, aiHandoffSummary: " Wants a refund. " }, null)).toBe("Wants a refund.")
+    expect(handoffSummaryFor({ aiHandoffAt: at, aiHandoffSummary: "  " }, null)).toBeNull()
+    expect(handoffSummaryFor(undefined, null)).toBeNull()
+  })
+
+  it("uses the live handoff's summary when it is as new or newer", () => {
+    const saved = { aiHandoffAt: at, aiHandoffSummary: "Old ask." }
+    expect(handoffSummaryFor(saved, { at: new Date(at), summary: "New ask." })).toBe("New ask.")
+    expect(handoffSummaryFor(saved, { at: new Date("2026-12-21T11:00:00Z"), summary: null })).toBeNull()
+    expect(handoffSummaryFor({}, { at: new Date(at), summary: "New ask." })).toBe("New ask.")
+  })
+
+  it("keeps the saved summary when the live handoff is older", () => {
+    expect(
+      handoffSummaryFor(
+        { aiHandoffAt: at, aiHandoffSummary: "Latest ask." },
+        { at: new Date("2026-12-21T09:00:00Z"), summary: "Earlier ask." },
+      ),
+    ).toBe("Latest ask.")
   })
 })
