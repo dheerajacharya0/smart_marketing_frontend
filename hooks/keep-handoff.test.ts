@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { handoffTime } from "./use-flow-handoffs"
 import { keepHandoff, type Conversation, type RawConversation } from "./use-whatsapp-conversations"
 
-const row = (aiHandoffAt: string | null): Conversation => ({
+const row = (aiHandoffAt: string | null, aiHandoffSummary: string | null = null): Conversation => ({
   id: "c1",
   wabaId: "w1",
   phoneNumberId: "pn-1",
@@ -15,6 +15,7 @@ const row = (aiHandoffAt: string | null): Conversation => ({
   assigneeName: null,
   labels: [],
   aiHandoffAt,
+  aiHandoffSummary,
 })
 const raw = (extra: Partial<RawConversation> = {}): RawConversation => ({
   id: "c1",
@@ -38,6 +39,16 @@ describe("keepHandoff", () => {
 
   it("leaves a new row alone", () => {
     expect(keepHandoff(row(null), raw()).aiHandoffAt).toBeNull()
+  })
+
+  it("keeps the summary when the payload leaves it out, and takes a sent one", () => {
+    const prev = row(at, "Wants a refund.")
+    expect(keepHandoff(row(at), raw({ aiHandoffAt: at }), prev).aiHandoffSummary).toBe("Wants a refund.")
+    expect(keepHandoff(row(at), raw({ aiHandoffAt: at, aiHandoffSummary: null }), prev).aiHandoffSummary).toBeNull()
+    expect(
+      keepHandoff(row(at, "Asks the price."), raw({ aiHandoffAt: at, aiHandoffSummary: "Asks the price." }), prev)
+        .aiHandoffSummary,
+    ).toBe("Asks the price.")
   })
 })
 
