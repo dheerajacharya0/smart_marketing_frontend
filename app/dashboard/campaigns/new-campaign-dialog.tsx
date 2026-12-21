@@ -205,6 +205,7 @@ export function NewCampaignDialog({
   const [repeatStart, setRepeatStart] = useState(() => localDateString())
   const [repeatEnd, setRepeatEnd] = useState(() => addDays(localDateString(), 6))
   const [trackLinks, setTrackLinks] = useState(false)
+  const [autoRetry, setAutoRetry] = useState(false)
   const [isCreating, setIsCreating] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
 
@@ -263,6 +264,7 @@ export function NewCampaignDialog({
     setRepeatStart(localDateString())
     setRepeatEnd(addDays(localDateString(), 6))
     setTrackLinks(false)
+    setAutoRetry(false)
     setCreateError(null)
   }
 
@@ -283,6 +285,7 @@ export function NewCampaignDialog({
     }
     setHeaderMedia(prefill.headerMedia)
     setTrackLinks(prefill.trackLinks)
+    setAutoRetry(prefill.autoRetryMarketingLimit ?? false)
     const a = prefill.audience
     if (a.mode === "tag") setTagAudience({ ...EMPTY_TAG_AUDIENCE, include: [a.tag] })
     if (a.mode === "tagRules") {
@@ -620,6 +623,7 @@ export function NewCampaignDialog({
         ...templateInputPayload(spec, inputs),
         ...(headerFormat && headerMedia ? { headerMedia } : {}),
         ...(trackLinks ? { trackLinks: true } : {}),
+        ...(autoRetry ? { autoRetryMarketingLimit: true } : {}),
         ...(labels.length ? { recipientTags: labels } : {}),
         // At most one audience selector; none means everyone not opted out.
         ...(audienceSelector ?? {}),
@@ -1207,6 +1211,26 @@ export function NewCampaignDialog({
               <Switch checked={trackLinks} onCheckedChange={setTrackLinks} />
             </div>
 
+            {/* One-off campaigns only: a repeating broadcast doesn't carry it yet. */}
+            {scheduleMode !== "repeat" && (
+              <div className="flex items-start justify-between gap-4 rounded-md border p-3">
+                <div>
+                  <p className="text-sm font-medium">Retry Meta&apos;s marketing limit automatically</p>
+                  <p className="text-xs text-muted-foreground">
+                    When Meta holds a marketing message back because the person got too many (error
+                    131049), send it once more 24 hours later. Meta charges for each retry that&apos;s
+                    delivered. Works best for contacts who know you; people who never messaged you are
+                    usually held back again.
+                  </p>
+                </div>
+                <Switch
+                  checked={autoRetry}
+                  onCheckedChange={setAutoRetry}
+                  aria-label="Retry Meta's marketing limit automatically"
+                />
+              </div>
+            )}
+
             {scheduleMode === "repeat" && !repeatError && (
               <p className="text-xs text-muted-foreground">
                 The estimate below is for one send to today&apos;s audience. Each send is priced when it
@@ -1245,6 +1269,12 @@ export function NewCampaignDialog({
                   <dt className="text-muted-foreground">Link tracking</dt>
                   <dd>{trackLinks ? "On" : "Off"}</dd>
                 </div>
+                {scheduleMode !== "repeat" && (
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-muted-foreground">Automatic retry</dt>
+                    <dd>{autoRetry ? "Once, after 24h" : "Off"}</dd>
+                  </div>
+                )}
                 <div className="flex justify-between gap-4">
                   <dt className="text-muted-foreground">Schedule</dt>
                   <dd className="text-right">

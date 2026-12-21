@@ -25,6 +25,8 @@ export interface CampaignPrefill {
   headerText?: string
   buttonParameters?: string[]
   trackLinks: boolean
+  /** Carried by a duplicate; a follow-up starts with it off. */
+  autoRetryMarketingLimit?: boolean
   audience: PrefillAudience
   /** Omitted to let the wizard suggest one from the name, as it does for a new campaign. */
   labels?: string[]
@@ -96,6 +98,7 @@ export function duplicatePrefill(c: Campaign, now: Date = new Date(), followedNa
     headerText: c.headerText ?? undefined,
     buttonParameters: c.buttonParameters ?? undefined,
     trackLinks: !!c.trackLinks,
+    autoRetryMarketingLimit: !!c.autoRetryMarketingLimit,
     audience: audienceOf(c, followedName),
     labels: [...new Set((c.recipientTags ?? []).map((l) => relabelForToday(l, now)))],
   }

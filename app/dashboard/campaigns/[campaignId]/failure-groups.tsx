@@ -19,8 +19,10 @@ import {
 } from "@/components/ui/alert-dialog"
 import { getErrorMessage } from "@/lib/errors"
 import {
+  autoRetryNote,
   failurePauseText,
   isFailurePaused,
+  repeatWarning,
   resendConfirmText,
   resendLabel,
   waitingNote,
@@ -39,7 +41,7 @@ export function CampaignFailureGroups({
   groups,
   onResent,
 }: {
-  campaign: Pick<Campaign, "id" | "status">
+  campaign: Pick<Campaign, "id" | "status" | "autoRetryMarketingLimit">
   accountId: string | null
   groups: CampaignFailureGroup[] | undefined
   onResent: () => void
@@ -75,7 +77,9 @@ export function CampaignFailureGroups({
       <CardContent className="divide-y">
         {groups.map((group) => {
           const label = canResend ? resendLabel(group) : null
-          const waiting = canResend ? waitingNote(group) : null
+          const auto = canResend ? autoRetryNote(group, campaign.autoRetryMarketingLimit) : null
+          const waiting = canResend && !auto ? waitingNote(group) : null
+          const repeated = canResend ? repeatWarning(group) : null
           return (
             <div
               key={group.code ?? "other"}
@@ -90,7 +94,14 @@ export function CampaignFailureGroups({
                   )}
                 </div>
                 <p className="text-sm text-muted-foreground">{group.hint}</p>
+                {auto && <p className="text-xs text-muted-foreground">{auto}</p>}
                 {waiting && <p className="text-xs text-muted-foreground">{waiting}</p>}
+                {repeated && (
+                  <p className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
+                    <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{repeated}</span>
+                  </p>
+                )}
                 {group.fixUrl && (
                   <a
                     href={group.fixUrl}
