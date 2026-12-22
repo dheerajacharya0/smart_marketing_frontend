@@ -11,6 +11,7 @@ import {
   Pencil,
   PhoneCall,
   Send,
+  Sparkles,
   Trash2,
   Video,
 } from "lucide-react"
@@ -37,7 +38,7 @@ export const TEMPLATE_STATUS_CLASS: Record<string, string> = {
 }
 
 /** The body with its example values in place of {{1}} / {{name}}, as Meta will review it. */
-function bodyWithExamples(body: TemplateComponent | undefined): string {
+export function bodyWithExamples(body: TemplateComponent | undefined): string {
   const text = body?.text ?? ""
   const tokens = extractTokens(text)
   const examples: Record<string, string> = {}
@@ -53,6 +54,17 @@ function bodyWithExamples(body: TemplateComponent | undefined): string {
 const MEDIA_ICON = { IMAGE: ImageIcon, VIDEO: Video, DOCUMENT: FileText } as const
 
 /**
+ * Meta's rejection reason. The templates list gives our stored copy as
+ * `rejectedReason`; Meta's own field is `rejected_reason`. "NONE" is no reason.
+ */
+export function rejectionReason(template: WhatsappTemplate): string | null {
+  for (const value of [template.rejectedReason, template.rejected_reason]) {
+    if (typeof value === "string" && value.trim() && value.toUpperCase() !== "NONE") return value
+  }
+  return null
+}
+
+/**
  * One template as it will arrive: a WhatsApp bubble with its header, body
  * (examples filled in), footer and buttons, over the chat texture — and its
  * name, review status, category and language underneath. A row in a table
@@ -64,6 +76,7 @@ export function TemplateCard({
   deleting,
   onEdit,
   onDelete,
+  onFix,
   index = 0,
 }: {
   template: WhatsappTemplate
@@ -71,6 +84,8 @@ export function TemplateCard({
   deleting: boolean
   onEdit: () => void
   onDelete: () => void
+  /** Offered on a rejected template: the AI suggests what to change. */
+  onFix?: () => void
   index?: number
 }) {
   const components = template.components ?? []
@@ -80,9 +95,10 @@ export function TemplateCard({
   const buttons = components.find((c) => c.type === "BUTTONS")?.buttons ?? []
   const MediaIcon = header?.format ? MEDIA_ICON[header.format as keyof typeof MEDIA_ICON] : undefined
   const status = template.status ?? ""
-  const rejection = typeof template.rejected_reason === "string" && template.rejected_reason !== "NONE"
-    ? template.rejected_reason
-    : null
+  // Only a rejected template has a cause to show: a paused or pending one
+  // can still carry an old reason.
+  const rejection = status === "REJECTED" ? rejectionReason(template) : null
+  const canFix = status === "REJECTED" && Boolean(onFix)
 
   return (
     <article
@@ -160,6 +176,12 @@ export function TemplateCard({
                   </Link>
                 </DropdownMenuItem>
               )}
+              {canFix && (
+                <DropdownMenuItem onSelect={onFix}>
+                  <Sparkles className="mr-2 h-4 w-4" />
+                  Fix with AI
+                </DropdownMenuItem>
+              )}
               {editable && (
                 <DropdownMenuItem onSelect={onEdit}>
                   <Pencil className="mr-2 h-4 w-4" />
@@ -193,6 +215,12 @@ export function TemplateCard({
           <p className="text-xs text-destructive">
             Rejected: {rejection.toLowerCase().replace(/_/g, " ")}
           </p>
+        )}
+        {canFix && (
+          <Button variant="outline" size="sm" className="w-full" onClick={onFix}>
+            <Sparkles className="mr-2 h-4 w-4" />
+            Fix with AI
+          </Button>
         )}
       </div>
     </article>

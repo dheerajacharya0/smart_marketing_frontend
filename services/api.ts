@@ -1991,6 +1991,41 @@ export async function updateWhatsappTemplate(
   })
 }
 
+/** The AI's fix for a rejected template, checked by the template rules. Nothing is submitted. */
+export interface TemplateFix {
+  id: string
+  name: string
+  language: string
+  reason: string | null
+  /** Meta's reason in plain words. */
+  reasonText: string
+  /** False when no rewording can make it acceptable (content WhatsApp prohibits). */
+  fixable: boolean
+  explanation: string
+  changes: string[]
+  /** Whether the fix differs from the rejected template at all. */
+  changed: boolean
+  original: { category: string; body: string; footer: string | null; examples: string[] }
+  fixed: {
+    category: string
+    body: string
+    footer: string | null
+    variables: { position: number; name: string; example: string }[]
+  }
+  /** The whole template with the fix in place, ready to resubmit. */
+  components: TemplateComponent[]
+  compliance: { riskLevel: "low" | "medium" | "high"; notes: string[] }
+}
+
+export async function suggestTemplateFix(templateId: string, accountId: string): Promise<TemplateFix> {
+  return apiRequest<TemplateFix>(WHATSAPP_ENDPOINTS.FIX_TEMPLATE(templateId), {
+    method: "POST",
+    body: JSON.stringify({ accountId }),
+    // One AI call, and the backend may try a second provider.
+    timeoutMs: 90_000,
+  })
+}
+
 export async function listWhatsappTemplates(accountId: string, wabaId: string): Promise<WhatsappTemplate[]> {
   return apiRequest<WhatsappTemplate[]>(WHATSAPP_ENDPOINTS.LIST_TEMPLATES(accountId, wabaId))
 }

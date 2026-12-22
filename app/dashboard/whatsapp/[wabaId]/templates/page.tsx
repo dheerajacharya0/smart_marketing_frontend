@@ -45,6 +45,7 @@ import { TemplatesSkeleton } from "./loading"
 import { Explain } from "@/components/explain"
 import { useWhatsappTemplates } from "@/hooks/use-queries"
 import { TemplateCard, TEMPLATE_STATUS_CLASS } from "@/components/templates/template-card"
+import { TemplateFixDialog, canSuggestFix } from "@/components/templates/template-fix-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
@@ -203,6 +204,7 @@ function TemplatesContent({ params }: { params: Promise<{ wabaId: string }> }) {
   const [deletingTemplateName, setDeletingTemplateName] = useState<string | null>(null)
   const [showForm, setShowForm] = useState(false)
   const [editingTemplate, setEditingTemplate] = useState<WhatsappTemplate | null>(null)
+  const [fixTarget, setFixTarget] = useState<WhatsappTemplate | null>(null)
   const [search, setSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState<string | null>(null)
   // Delete lives in each card's menu, which closes before a confirm could
@@ -928,6 +930,7 @@ function TemplatesContent({ params }: { params: Promise<{ wabaId: string }> }) {
                   deleting={deletingTemplateName === t.name}
                   onEdit={() => openEditForm(t)}
                   onDelete={() => setDeleteTarget(t)}
+                  onFix={canSuggestFix(t) ? () => setFixTarget(t) : undefined}
                 />
               ))}
             </div>
@@ -956,6 +959,20 @@ function TemplatesContent({ params }: { params: Promise<{ wabaId: string }> }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <TemplateFixDialog
+        template={fixTarget}
+        accountId={unwrappedParams.wabaId}
+        onClose={() => setFixTarget(null)}
+        onResubmitted={() => {
+          setFixTarget(null)
+          fetchTemplates()
+        }}
+        onEditFirst={(fixed) => {
+          setFixTarget(null)
+          openEditForm(fixed)
+        }}
+      />
 
       <FixWhatsAppPermissionsDialog
         open={showFixPermissions}
