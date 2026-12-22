@@ -215,6 +215,8 @@ export const WHATSAPP_ENDPOINTS = {
   LIST_TEMPLATES: (accountId: string, wabaId: string) =>
     `${API_BASE_URL}/whatsapp/templates?accountId=${accountId}&wabaId=${wabaId}`,
   UPDATE_TEMPLATE: (templateId: string) => `${API_BASE_URL}/whatsapp/templates/${templateId}`,
+  /** What to change in a rejected template so Meta approves it; nothing is submitted. */
+  FIX_TEMPLATE: (templateId: string) => `${API_BASE_URL}/whatsapp/templates/${templateId}/fix`,
   DELETE_TEMPLATE: (name: string, accountId: string, wabaId: string) =>
     `${API_BASE_URL}/whatsapp/templates/${name}?accountId=${accountId}&wabaId=${wabaId}`,
   /**
