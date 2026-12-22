@@ -1,5 +1,5 @@
 import Cookies from "js-cookie" // If you use js-cookie, otherwise use document.cookie
-import { AUTH_ENDPOINTS, WEBHOOK_ENDPOINTS, LINKS_ENDPOINTS, ADS_ENDPOINTS, CONVERSIONS_ENDPOINTS, LEDGER_ENDPOINTS, INTEGRATIONS_ENDPOINTS, PAYMENTS_ENDPOINTS, API_KEYS_ENDPOINTS, WHATSAPP_FLOWS_ENDPOINTS, FACEBOOK_ENDPOINTS, WHATSAPP_ENDPOINTS, CHAT_ENDPOINTS, AUTOMATION_ENDPOINTS, AI_AUTO_REPLY_ENDPOINTS, AI_TAGS_ENDPOINTS, CONTACTS_ENDPOINTS, CAMPAIGNS_ENDPOINTS, CAMPAIGN_SERIES_ENDPOINTS, ANALYTICS_ENDPOINTS, SEGMENTS_ENDPOINTS, FLOWS_ENDPOINTS, TEAM_ENDPOINTS, DRIPS_ENDPOINTS, ALERTS_ENDPOINTS, SUPPORT_ENDPOINTS, BILLING_ENDPOINTS, ENTITLEMENTS_ENDPOINTS, PUSH_ENDPOINTS, CALL_ENDPOINTS } from "@/config/api-config"
+import { AUTH_ENDPOINTS, WEBHOOK_ENDPOINTS, LINKS_ENDPOINTS, ADS_ENDPOINTS, CONVERSIONS_ENDPOINTS, LEDGER_ENDPOINTS, INTEGRATIONS_ENDPOINTS, PAYMENTS_ENDPOINTS, API_KEYS_ENDPOINTS, WHATSAPP_FLOWS_ENDPOINTS, FACEBOOK_ENDPOINTS, WHATSAPP_ENDPOINTS, CHAT_ENDPOINTS, AUTOMATION_ENDPOINTS, AI_AUTO_REPLY_ENDPOINTS, AI_TAGS_ENDPOINTS, AI_WEEKLY_SUMMARY_ENDPOINTS, CONTACTS_ENDPOINTS, CAMPAIGNS_ENDPOINTS, CAMPAIGN_SERIES_ENDPOINTS, ANALYTICS_ENDPOINTS, SEGMENTS_ENDPOINTS, FLOWS_ENDPOINTS, TEAM_ENDPOINTS, DRIPS_ENDPOINTS, ALERTS_ENDPOINTS, SUPPORT_ENDPOINTS, BILLING_ENDPOINTS, ENTITLEMENTS_ENDPOINTS, PUSH_ENDPOINTS, CALL_ENDPOINTS } from "@/config/api-config"
 import type { TemplateComponent } from "@/lib/whatsapp-template"
 import type { MetaErrorCategory } from "@/lib/meta-errors"
 import { isPushActive, setPushActive } from "@/lib/push-state"
@@ -2465,6 +2465,22 @@ export interface AiTagSettings {
 }
 
 /** Owners and admins only: an agent gets a 403. */
+/** Whether the account owner gets the Monday email on what the AI did last week. */
+export interface AiWeeklySummarySetting {
+  enabled: boolean
+}
+
+export async function getAiWeeklySummary(accountId: string): Promise<AiWeeklySummarySetting> {
+  return apiRequest<AiWeeklySummarySetting>(AI_WEEKLY_SUMMARY_ENDPOINTS.SETTING(accountId))
+}
+
+export async function saveAiWeeklySummary(accountId: string, enabled: boolean): Promise<AiWeeklySummarySetting> {
+  return apiRequest<AiWeeklySummarySetting>(AI_WEEKLY_SUMMARY_ENDPOINTS.SAVE, {
+    method: "PUT",
+    body: JSON.stringify({ accountId, enabled }),
+  })
+}
+
 export async function getAiTags(phoneNumberId: string, accountId: string): Promise<AiTagSettings> {
   return apiRequest<AiTagSettings>(AI_TAGS_ENDPOINTS.SETTINGS(phoneNumberId, accountId))
 }

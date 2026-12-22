@@ -79,6 +79,7 @@ import {
   type FacebookAccount,
   getAiAutoReply,
   getAiTags,
+  getAiWeeklySummary,
   getConversationAiTags,
 } from "@/services/api"
 
@@ -86,6 +87,7 @@ export const queryKeys = {
   aiAutoReply: (accountId: string, phoneNumberId: string) =>
     ["ai-auto-reply", accountId, phoneNumberId] as const,
   aiTags: (accountId: string, phoneNumberId: string) => ["ai-tags", accountId, phoneNumberId] as const,
+  aiWeeklySummary: (accountId: string) => ["ai-weekly-summary", accountId] as const,
   conversationAiTags: (accountId: string, conversationId: string) =>
     ["conversation-ai-tags", accountId, conversationId] as const,
   segments: (accountId: string) => ["segments", accountId] as const,
@@ -1078,6 +1080,20 @@ export function useAiTags(accountId: string | null | undefined, phoneNumberId: s
     queryKey: queryKeys.aiTags(accountId ?? "", phoneNumberId ?? ""),
     queryFn: () => getAiTags(phoneNumberId as string, accountId as string),
     enabled: Boolean(accountId && phoneNumberId),
+    retry: false,
+  })
+}
+
+/**
+ * Whether the owner gets the Monday email on what the AI did. Owners and
+ * admins only: an agent gets a 403, and an older backend a 404; the card hides
+ * itself on either.
+ */
+export function useAiWeeklySummary(accountId: string | null | undefined) {
+  return useQuery({
+    queryKey: queryKeys.aiWeeklySummary(accountId ?? ""),
+    queryFn: () => getAiWeeklySummary(accountId as string),
+    enabled: Boolean(accountId),
     retry: false,
   })
 }
