@@ -79,6 +79,7 @@ import { RuleConditionsEditor } from "./rule-conditions-editor"
 import { RuleTriggerEditor } from "./rule-trigger-editor"
 import { AiAutoReplyCard } from "@/components/automation/ai-auto-reply-card"
 import { AiTagsCard } from "@/components/automation/ai-tags-card"
+import { AiWeeklySummaryCard } from "@/components/automation/ai-weekly-summary-card"
 
 interface RuleForm {
   phoneNumberId: string
@@ -672,6 +673,8 @@ export default function AutomationRulesPage() {
           numberLabel={phoneNumbers.length > 1 ? aiNumber.displayPhoneNumber || aiNumber.verifiedName || undefined : undefined}
         />
       )}
+
+      {accountId && aiNumber && <AiWeeklySummaryCard accountId={accountId} />}
 
       <Card>
         <CardHeader>

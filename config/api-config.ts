@@ -769,6 +769,12 @@ export const AI_TAGS_ENDPOINTS = {
   TEST: (phoneNumberId: string) => `${API_BASE_URL}/ai-tags/${encodeURIComponent(phoneNumberId)}/test`,
 }
 
+/** The Monday email to the account owner on what the AI did last week. */
+export const AI_WEEKLY_SUMMARY_ENDPOINTS = {
+  SETTING: (accountId: string) => `${API_BASE_URL}/ai-weekly-summary?accountId=${accountId}`,
+  SAVE: `${API_BASE_URL}/ai-weekly-summary`,
+}
+
 export const AUTOMATION_ENDPOINTS = {
   CREATE_RULE: `${API_BASE_URL}/automation/rules`,
   LIST_RULES: (accountId: string) => `${API_BASE_URL}/automation/rules?accountId=${accountId}`,
