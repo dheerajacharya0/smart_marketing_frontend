@@ -61,6 +61,7 @@ import {
   getLedgerSettings,
   listStores,
   getRazorpayConnection,
+  getGoogleSheetsStatus,
   listChatPaymentLinks,
   listPaymentLinks,
   type PaymentLinkStatus,
@@ -119,6 +120,7 @@ export const queryKeys = {
   ledgerSettings: (accountId: string) => ["ledger", accountId, "settings"] as const,
   stores: (accountId: string) => ["stores", accountId] as const,
   razorpay: (accountId: string) => ["payments", accountId, "razorpay"] as const,
+  googleSheets: (accountId: string) => ["google-sheets", accountId] as const,
   chatPaymentLinks: (accountId: string, phoneNumberId: string, contactWaId: string) =>
     ["payments", accountId, "links", phoneNumberId, contactWaId] as const,
   paymentLinks: (accountId: string, status: string) => ["payments", accountId, "links", "all", status] as const,
@@ -982,6 +984,23 @@ export function useLedgerSettings(accountId: string | null | undefined) {
  * history, so the order count visibly climbs, and stops once all are done.
  */
 /** Whether this account can send payment links, and (for managers) how its Razorpay is set up. */
+/**
+ * The Google Sheets export's state. Polls while contacts are waiting or a
+ * pass is running, so progress moves without a reload.
+ */
+export function useGoogleSheets(accountId: string | null | undefined) {
+  return useQuery({
+    queryKey: queryKeys.googleSheets(accountId ?? ""),
+    queryFn: () => getGoogleSheetsStatus(accountId as string),
+    enabled: Boolean(accountId),
+    staleTime: 15_000,
+    refetchInterval: (query) => {
+      const c = query.state.data?.connection
+      return c && c.status === "connected" && (c.pendingContacts > 0 || c.fullPassRunning) ? 15_000 : false
+    },
+  })
+}
+
 export function useRazorpayConnection(accountId: string | null | undefined) {
   return useQuery({
     queryKey: queryKeys.razorpay(accountId ?? ""),

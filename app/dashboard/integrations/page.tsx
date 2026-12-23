@@ -24,6 +24,8 @@ import {
 } from "@/components/ui/alert-dialog"
 import { PageHeader } from "@/components/page-header"
 import { RazorpayCard } from "@/components/integrations/razorpay-card"
+import { GoogleSheetsCard } from "@/components/integrations/google-sheets-card"
+import { describeSheetsConnectError } from "@/lib/google-sheets"
 import { getErrorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format-date"
 import {
@@ -66,6 +68,17 @@ function ConnectResult() {
   const { accountId } = useAccountId()
 
   useEffect(() => {
+    const sheets = params.get("sheets")
+    if (sheets) {
+      if (sheets === "connected") {
+        toast.success("Google Sheets connected. Your contacts are being written to the new spreadsheet.")
+      } else {
+        toast.error(describeSheetsConnectError(params.get("error")), { duration: 8000 })
+      }
+      if (accountId) void queryClient.invalidateQueries({ queryKey: queryKeys.googleSheets(accountId) })
+      router.replace("/dashboard/integrations")
+      return
+    }
     const platform: StorePlatform | null = params.get("shopify")
       ? "shopify"
       : params.get("woocommerce")
@@ -398,7 +411,7 @@ export default function IntegrationsPage() {
       </Suspense>
       <PageHeader
         title="Integrations"
-        description="Connect your online store so every order shows up in Revenue, and Razorpay to take payments inside a chat."
+        description="Connect your online store so every order shows up in Revenue, Razorpay to take payments inside a chat, and Google Sheets to keep a copy of your contacts."
       />
 
       {resolved && !accountId ? (
@@ -425,6 +438,8 @@ export default function IntegrationsPage() {
           />
           <h2 className="pt-2 text-lg font-semibold">Payments</h2>
           <RazorpayCard accountId={accountId} />
+          <h2 className="pt-2 text-lg font-semibold">Contacts</h2>
+          <GoogleSheetsCard accountId={accountId} />
         </>
       )}
     </div>

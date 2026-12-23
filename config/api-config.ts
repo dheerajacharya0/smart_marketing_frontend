@@ -696,6 +696,16 @@ export const PAYMENTS_ENDPOINTS = {
   CANCEL: (id: string) => `${API_BASE_URL}/payments/links/${id}/cancel`,
 }
 
+/** Contacts export to a spreadsheet in the owner's own Google Drive. */
+export const GOOGLE_SHEETS_ENDPOINTS = {
+  STATUS: (accountId: string) => `${API_BASE_URL}/google-sheets?${new URLSearchParams({ accountId })}`,
+  CONNECT: `${API_BASE_URL}/google-sheets/connect`,
+  COMPLETE: `${API_BASE_URL}/google-sheets/complete`,
+  RESYNC: `${API_BASE_URL}/google-sheets/resync`,
+  NEW_SHEET: `${API_BASE_URL}/google-sheets/new-sheet`,
+  DISCONNECT: `${API_BASE_URL}/google-sheets/disconnect`,
+}
+
 /** Customer-facing API keys: mint, list, per-endpoint usage, revoke. */
 export const API_KEYS_ENDPOINTS = {
   CREATE: `${API_BASE_URL}/api-keys`,
