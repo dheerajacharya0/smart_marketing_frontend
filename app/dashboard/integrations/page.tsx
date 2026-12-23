@@ -1,6 +1,6 @@
 "use client"
 
-import { Suspense, useEffect, useState } from "react"
+import { Suspense, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useQueryClient } from "@tanstack/react-query"
@@ -66,9 +66,21 @@ function ConnectResult() {
   const router = useRouter()
   const queryClient = useQueryClient()
   const { accountId } = useAccountId()
+  // The effect re-runs when accountId loads, before router.replace has cleared
+  // the query string: without this the same result toasted twice.
+  const shown = useRef<string | null>(null)
 
   useEffect(() => {
+    const query = params.toString()
+    if (!query || shown.current === query) return
     const sheets = params.get("sheets")
+    const platform: StorePlatform | null = params.get("shopify")
+      ? "shopify"
+      : params.get("woocommerce")
+        ? "woocommerce"
+        : null
+    if (!sheets && !platform) return
+    shown.current = query
     if (sheets) {
       if (sheets === "connected") {
         toast.success("Google Sheets connected. Your contacts are being written to the new spreadsheet.")
@@ -79,11 +91,6 @@ function ConnectResult() {
       router.replace("/dashboard/integrations")
       return
     }
-    const platform: StorePlatform | null = params.get("shopify")
-      ? "shopify"
-      : params.get("woocommerce")
-        ? "woocommerce"
-        : null
     if (!platform) return
     const result = params.get(platform)
     if (result === "connected") {
