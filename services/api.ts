@@ -2067,9 +2067,10 @@ export async function generateWhatsappTemplates(details: {
   return apiRequest<GenerateTemplatesResponse>(WHATSAPP_ENDPOINTS.GENERATE_TEMPLATE, {
     method: "POST",
     body: JSON.stringify(details),
-    // Two LLM round-trips (draft, then compliance review) routinely exceed the
-    // default 20s; aborting early throws away a result the backend still produces.
-    timeoutMs: 90_000,
+    // Two LLM round-trips (draft, then compliance review). The backend gives
+    // each 55 s (DRAFT_STEP_TIMEOUT_MS), so it answers within ~110 s; waiting
+    // less threw away drafts the backend still finished and counted.
+    timeoutMs: 120_000,
   })
 }
 
