@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 export default function PrivacyPage() {
   const contact = legalContactEmail()
   return (
-    <LegalPage title="Privacy policy" updated="15 December 2026">
+    <LegalPage title="Privacy policy" updated="23 December 2026">
       <LegalSection title="Who we are">
         <p>
           Converszio is a WhatsApp Business messaging platform operated by {LEGAL_ENTITY}, India (&ldquo;we&rdquo;,
@@ -67,6 +67,42 @@ export default function PrivacyPage() {
         </p>
       </LegalSection>
 
+      <LegalSection title="Google Sheets">
+        <p>
+          If you connect Google Sheets, you sign in with Google and allow Converszio to create and edit only the
+          spreadsheets it creates for you (Google&apos;s <code>drive.file</code> permission), and to see your Google
+          email address so the dashboard can show which account is connected. Converszio cannot see or open any other
+          file in your Google Drive. We keep an access token from Google, encrypted, and use it only to write your
+          contacts into that spreadsheet and keep it up to date. We do not read anything from your spreadsheet except
+          its tab names and the contact ID column we write, which we use to find the rows to update.
+        </p>
+        <p>
+          Converszio&apos;s use and transfer of information received from Google APIs to any other app will adhere to
+          the{" "}
+          <a
+            href="https://developers.google.com/terms/api-services-user-data-policy"
+            className="underline underline-offset-4"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Google API Services User Data Policy
+          </a>
+          , including the Limited Use requirements. We do not use Google user data for advertising, sell it, or use it
+          to train AI models. Disconnecting Google Sheets in the dashboard deletes the token and revokes the access
+          (unless the same Google account is still connected to another of your workspaces, which keeps it working);
+          you can also remove it at any time at{" "}
+          <a
+            href="https://myaccount.google.com/permissions"
+            className="underline underline-offset-4"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            myaccount.google.com/permissions
+          </a>
+          . The spreadsheet stays in your Drive until you delete it.
+        </p>
+      </LegalSection>
+
       <LegalSection title="Service providers">
         <p>We share data only with providers that run part of the service for us:</p>
         <ul className="list-disc space-y-1 pl-5">
@@ -74,6 +110,7 @@ export default function PrivacyPage() {
           <li>Railway and Vercel: hosting and databases</li>
           <li>Amazon S3-compatible storage: keeping copies of message media</li>
           <li>Razorpay: payments</li>
+          <li>Google (Sheets and Drive APIs): writing your contacts to a spreadsheet, only if you connect Google Sheets</li>
           <li>Resend: account and notification emails</li>
           <li>Sentry: error reports</li>
           <li>

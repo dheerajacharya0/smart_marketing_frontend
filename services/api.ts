@@ -1,7 +1,8 @@
 import Cookies from "js-cookie" // If you use js-cookie, otherwise use document.cookie
-import { AUTH_ENDPOINTS, WEBHOOK_ENDPOINTS, LINKS_ENDPOINTS, ADS_ENDPOINTS, CONVERSIONS_ENDPOINTS, LEDGER_ENDPOINTS, INTEGRATIONS_ENDPOINTS, PAYMENTS_ENDPOINTS, API_KEYS_ENDPOINTS, WHATSAPP_FLOWS_ENDPOINTS, FACEBOOK_ENDPOINTS, WHATSAPP_ENDPOINTS, CHAT_ENDPOINTS, AUTOMATION_ENDPOINTS, AI_AUTO_REPLY_ENDPOINTS, AI_TAGS_ENDPOINTS, AI_WEEKLY_SUMMARY_ENDPOINTS, CONTACTS_ENDPOINTS, CAMPAIGNS_ENDPOINTS, CAMPAIGN_SERIES_ENDPOINTS, ANALYTICS_ENDPOINTS, SEGMENTS_ENDPOINTS, FLOWS_ENDPOINTS, TEAM_ENDPOINTS, DRIPS_ENDPOINTS, ALERTS_ENDPOINTS, SUPPORT_ENDPOINTS, BILLING_ENDPOINTS, ENTITLEMENTS_ENDPOINTS, PUSH_ENDPOINTS, CALL_ENDPOINTS } from "@/config/api-config"
+import { AUTH_ENDPOINTS, WEBHOOK_ENDPOINTS, LINKS_ENDPOINTS, ADS_ENDPOINTS, CONVERSIONS_ENDPOINTS, LEDGER_ENDPOINTS, INTEGRATIONS_ENDPOINTS, PAYMENTS_ENDPOINTS, GOOGLE_SHEETS_ENDPOINTS, API_KEYS_ENDPOINTS, WHATSAPP_FLOWS_ENDPOINTS, FACEBOOK_ENDPOINTS, WHATSAPP_ENDPOINTS, CHAT_ENDPOINTS, AUTOMATION_ENDPOINTS, AI_AUTO_REPLY_ENDPOINTS, AI_TAGS_ENDPOINTS, AI_WEEKLY_SUMMARY_ENDPOINTS, CONTACTS_ENDPOINTS, CAMPAIGNS_ENDPOINTS, CAMPAIGN_SERIES_ENDPOINTS, ANALYTICS_ENDPOINTS, SEGMENTS_ENDPOINTS, FLOWS_ENDPOINTS, TEAM_ENDPOINTS, DRIPS_ENDPOINTS, ALERTS_ENDPOINTS, SUPPORT_ENDPOINTS, BILLING_ENDPOINTS, ENTITLEMENTS_ENDPOINTS, PUSH_ENDPOINTS, CALL_ENDPOINTS } from "@/config/api-config"
 import type { TemplateComponent } from "@/lib/whatsapp-template"
 import type { MetaErrorCategory } from "@/lib/meta-errors"
+import type { GoogleSheetsStatus } from "@/lib/google-sheets"
 import { isPushActive, setPushActive } from "@/lib/push-state"
 import { clearCachedMedia } from "@/lib/media-device-cache"
 
@@ -4651,6 +4652,51 @@ export interface PaymentLink {
   providerPaymentId: string | null
   lastError: string | null
   createdAt: string
+}
+
+export async function getGoogleSheetsStatus(accountId: string): Promise<GoogleSheetsStatus> {
+  return apiRequest<GoogleSheetsStatus>(GOOGLE_SHEETS_ENDPOINTS.STATUS(accountId))
+}
+
+/** Google's consent page URL; the browser goes there and comes back to Integrations. */
+export async function startGoogleSheetsConnect(accountId: string): Promise<{ url: string }> {
+  return apiRequest<{ url: string }>(GOOGLE_SHEETS_ENDPOINTS.CONNECT, {
+    method: "POST",
+    body: JSON.stringify({ accountId }),
+  })
+}
+
+/** Hands Google's answer to the API, which checks the signed-in user started the connect. */
+export async function completeGoogleSheetsConnect(input: {
+  code?: string
+  state?: string
+  error?: string
+}): Promise<{ result: "connected" } | { result: "error"; error: string }> {
+  return apiRequest(GOOGLE_SHEETS_ENDPOINTS.COMPLETE, {
+    method: "POST",
+    body: JSON.stringify(input),
+  })
+}
+
+export async function resyncGoogleSheets(accountId: string): Promise<GoogleSheetsStatus> {
+  return apiRequest<GoogleSheetsStatus>(GOOGLE_SHEETS_ENDPOINTS.RESYNC, {
+    method: "POST",
+    body: JSON.stringify({ accountId }),
+  })
+}
+
+export async function newGoogleSheet(accountId: string): Promise<GoogleSheetsStatus> {
+  return apiRequest<GoogleSheetsStatus>(GOOGLE_SHEETS_ENDPOINTS.NEW_SHEET, {
+    method: "POST",
+    body: JSON.stringify({ accountId }),
+  })
+}
+
+export async function disconnectGoogleSheets(accountId: string): Promise<{ ok: boolean }> {
+  return apiRequest<{ ok: boolean }>(GOOGLE_SHEETS_ENDPOINTS.DISCONNECT, {
+    method: "POST",
+    body: JSON.stringify({ accountId }),
+  })
 }
 
 export async function getRazorpayConnection(accountId: string): Promise<RazorpayConnection> {
