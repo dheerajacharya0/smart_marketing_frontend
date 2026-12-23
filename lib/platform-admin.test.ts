@@ -10,7 +10,12 @@ describe("isPlatformAdminOnlyRoute", () => {
 
   it("keeps the mid-build dashboard pages admin-only", () => {
     expect(isPlatformAdminOnlyRoute("/dashboard/revenue")).toBe(true)
-    expect(isPlatformAdminOnlyRoute("/dashboard/integrations/shopify")).toBe(true)
+  })
+
+  it("shows Integrations to everyone, for Google Sheets", () => {
+    for (const p of ["/dashboard/integrations", "/dashboard/integrations/google"]) {
+      expect(isPlatformAdminOnlyRoute(p)).toBe(false)
+    }
   })
 
   it("matches whole path segments only", () => {

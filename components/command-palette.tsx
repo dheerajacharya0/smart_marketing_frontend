@@ -14,6 +14,7 @@ import {
   MessageSquare,
   Megaphone,
   Phone,
+  Plug,
   Search,
   Send,
   Settings,
@@ -60,6 +61,7 @@ const NAVIGATE: PaletteEntry[] = [
   { label: "WhatsApp setup", href: "/dashboard/whatsapp", icon: Phone, keywords: "waba number connect onboarding meta" },
   { label: "Revenue", href: "/dashboard/revenue", icon: BarChart3, keywords: "sales roas conversions" },
   { label: "Ads", href: "/dashboard/ads", icon: Target, keywords: "click to whatsapp ctwa facebook instagram leads boosted" },
+  { label: "Integrations", href: "/dashboard/integrations", icon: Plug, keywords: "google sheets spreadsheet export contacts backup drive connect" },
   { label: "API usage", href: "/dashboard/api-usage", icon: BarChart3, keywords: "keys endpoints metrics" },
   { label: "Plan & billing", href: "/dashboard/settings/plan", icon: CreditCard, keywords: "subscription starter growth pro upgrade gst invoice payment" },
   { label: "Docs", href: "/dashboard/docs", icon: FileText, keywords: "help guide documentation" },
@@ -106,7 +108,7 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
   const [open, setOpen] = useState(false)
   const { isPlatformAdmin } = useIsPlatformAdmin()
 
-  // Revenue/Store sync are platform-admin-only while mid-build — see
+  // Revenue is platform-admin-only while mid-build — see
   // lib/platform-admin.ts.
   const navigate = useMemo(
     () => NAVIGATE.filter((entry) => !isPlatformAdminOnlyRoute(entry.href) || isPlatformAdmin),
