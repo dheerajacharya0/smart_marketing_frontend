@@ -813,6 +813,8 @@ export interface PlanLimits {
   aiAutoRepliesPerMonth?: number | null
   /** AI tagging checks per month; 0 on plans without it. Missing from an older backend. */
   aiTagsPerMonth?: number | null
+  /** AI segment drafts per month. Missing from an older backend. */
+  aiSegmentDraftsPerMonth?: number | null
   aiCalling: boolean
   support: "self_serve" | "priority_email" | "priority_dedicated"
 }
@@ -832,6 +834,7 @@ export interface EntitlementUsage {
     aiRepliesThisMonth?: number
     aiAutoRepliesThisMonth?: number
     aiTagsThisMonth?: number
+    aiSegmentDraftsThisMonth?: number
   }
 }
 
@@ -3949,6 +3952,29 @@ export async function removeSegmentMembers(
 export async function deleteSegment(segmentId: string, accountId: string): Promise<DeleteResult> {
   return apiRequest<DeleteResult>(SEGMENTS_ENDPOINTS.DELETE(segmentId, accountId), {
     method: "DELETE",
+  })
+}
+
+export interface SegmentDraft {
+  /** Null when nothing in the description could be turned into rules. */
+  rules: SegmentRules | null
+  /** Suggested segment name. */
+  name: string
+  /** What the rules leave out, to read before saving. */
+  notes: string[]
+  /** AI segment drafts used this month, this one included. */
+  used: number
+  /** Monthly allowance; null when unlimited. */
+  limit: number | null
+}
+
+/** Segment rules from a plain-words description. Nothing is saved. */
+export async function draftSegmentWithAi(accountId: string, prompt: string): Promise<SegmentDraft> {
+  return apiRequest<SegmentDraft>(SEGMENTS_ENDPOINTS.AI_DRAFT, {
+    method: "POST",
+    body: JSON.stringify({ accountId, prompt }),
+    // The backend gives each AI provider 25s and may try a second one.
+    timeoutMs: 60_000,
   })
 }
 

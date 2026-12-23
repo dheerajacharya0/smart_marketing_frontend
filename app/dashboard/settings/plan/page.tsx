@@ -170,6 +170,14 @@ function featureLines(entry: PlanCatalogEntry): FeatureLine[] {
                 included: true,
               },
         ]),
+    ...(l.aiSegmentDraftsPerMonth === undefined
+      ? []
+      : [
+          {
+            text: `${l.aiSegmentDraftsPerMonth?.toLocaleString("en-IN") ?? "Unlimited"} AI segment drafts / month`,
+            included: true,
+          },
+        ]),
     { text: l.api ? "API & webhooks" : "No API access", included: l.api },
     { text: l.aiCalling ? "WhatsApp Calling" : "No calling", included: l.aiCalling },
     { text: SUPPORT_LABEL[l.support] ?? l.support, included: true },

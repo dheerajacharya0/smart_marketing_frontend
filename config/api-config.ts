@@ -481,6 +481,8 @@ export const FLOWS_ENDPOINTS = {
 // Segments (audience rules) endpoints
 export const SEGMENTS_ENDPOINTS = {
   CREATE: `${API_BASE_URL}/segments`,
+  /** Rules from a plain-words description; nothing is saved. */
+  AI_DRAFT: `${API_BASE_URL}/ai-segments/draft`,
   LIST: (accountId: string) => `${API_BASE_URL}/segments?accountId=${accountId}`,
   GET: (segmentId: string, accountId: string) =>
     `${API_BASE_URL}/segments/${segmentId}?accountId=${accountId}`,
