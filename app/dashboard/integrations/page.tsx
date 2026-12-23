@@ -1,8 +1,7 @@
 "use client"
 
-import { Suspense, useEffect, useState } from "react"
+import { Suspense, useState } from "react"
 import Link from "next/link"
-import { useRouter, useSearchParams } from "next/navigation"
 import { useQueryClient } from "@tanstack/react-query"
 import { AlertTriangle, CheckCircle2, Loader2, RefreshCw, Store, Unplug } from "lucide-react"
 import { toast } from "react-hot-toast"
@@ -25,14 +24,10 @@ import {
 import { PageHeader } from "@/components/page-header"
 import { RazorpayCard } from "@/components/integrations/razorpay-card"
 import { GoogleSheetsCard } from "@/components/integrations/google-sheets-card"
-import { describeSheetsConnectError } from "@/lib/google-sheets"
+import { ConnectResult, PLATFORM_NAME } from "@/components/integrations/connect-result"
 import { getErrorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format-date"
-import {
-  describeShopifyError,
-  describeWooCommerceError,
-  WOOCOMMERCE_KEY_LOCATION,
-} from "@/lib/store-sync"
+import { WOOCOMMERCE_KEY_LOCATION } from "@/lib/store-sync"
 import { useAccountId } from "@/hooks/use-account-id"
 import { queryKeys, useStores } from "@/hooks/use-queries"
 import {
@@ -49,60 +44,6 @@ const STATUS_BADGE: Record<StoreConnection["status"], { label: string; variant: 
   connected: { label: "Connected", variant: "default" },
   error: { label: "Needs reconnecting", variant: "destructive" },
   disconnected: { label: "Disconnected", variant: "outline" },
-}
-
-const PLATFORM_NAME: Record<StorePlatform, string> = {
-  shopify: "Shopify",
-  woocommerce: "WooCommerce",
-}
-
-/**
- * Reads the result a store's round trip leaves on the URL, says it once, and
- * clears it so a refresh doesn't repeat the toast. Its own component because
- * `useSearchParams()` needs a Suspense boundary or the production build fails.
- */
-function ConnectResult() {
-  const params = useSearchParams()
-  const router = useRouter()
-  const queryClient = useQueryClient()
-  const { accountId } = useAccountId()
-
-  useEffect(() => {
-    const sheets = params.get("sheets")
-    if (sheets) {
-      if (sheets === "connected") {
-        toast.success("Google Sheets connected. Your contacts are being written to the new spreadsheet.")
-      } else {
-        toast.error(describeSheetsConnectError(params.get("error")), { duration: 8000 })
-      }
-      if (accountId) void queryClient.invalidateQueries({ queryKey: queryKeys.googleSheets(accountId) })
-      router.replace("/dashboard/integrations")
-      return
-    }
-    const platform: StorePlatform | null = params.get("shopify")
-      ? "shopify"
-      : params.get("woocommerce")
-        ? "woocommerce"
-        : null
-    if (!platform) return
-    const result = params.get(platform)
-    if (result === "connected") {
-      toast.success(`${PLATFORM_NAME[platform]} connected. Pulling in the last 60 days of orders…`)
-      if (accountId) void queryClient.invalidateQueries({ queryKey: queryKeys.stores(accountId) })
-    } else {
-      const describe = platform === "shopify" ? describeShopifyError : describeWooCommerceError
-      toast.error(
-        describe(params.get("error"), {
-          storeCurrency: params.get("storeCurrency"),
-          accountCurrency: params.get("accountCurrency"),
-        }),
-        { duration: 8000 }
-      )
-    }
-    router.replace("/dashboard/integrations")
-  }, [params, router, queryClient, accountId])
-
-  return null
 }
 
 function StoreRow({ store, accountId }: { store: StoreConnection; accountId: string }) {
