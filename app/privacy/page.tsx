@@ -58,7 +58,8 @@ export default function PrivacyPage() {
           and support you. Template drafts you ask our AI assistant to write are generated from the description you type
           and your existing approved templates. When you ask for suggested replies in a chat, the recent messages of that
           chat (up to 20) are sent to the AI provider to draft them; nothing is sent to your customer until you choose
-          to send it.
+          to send it. When you ask the AI to build a segment, your description and the names of your tags, contact
+          details and recent campaigns are sent to the AI provider; no contact&apos;s own details are sent.
         </p>
         <p>
           We do not sell your data, use your customers&apos; messages or contacts for our own marketing, or share them
@@ -114,8 +115,8 @@ export default function PrivacyPage() {
           <li>Resend: account and notification emails</li>
           <li>Sentry: error reports</li>
           <li>
-            Google (Gemini) and Anthropic: drafting message templates and suggested chat replies when you use the AI
-            assistant
+            Google (Gemini) and Anthropic: drafting message templates, suggested chat replies and segment rules when you
+            use the AI assistant
           </li>
         </ul>
       </LegalSection>

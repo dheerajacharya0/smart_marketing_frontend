@@ -22,6 +22,7 @@ import {
   type Contact,
   type Segment,
   type SegmentPreviewResult,
+  type SegmentRules,
   type SegmentType,
 } from "@/services/api"
 import { ContactPicker } from "@/components/contact-picker"
@@ -45,6 +46,7 @@ import {
   toApiGroup,
 } from "@/lib/segment-rules"
 import { RuleGroupEditor } from "./rule-group-editor"
+import { AiSegmentPrompt } from "./ai-segment-prompt"
 import type { SegmentStarter } from "@/lib/segment-starters"
 
 const PREVIEW_DEBOUNCE_MS = 500
@@ -99,6 +101,11 @@ export function SegmentBuilder({
   const previewSeq = useRef(0)
 
   const [isSaving, setIsSaving] = useState(false)
+  /**
+   * What the last AI fill replaced, for Undo. Cleared by any hand edit of the
+   * rules: an Undo then would throw away that edit too.
+   */
+  const [aiUndo, setAiUndo] = useState<{ group: GroupDraft; name: string; aiName: string | null } | null>(null)
   const [serverRowError, setServerRowError] = useState<{ index: number | null; message: string } | null>(null)
 
   // Attribute keys and tags both come from dedicated server-side aggregates,
@@ -244,7 +251,39 @@ export function SegmentBuilder({
 
   const updateRootGroup = (next: GroupDraft) => {
     setServerRowError(null)
+    setAiUndo(null)
     setRootGroup(next)
+  }
+
+  // The AI answers a couple of seconds after the click. Its result must meet
+  // the rules and name as they are then, not as they were when the request
+  // started: a name typed meanwhile is the owner's, and Undo must restore the
+  // edits made while waiting.
+  const latest = useRef({ rootGroup, name })
+  latest.current = { rootGroup, name }
+
+  const applyAiRules = (rules: SegmentRules, suggestedName: string) => {
+    const { rootGroup: currentGroup, name: currentName } = latest.current
+    // Only an empty name is filled in: a name the owner typed is theirs.
+    const aiName = !currentName.trim() && suggestedName.trim() ? suggestedName.trim() : null
+    // Keep the first state an AI fill replaced, so Undo after two fills in a
+    // row goes back to the owner's own rules, not to the first AI draft.
+    setAiUndo((prev) => prev ?? { group: currentGroup, name: currentName, aiName })
+    setServerRowError(null)
+    setRootGroup(fromApiGroup(rules))
+    if (aiName) {
+      setName(aiName)
+      setAiUndo((prev) => (prev && !prev.aiName ? { ...prev, aiName } : prev))
+    }
+  }
+
+  const undoAiRules = () => {
+    if (!aiUndo) return
+    setServerRowError(null)
+    setRootGroup(aiUndo.group)
+    // The name goes back only if it is still the one the AI put there.
+    if (aiUndo.aiName && name === aiUndo.aiName) setName(aiUndo.name)
+    setAiUndo(null)
   }
 
   const canSave = isStatic
@@ -404,6 +443,13 @@ export function SegmentBuilder({
                   <option key={k} value={k} />
                 ))}
               </datalist>
+
+              <AiSegmentPrompt
+                accountId={accountId}
+                onApply={applyAiRules}
+                onUndo={undoAiRules}
+                canUndo={aiUndo != null}
+              />
 
               <RuleGroupEditor
                 group={rootGroup}
