@@ -29,7 +29,7 @@ import { getErrorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format-date"
 import { WOOCOMMERCE_KEY_LOCATION } from "@/lib/store-sync"
 import { useAccountId } from "@/hooks/use-account-id"
-import { queryKeys, useStores } from "@/hooks/use-queries"
+import { queryKeys, useIsPlatformAdmin, useStores } from "@/hooks/use-queries"
 import {
   disconnectStore,
   resyncStore,
@@ -342,7 +342,11 @@ function PlatformCard({
  */
 export default function IntegrationsPage() {
   const { accountId, resolved } = useAccountId()
-  const { data, isLoading } = useStores(accountId)
+  // Google Sheets is for everyone. Store sync and Razorpay are still mid-build:
+  // platform admins only (see lib/platform-admin.ts). False until the role is
+  // known, so a customer never sees those cards flash in.
+  const { isPlatformAdmin } = useIsPlatformAdmin()
+  const { data, isLoading } = useStores(isPlatformAdmin ? accountId : null)
   const stores = data?.stores ?? []
 
   return (
@@ -352,7 +356,11 @@ export default function IntegrationsPage() {
       </Suspense>
       <PageHeader
         title="Integrations"
-        description="Connect your online store so every order shows up in Revenue, Razorpay to take payments inside a chat, and Google Sheets to keep a copy of your contacts."
+        description={
+          isPlatformAdmin
+            ? "Connect your online store so every order shows up in Revenue, Razorpay to take payments inside a chat, and Google Sheets to keep a copy of your contacts."
+            : "Connect Google Sheets to keep an up-to-date copy of your contacts in your own Google Drive."
+        }
       />
 
       {resolved && !accountId ? (
@@ -361,24 +369,28 @@ export default function IntegrationsPage() {
         </div>
       ) : (
         <>
-          <PlatformCard
-            platform="shopify"
-            description="New, edited, refunded and cancelled orders sync within seconds. Cash-on-delivery orders count when placed and are voided if cancelled or returned."
-            stores={stores.filter((s) => s.platform === "shopify")}
-            available={data ? data.platforms.shopify.available : undefined}
-            loading={isLoading}
-            accountId={accountId}
-          />
-          <PlatformCard
-            platform="woocommerce"
-            description="New, edited, refunded and cancelled orders sync within seconds. Cash-on-delivery and bank-transfer orders count when placed; unpaid online checkouts count once they're paid."
-            stores={stores.filter((s) => s.platform === "woocommerce")}
-            available={data ? (data.platforms.woocommerce?.available ?? false) : undefined}
-            loading={isLoading}
-            accountId={accountId}
-          />
-          <h2 className="pt-2 text-lg font-semibold">Payments</h2>
-          <RazorpayCard accountId={accountId} />
+          {isPlatformAdmin && (
+            <>
+              <PlatformCard
+                platform="shopify"
+                description="New, edited, refunded and cancelled orders sync within seconds. Cash-on-delivery orders count when placed and are voided if cancelled or returned."
+                stores={stores.filter((s) => s.platform === "shopify")}
+                available={data ? data.platforms.shopify.available : undefined}
+                loading={isLoading}
+                accountId={accountId}
+              />
+              <PlatformCard
+                platform="woocommerce"
+                description="New, edited, refunded and cancelled orders sync within seconds. Cash-on-delivery and bank-transfer orders count when placed; unpaid online checkouts count once they're paid."
+                stores={stores.filter((s) => s.platform === "woocommerce")}
+                available={data ? (data.platforms.woocommerce?.available ?? false) : undefined}
+                loading={isLoading}
+                accountId={accountId}
+              />
+              <h2 className="pt-2 text-lg font-semibold">Payments</h2>
+              <RazorpayCard accountId={accountId} />
+            </>
+          )}
           <h2 className="pt-2 text-lg font-semibold">Contacts</h2>
           <GoogleSheetsCard accountId={accountId} />
         </>

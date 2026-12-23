@@ -48,7 +48,7 @@ import {
   Filter,
   Home,
   IndianRupee,
-  Store,
+  Plug,
   Mails,
   Link2,
   Megaphone,
@@ -113,7 +113,7 @@ const NAV: NavGroup[] = [
     items: [
       { href: "/dashboard/revenue", label: "Revenue", icon: IndianRupee, hint: "What WhatsApp cost and what it brought back" },
       { href: "/dashboard/ads", label: "Ads", icon: Target, hint: "Chats started from Click-to-WhatsApp ads" },
-      { href: "/dashboard/integrations", label: "Integrations", icon: Store, hint: "Store orders, Razorpay payment links, Google Sheets" },
+      { href: "/dashboard/integrations", label: "Integrations", icon: Plug, hint: "Google Sheets and other connections" },
       { href: "/dashboard/api-usage", label: "API usage", icon: BarChart, hint: "Keys and endpoint metrics" },
       { href: "/dashboard/notifications", label: "Notifications", icon: Bell, badge: "alerts", hint: "Number health and delivery alerts" },
     ],
@@ -243,7 +243,7 @@ export default function UnifiedSidebar() {
 
   // Hide what this role can't open. Nothing is hidden until the role is
   // known, so an owner — the usual case — never watches items pop in.
-  // Revenue/Store sync are additionally platform-admin-only while mid-build
+  // Revenue is additionally platform-admin-only while mid-build
   // (role = 'admin', via useIsPlatformAdmin) — see lib/platform-admin.ts.
   const visible = (item: NavItem) =>
     (!role || canOpen(role, item.href)) &&
