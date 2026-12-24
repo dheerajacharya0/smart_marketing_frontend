@@ -341,7 +341,7 @@ export function liveNote(live: NonNullable<AiTestReply["liveAvailability"]>): st
     case "no-dates":
       return null
     case "link-without-dates":
-      return "Couldn't put the dates into your booking link, so it wasn't checked live."
+      return "The customer's dates didn't fit your booking link (a stay needs a check-out date too), so it wasn't checked live."
     case "blocked":
       return "Your booking page didn't let the AI read it, so the customer gets the link instead."
     default:
