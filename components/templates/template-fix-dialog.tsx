@@ -60,6 +60,11 @@ export function TemplateFixDialog({ template, accountId, onClose, onResubmitted,
   const [loading, setLoading] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  // The template, as its text stands, that the owner asked to fix without
+  // leaving its category (a Utility template not moved to Marketing): a
+  // separate ask, another AI draft. Held by id and text, so it never carries
+  // over to another template, or to this one edited and rejected again.
+  const [keepFor, setKeepFor] = useState<string | null>(null)
   // Each ask costs an AI draft: a fix already shown on this page is shown
   // again when the dialog reopens, not asked for again.
   const fixes = useRef(new Map<string, TemplateFix>())
@@ -67,7 +72,10 @@ export function TemplateFixDialog({ template, accountId, onClose, onResubmitted,
   const asking = useRef(new Map<string, Promise<TemplateFix>>())
   const templateId = template?.id ?? null
   // The template as it is now: rejected again after an edit, it needs a new fix.
-  const cacheKey = template ? `${template.id}|${JSON.stringify(template.components ?? [])}` : null
+  const textKey = template ? `${template.id}|${JSON.stringify(template.components ?? [])}` : null
+  const keepCategory = textKey !== null && keepFor === textKey
+  const setKeepCategory = (keep: boolean) => setKeepFor(keep ? textKey : null)
+  const cacheKey = textKey ? `${keepCategory ? "keep" : "any"}|${textKey}` : null
 
   useEffect(() => {
     setFix(null)
@@ -85,7 +93,7 @@ export function TemplateFixDialog({ template, accountId, onClose, onResubmitted,
     setLoading(true)
     let request = asking.current.get(cacheKey)
     if (!request) {
-      request = suggestTemplateFix(templateId, accountId)
+      request = suggestTemplateFix(templateId, accountId, keepCategory)
       asking.current.set(cacheKey, request)
       const key = cacheKey
       request
@@ -106,7 +114,7 @@ export function TemplateFixDialog({ template, accountId, onClose, onResubmitted,
     return () => {
       current = false
     }
-  }, [templateId, cacheKey, accountId, attempt])
+  }, [templateId, cacheKey, accountId, attempt, keepCategory])
 
   const fixedTemplate = (f: TemplateFix): WhatsappTemplate => ({
     ...(template as WhatsappTemplate),
@@ -124,7 +132,12 @@ export function TemplateFixDialog({ template, accountId, onClose, onResubmitted,
         components: fix.components,
       })
       toast.success("Fixed template sent to Meta for review")
-      if (cacheKey) fixes.current.delete(cacheKey)
+      // Both asks were for the rejected text, which is now gone from Meta.
+      if (textKey) {
+        fixes.current.delete(`keep|${textKey}`)
+        fixes.current.delete(`any|${textKey}`)
+      }
+      setKeepFor(null)
       onResubmitted()
     } catch (err) {
       toastActionError(err, "Couldn't resubmit the template")
@@ -165,9 +178,17 @@ export function TemplateFixDialog({ template, accountId, onClose, onResubmitted,
         {!loading && error && (
           <div className="space-y-3 py-4 text-sm">
             <p className="text-destructive">{error}</p>
-            <Button variant="outline" size="sm" onClick={() => setAttempt((n) => n + 1)}>
-              Try again
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" onClick={() => setAttempt((n) => n + 1)}>
+                Try again
+              </Button>
+              {keepCategory && (
+                // The first fix is still known: back to it costs nothing.
+                <Button variant="ghost" size="sm" onClick={() => setKeepCategory(false)}>
+                  Back to the first fix
+                </Button>
+              )}
+            </div>
           </div>
         )}
 
@@ -178,7 +199,20 @@ export function TemplateFixDialog({ template, accountId, onClose, onResubmitted,
               <p className="text-muted-foreground">{fix.explanation || fix.reasonText}</p>
             </div>
 
-            {!fix.fixable ? (
+            {fix.categoryBlocked ? (
+              <div className="space-y-2 rounded-md border border-warning/30 bg-warning-soft p-3 text-warning">
+                <p>
+                  This one can&apos;t stay {categoryName(fix.original.category)}:{" "}
+                  {fix.original.category === "UTILITY"
+                    ? "without the promotion there's nothing left for it to say, so "
+                    : ""}
+                  Meta will only approve it as {categoryName(fix.neededCategory ?? "MARKETING")}.
+                </p>
+                <Button variant="outline" size="sm" onClick={() => setKeepCategory(false)}>
+                  Show the {categoryName(fix.neededCategory ?? "MARKETING")} fix
+                </Button>
+              </div>
+            ) : !fix.fixable ? (
               <div className="flex gap-2 rounded-md border border-destructive/30 bg-destructive-soft p-3 text-destructive">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
                 <p>Rewording can&apos;t fix this one: WhatsApp doesn&apos;t allow this kind of message.</p>
@@ -221,6 +255,19 @@ export function TemplateFixDialog({ template, accountId, onClose, onResubmitted,
                       <span className="text-xs text-muted-foreground">Marketing messages cost more to send.</span>
                     )}
                   </p>
+                )}
+                {categoryChanged && !keepCategory && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setKeepCategory(true)}
+                      disabled={submitting}
+                    >
+                      Keep as {categoryName(fix.original.category)}
+                    </Button>
+                    <span className="text-xs text-muted-foreground">Asks the AI again (uses 1 AI draft).</span>
+                  </div>
                 )}
 
                 {fix.changes.length > 0 && (
