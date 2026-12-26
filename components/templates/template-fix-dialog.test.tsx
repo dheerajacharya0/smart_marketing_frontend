@@ -79,7 +79,7 @@ describe("TemplateFixDialog", () => {
   it("asks for a fix and shows why, before and after, and what changed", async () => {
     api.suggestTemplateFix.mockResolvedValue(fix())
     renderDialog()
-    expect(api.suggestTemplateFix).toHaveBeenCalledWith(template.id, "acc")
+    expect(api.suggestTemplateFix).toHaveBeenCalledWith(template.id, "acc", false)
     await screen.findByText("The discount made it read as an ad.")
     // Examples filled in, as Meta reviews it.
     expect(screen.getByTestId("fixed-body").textContent).toBe("Hi Asha, your order has shipped today.")
@@ -117,6 +117,105 @@ describe("TemplateFixDialog", () => {
     renderDialog()
     await screen.findByText(/Category:/)
     expect(screen.getByText("Marketing messages cost more to send.")).toBeTruthy()
+  })
+
+  it("offers to keep the category when the fix moves it, and asks again kept", async () => {
+    const toMarketing = fix({ fixed: { ...fix().fixed, category: "MARKETING" } })
+    const kept = fix({ keepCategory: true, explanation: "Kept as utility." })
+    api.suggestTemplateFix.mockImplementation((_id: string, _acc: string, keep: boolean) =>
+      Promise.resolve(keep ? kept : toMarketing),
+    )
+    api.updateWhatsappTemplate.mockResolvedValue({})
+    renderDialog()
+    fireEvent.click(await screen.findByRole("button", { name: "Keep as Utility" }))
+    await screen.findByText("Kept as utility.")
+    expect(api.suggestTemplateFix).toHaveBeenLastCalledWith(template.id, "acc", true)
+    // Kept: no category change, so no second offer.
+    expect(screen.queryByText(/Category:/)).toBeNull()
+    expect(screen.queryByRole("button", { name: "Keep as Utility" })).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Resubmit fixed version" }))
+    await waitFor(() => expect(api.updateWhatsappTemplate).toHaveBeenCalled())
+    expect(api.updateWhatsappTemplate.mock.calls[0][1].category).toBe("UTILITY")
+  })
+
+  it("offers no keep button when the category didn't change", async () => {
+    api.suggestTemplateFix.mockResolvedValue(fix())
+    renderDialog()
+    await screen.findByText("The discount made it read as an ad.")
+    expect(screen.queryByRole("button", { name: /Keep as/ })).toBeNull()
+  })
+
+  it("says when it can't stay in its category, and goes back to the free fix without a new ask", async () => {
+    const toMarketing = fix({ fixed: { ...fix().fixed, category: "MARKETING" }, explanation: "Free fix." })
+    const blocked = fix({
+      fixable: false,
+      changed: false,
+      changes: [],
+      keepCategory: true,
+      categoryBlocked: true,
+      neededCategory: "MARKETING",
+    })
+    api.suggestTemplateFix.mockImplementation((_id: string, _acc: string, keep: boolean) =>
+      Promise.resolve(keep ? blocked : toMarketing),
+    )
+    renderDialog()
+    fireEvent.click(await screen.findByRole("button", { name: "Keep as Utility" }))
+    await screen.findByText(/can't stay Utility/)
+    // Not the prohibited-content message, and nothing to resubmit.
+    expect(screen.queryByText(/Rewording can't fix this one/)).toBeNull()
+    expect(screen.queryByRole("button", { name: "Resubmit fixed version" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Edit first" })).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Show the Marketing fix" }))
+    await screen.findByText("Free fix.")
+    expect(api.suggestTemplateFix).toHaveBeenCalledTimes(2)
+  })
+
+  it("goes back to the first fix when the kept ask fails", async () => {
+    const toMarketing = fix({ fixed: { ...fix().fixed, category: "MARKETING" }, explanation: "Free fix." })
+    const err = new api.ApiError("This month's AI drafts are used", 403)
+    api.suggestTemplateFix.mockImplementation((_id: string, _acc: string, keep: boolean) =>
+      keep ? Promise.reject(err) : Promise.resolve(toMarketing),
+    )
+    renderDialog()
+    fireEvent.click(await screen.findByRole("button", { name: "Keep as Utility" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Back to the first fix" }))
+    await screen.findByText("Free fix.")
+    expect(api.suggestTemplateFix).toHaveBeenCalledTimes(2)
+  })
+
+  it("offers no way back on a failed first ask", async () => {
+    api.suggestTemplateFix.mockRejectedValue(new api.ApiError("Busy", 503))
+    renderDialog()
+    await screen.findByRole("button", { name: "Try again" })
+    expect(screen.queryByRole("button", { name: "Back to the first fix" })).toBeNull()
+  })
+
+  it("doesn't keep the category for the same template once its text changed", async () => {
+    api.suggestTemplateFix.mockResolvedValue(fix({ fixed: { ...fix().fixed, category: "MARKETING" } }))
+    const handlers = { onClose: vi.fn(), onResubmitted: vi.fn(), onEditFirst: vi.fn() }
+    const { rerender } = render(<TemplateFixDialog template={template} accountId="acc" {...handlers} />)
+    fireEvent.click(await screen.findByRole("button", { name: "Keep as Utility" }))
+    await waitFor(() => expect(api.suggestTemplateFix).toHaveBeenLastCalledWith(template.id, "acc", true))
+    rerender(<TemplateFixDialog template={null} accountId="acc" {...handlers} />)
+    const edited = {
+      ...template,
+      components: [{ type: "BODY", text: "Hi {{1}}, new text. Buy now!", example: { body_text: [["Asha"]] } }],
+    }
+    rerender(<TemplateFixDialog template={edited} accountId="acc" {...handlers} />)
+    await waitFor(() => expect(api.suggestTemplateFix).toHaveBeenLastCalledWith(template.id, "acc", false))
+  })
+
+  it("doesn't carry keep-category over to another template", async () => {
+    api.suggestTemplateFix.mockResolvedValue(fix({ fixed: { ...fix().fixed, category: "MARKETING" } }))
+    const handlers = { onClose: vi.fn(), onResubmitted: vi.fn(), onEditFirst: vi.fn() }
+    const { rerender } = render(<TemplateFixDialog template={template} accountId="acc" {...handlers} />)
+    fireEvent.click(await screen.findByRole("button", { name: "Keep as Utility" }))
+    await waitFor(() => expect(api.suggestTemplateFix).toHaveBeenLastCalledWith(template.id, "acc", true))
+    rerender(<TemplateFixDialog template={null} accountId="acc" {...handlers} />)
+    const other = { ...template, id: "1b5c8a3e-1f2d-4c6b-9a7e-123456789abc", name: "other" }
+    rerender(<TemplateFixDialog template={other} accountId="acc" {...handlers} />)
+    await waitFor(() => expect(api.suggestTemplateFix).toHaveBeenLastCalledWith(other.id, "acc", false))
+    expect(api.suggestTemplateFix).toHaveBeenCalledTimes(3)
   })
 
   it("offers no resubmit when rewording can't fix it", async () => {

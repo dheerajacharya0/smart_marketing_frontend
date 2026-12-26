@@ -2003,8 +2003,13 @@ export interface TemplateFix {
   reason: string | null
   /** Meta's reason in plain words. */
   reasonText: string
-  /** False when no rewording can make it acceptable (content WhatsApp prohibits). */
+  /** False when no rewording can make it acceptable (content WhatsApp prohibits), or when categoryBlocked. */
   fixable: boolean
+  /** The fix was asked to keep the template's category. */
+  keepCategory?: boolean
+  /** Asked to keep the category, but the message only works in neededCategory: nothing is fixed. */
+  categoryBlocked?: boolean
+  neededCategory?: string | null
   explanation: string
   changes: string[]
   /** Whether the fix differs from the rejected template at all. */
@@ -2021,10 +2026,15 @@ export interface TemplateFix {
   compliance: { riskLevel: "low" | "medium" | "high"; notes: string[] }
 }
 
-export async function suggestTemplateFix(templateId: string, accountId: string): Promise<TemplateFix> {
+/** keepCategory: fix it without moving it to another category (a Utility template stays Utility). */
+export async function suggestTemplateFix(
+  templateId: string,
+  accountId: string,
+  keepCategory = false,
+): Promise<TemplateFix> {
   return apiRequest<TemplateFix>(WHATSAPP_ENDPOINTS.FIX_TEMPLATE(templateId), {
     method: "POST",
-    body: JSON.stringify({ accountId }),
+    body: JSON.stringify(keepCategory ? { accountId, keepCategory: true } : { accountId }),
     // One AI call, and the backend may try a second provider.
     timeoutMs: 90_000,
   })
