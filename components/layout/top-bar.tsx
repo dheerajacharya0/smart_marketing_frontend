@@ -20,9 +20,8 @@ import { cn } from "@/lib/utils"
  * The dashboard's top rail: sidebar control, search, notifications, theme, and
  * whatever the current page wants to put in the contextual slot.
  *
- * It is sticky and translucent rather than a solid bar — content scrolls under
- * it and stays faintly visible, which keeps the page feeling continuous
- * instead of chopped into a header and a body.
+ * It has no edge of its own: it is the top of the same deep surface as the menu
+ * and the page's title.
  */
 export function TopBar({
   actions,
@@ -42,8 +41,7 @@ export function TopBar({
   return (
     <header
       className={cn(
-        "sticky top-0 z-30 border-b border-border-subtle/70",
-        "bg-background/70 backdrop-blur-xl supports-[not(backdrop-filter:blur(0))]:bg-background",
+        "on-stage relative z-30",
         className,
       )}
     >

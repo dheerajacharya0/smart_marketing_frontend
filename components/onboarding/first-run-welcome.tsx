@@ -19,7 +19,6 @@ import {
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { PageHeader } from "@/components/page-header"
-import { AuroraBackdrop } from "@/components/ui/surface"
 import { ConnectWhatsAppButton } from "@/components/connect-whatsapp-button"
 import { cn } from "@/lib/utils"
 
@@ -85,19 +84,10 @@ export function FirstRunWelcome({
 }) {
   return (
     <div className="space-y-6">
-      <section className="relative isolate">
-        <AuroraBackdrop className="rounded-xl" />
-        {/* Same corner-clearance issue as app/dashboard/page.tsx: AuroraBackdrop's
-            20px corner radius arcs right where the eyebrow text starts. */}
-        <div className="relative z-10 pl-1 pt-4">
-          <PageHeader
-            className="mb-0"
-            eyebrow="Getting started"
-            title={name ? `Welcome, ${name}` : "Welcome aboard"}
-            description="You're a few minutes from your first WhatsApp message. Start by connecting your number."
-          />
-        </div>
-      </section>
+      <PageHeader
+        title={name ? `Welcome, ${name}` : "Welcome aboard"}
+        description="You're a few minutes from your first WhatsApp message. Start by connecting your number."
+      />
 
       <Card className="overflow-hidden">
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">

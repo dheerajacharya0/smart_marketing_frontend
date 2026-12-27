@@ -2,16 +2,18 @@
 
 import { useMemo, useState } from "react"
 import Link from "next/link"
-import { Bot, ExternalLink, MessageSquare, Target, Users } from "lucide-react"
+import { Bot, ChevronRight, ExternalLink, MessageSquare, Target, Users } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { DataTable, type Column } from "@/components/data-table"
+import { Bundle } from "@/components/bundle"
+import { LoadFailed } from "@/components/load-failed"
+import { BandFigures, COVERS_ROW, OpenList, OpenListSkeleton } from "@/components/open-list"
+import { cn } from "@/lib/utils"
 import { EmptyState } from "@/components/empty-state"
 import { PageHeader } from "@/components/page-header"
-import { StatStrip } from "@/components/stat-strip"
 import { useAccountId } from "@/hooks/use-account-id"
 import { useAdClicks, useAds } from "@/hooks/use-queries"
 import { adLabel } from "@/lib/ads"
@@ -40,7 +42,7 @@ export default function AdsPage() {
   const [days, setDays] = useState(30)
   const [openAd, setOpenAd] = useState<AdSummary | null>(null)
 
-  const { data: ads, isLoading, error } = useAds(accountId, days)
+  const { data: ads, isLoading, error, refetch } = useAds(accountId, days)
 
   const totals = useMemo(() => {
     const rows = ads ?? []
@@ -48,57 +50,12 @@ export default function AdsPage() {
       ads: rows.length,
       chats: rows.reduce((sum, ad) => sum + ad.clicks, 0),
       // Summed per ad, so one person who came from two ads counts twice. Said
-      // so on the tile rather than presented as a unique count.
+      // so beside the figure rather than presented as a unique count.
       people: rows.reduce((sum, ad) => sum + ad.contacts, 0),
     }
   }, [ads])
 
-  const columns: Column<AdSummary>[] = [
-    {
-      key: "ad",
-      header: "Ad",
-      card: "title",
-      sortValue: (ad) => adLabel(ad).toLowerCase(),
-      cell: (ad) => (
-        <div className="flex min-w-0 items-center gap-3">
-          <AdThumb url={ad.thumbnailUrl} />
-          <div className="min-w-0">
-            <p className="truncate font-medium">{adLabel(ad)}</p>
-            <p className="text-xs text-muted-foreground">
-              {ad.sourceType === "post" ? "Boosted post" : "Ad"}
-              {ad.mediaType ? ` · ${ad.mediaType}` : ""}
-            </p>
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: "clicks",
-      header: "Chats",
-      align: "right",
-      card: "meta",
-      cardLabel: "Chats",
-      sortValue: (ad) => ad.clicks,
-      cell: (ad) => <span className="tabular-nums">{ad.clicks}</span>,
-    },
-    {
-      key: "contacts",
-      header: "People",
-      align: "right",
-      card: "meta",
-      cardLabel: "People",
-      sortValue: (ad) => ad.contacts,
-      cell: (ad) => <span className="tabular-nums">{ad.contacts}</span>,
-    },
-    {
-      key: "last",
-      header: "Last chat",
-      card: "meta",
-      cardLabel: "Last chat",
-      sortValue: (ad) => ad.lastClickAt,
-      cell: (ad) => formatDate(ad.lastClickAt),
-    },
-  ]
+  const rows = useMemo(() => [...(ads ?? [])].sort((a, b) => b.clicks - a.clicks), [ads])
 
   if (resolved && !accountId) {
     return (
@@ -112,14 +69,13 @@ export default function AdsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
         title="Ads"
         description="Chats started from your Click-to-WhatsApp ads and boosted posts, and who they brought in."
-        icon={<Target className="h-5 w-5" />}
         actions={
           <Select value={String(days)} onValueChange={(v) => setDays(Number(v))}>
-            <SelectTrigger className="h-9 w-40" aria-label="Period">
+            <SelectTrigger className="h-11 w-44" aria-label="Period">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -131,47 +87,63 @@ export default function AdsPage() {
             </SelectContent>
           </Select>
         }
-      />
-
-      {!error && (ads?.length ?? 0) > 0 && (
-        <StatStrip
-          stats={[
-            { label: "Ads with chats", value: totals.ads, icon: Target },
-            { label: "Chats started", value: totals.chats, icon: MessageSquare },
-            {
-              label: "People reached",
-              value: totals.people,
-              icon: Users,
-              hint: "Counted per ad: someone who came from two ads counts twice.",
-            },
-          ]}
-        />
-      )}
-
-      <DataTable
-        columns={columns}
-        rows={ads ?? []}
-        getRowKey={(ad) => ad.adKey}
-        isLoading={!resolved || isLoading}
-        error={error ? getErrorMessage(error, "Couldn't load your ads.") : undefined}
-        onRowClick={setOpenAd}
-        defaultSortKey="clicks"
-        defaultSortDirection="desc"
-        empty={
-          <EmptyState
-            icon={Target}
-            title="No chats from ads yet"
-            description={
-              <>
-                When someone taps a Click-to-WhatsApp ad or a boosted post with a WhatsApp button
-                and messages you, the ad shows up here with everyone it brought in. Earlier ad
-                chats on your numbers are already included.
-              </>
-            }
-            hint="Run the ad from Meta Ads Manager with WhatsApp as the destination and pick this number."
+      >
+        {!error && rows.length > 0 && (
+          <BandFigures
+            figures={[
+              { value: totals.chats.toLocaleString(), label: "Chats started" },
+              { value: totals.people.toLocaleString(), label: "People, counted once per ad" },
+              { value: totals.ads.toLocaleString(), label: totals.ads === 1 ? "Ad that brought chats" : "Ads that brought chats" },
+            ]}
           />
-        }
-      />
+        )}
+      </PageHeader>
+
+      {!resolved || isLoading ? (
+        <OpenListSkeleton className="h-10" />
+      ) : error ? (
+        <LoadFailed message={getErrorMessage(error, "Couldn't load your ads.")} onRetry={() => void refetch()} />
+      ) : rows.length === 0 ? (
+        <EmptyState
+          icon={Target}
+          title="No chats from ads yet"
+          description={
+            <>
+              When someone taps a Click-to-WhatsApp ad or a boosted post with a WhatsApp button and messages you, the ad
+              shows up here with everyone it brought in. Earlier ad chats on your numbers are already included.
+            </>
+          }
+          hint="Run the ad from Meta Ads Manager with WhatsApp as the destination and pick this number."
+        />
+      ) : (
+        <OpenList label="Your ads, most chats first">
+          {rows.map((ad) => (
+            <li
+              key={ad.adKey}
+              className="relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 py-5 transition-colors duration-fast ease-out-soft hover:bg-surface-2 sm:gap-x-6 md:grid-cols-[auto_minmax(0,1fr)_minmax(8rem,18rem)_6rem_auto] md:px-2"
+            >
+              <AdThumb url={ad.thumbnailUrl} />
+              <div className="min-w-0">
+                <h2 className="text-lg leading-snug">
+                  <button type="button" onClick={() => setOpenAd(ad)} className={cn(COVERS_ROW, "line-clamp-2")}>
+                    {adLabel(ad)}
+                  </button>
+                </h2>
+                <p className="mt-0.5 text-sm text-foreground-secondary">
+                  {ad.sourceType === "post" ? "Boosted post" : "Ad"}
+                  {ad.mediaType ? `, ${ad.mediaType}` : ""}. Last chat {formatDate(ad.lastClickAt)}
+                </p>
+              </div>
+              <Bundle value={ad.clicks} max={rows[0].clicks} className="hidden h-14 md:block" />
+              <p className="text-right">
+                <span className="block font-display text-3xl font-semibold leading-none">{ad.clicks.toLocaleString()}</span>
+                <span className="text-sm text-foreground-secondary">{ad.clicks === 1 ? "chat" : "chats"}</span>
+              </p>
+              <ChevronRight aria-hidden className="hidden h-5 w-5 text-foreground-secondary md:block" />
+            </li>
+          ))}
+        </OpenList>
+      )}
 
       <AdSheet accountId={accountId} ad={openAd} days={days} onClose={() => setOpenAd(null)} />
     </div>
@@ -241,7 +213,7 @@ function AdSheet({
               ) : (clicks ?? []).length === 0 ? (
                 <p className="text-sm text-muted-foreground">Nobody in this period.</p>
               ) : (
-                <ul className="divide-y rounded-md border">
+                <ul className="divide-y divide-border-subtle border-y border-border-subtle">
                   {(clicks ?? []).map((click, index) => (
                     // waId + time can repeat (two ad messages in one second); the
                     // index keeps the key unique in a list that never reorders.
@@ -270,8 +242,8 @@ function AdThumb({ url }: { url: string | null }) {
   const safe = url && /^https:\/\//i.test(url) ? url : null
   if (!safe || failed) {
     return (
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border bg-muted">
-        <Target className="h-4 w-4 text-muted-foreground" />
+      <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-muted sm:h-20 sm:w-20">
+        <Target className="h-6 w-6 text-muted-foreground" />
       </div>
     )
   }
@@ -280,7 +252,7 @@ function AdThumb({ url }: { url: string | null }) {
     <img
       src={safe}
       alt=""
-      className="h-10 w-10 shrink-0 rounded-md border object-cover"
+      className="h-16 w-16 shrink-0 rounded-lg object-cover sm:h-20 sm:w-20"
       loading="lazy"
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
@@ -291,7 +263,7 @@ function AdThumb({ url }: { url: string | null }) {
 function ClickRow({ click }: { click: AdClick }) {
   const who = click.contactName || `+${click.contactWaId}`
   return (
-    <li className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+    <li className="flex items-center justify-between gap-3 py-3 text-sm">
       <div className="min-w-0">
         <p className="truncate font-medium">{who}</p>
         <p className="text-xs text-muted-foreground">

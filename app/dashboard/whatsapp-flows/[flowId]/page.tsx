@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { ArrowLeft, KeyRound, Loader2, RefreshCw, Send, Upload } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
+import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Textarea } from "@/components/ui/textarea"
@@ -173,12 +174,12 @@ export default function WhatsappFlowDetailPage() {
         <Button variant="ghost" size="sm" onClick={() => router.push("/dashboard/whatsapp-flows")}>
           <ArrowLeft className="mr-2 h-4 w-4" /> Back to forms
         </Button>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <h2 className="text-3xl font-bold tracking-tight">{flow.name}</h2>
+        <PageHeader
+          title={flow.name}
+          description={flowStatusHint(flow.status)}
+          actions={
+          <>
             <FlowStatusBadge status={flow.status} />
-          </div>
-          <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
               disabled={busy !== null}
@@ -200,9 +201,9 @@ export default function WhatsappFlowDetailPage() {
                 <Send className="mr-2 h-4 w-4" /> Send to a contact
               </Button>
             )}
-          </div>
-        </div>
-        <p className="text-sm text-muted-foreground">{flowStatusHint(flow.status)}</p>
+          </>
+          }
+        />
         {onOtherWaba && (
           <p className="text-sm text-muted-foreground">
             This form belongs to a different WhatsApp Business Account than the selected number.

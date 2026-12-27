@@ -33,22 +33,22 @@ export function CampaignStage({
   const scheduled = campaigns.filter((c) => c.status === "scheduled").length
 
   return (
-    <section className="stage overflow-hidden rounded-xl shadow-lg">
+    <section className="page-band stage">
       {/* Kept low on a phone, so the campaigns themselves start on the first screen. */}
-      <div className="flex items-center justify-between gap-4 p-4 sm:items-start sm:gap-5 sm:p-7 lg:px-8">
+      <div className="flex items-center justify-between gap-4 pb-4 sm:items-start sm:gap-5 sm:pb-6">
         <div>
-          <h1 className="text-2xl sm:text-3xl">Campaigns</h1>
+          <h1 className="text-2xl sm:text-4xl">Campaigns</h1>
           <p className="stage-muted mt-2 hidden max-w-[60ch] text-base sm:block">{description}</p>
         </div>
         <div className="shrink-0">{action}</div>
       </div>
 
-      <div className="px-4 pb-4 sm:px-7 sm:pb-8 lg:px-8">{ask}</div>
+      <div className="pb-4 sm:pb-7">{ask}</div>
 
       {featured && <Featured campaign={featured} />}
 
       {campaigns.length > 0 && (
-        <p className="stage-muted hidden border-t border-stage-paper/15 px-5 py-4 text-sm tabular-nums sm:block sm:px-7 lg:px-8">
+        <p className="stage-muted hidden border-t border-stage-paper/15 pt-4 text-sm tabular-nums sm:block">
           {sent.toLocaleString()} {sent === 1 ? "message" : "messages"} sent across {campaigns.length.toLocaleString()}{" "}
           {campaigns.length === 1 ? "campaign" : "campaigns"}
           {sent > 0 && `, ${Math.round((read / sent) * 100)}% read`}. {running} running, {scheduled} scheduled.
@@ -69,7 +69,7 @@ function Featured({ campaign }: { campaign: Campaign }) {
 
   return (
     <div className="pb-4 sm:pb-6 sm:pt-1">
-      <div className="flex items-end justify-between gap-x-4 gap-y-2 px-4 sm:px-7 lg:px-8">
+      <div className="flex items-end justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
           <h2 className="truncate text-lg sm:text-xl">{campaign.name}</h2>
           <p className="stage-muted text-sm tabular-nums sm:mt-1">{state}</p>
@@ -100,7 +100,7 @@ function Featured({ campaign }: { campaign: Campaign }) {
         ))}
       </dl>
       {campaign.readCount > 0 && campaign.repliedCount != null && campaign.readCount > campaign.repliedCount && (
-        <div className="mt-3 px-4 sm:mt-5 sm:px-7 lg:px-8">
+        <div className="mt-3 sm:mt-5">
           <Button asChild variant="stage-outline" className="h-11 w-full sm:w-auto">
             <Link href={`/dashboard/segments/new?readNoReply=${campaign.id}`}>Reach those who read it but didn&apos;t reply</Link>
           </Button>

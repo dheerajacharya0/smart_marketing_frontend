@@ -2,22 +2,8 @@
 
 import { useCallback, useState } from "react"
 import Link from "next/link"
-import { FileStack, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { FileStack, Plus, RefreshCw, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
 import { EmptyState } from "@/components/empty-state"
 import { PageHeader } from "@/components/page-header"
 import { Explain } from "@/components/explain"
@@ -31,6 +17,10 @@ import {
   syncWhatsappFlow,
   type WhatsappFlow,
 } from "@/services/api"
+import { ConfirmDelete, COVERS_ROW, RowMenu } from "@/components/open-list"
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
+import { Skeleton } from "@/components/ui/skeleton"
+import { FormSheet } from "./form-sheet"
 import { FlowStatusBadge } from "./flow-status-badge"
 import { NewFlowDialog } from "./new-flow-dialog"
 
@@ -65,6 +55,7 @@ export default function WhatsappFlowsPage() {
     : []
   const loadError = error ? getErrorMessage(error, "Couldn't load forms") : null
   const [showNew, setShowNew] = useState(false)
+  const [deleting, setDeleting] = useState<WhatsappFlow | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
 
   const fetchFlows = useCallback(() => {
@@ -100,181 +91,116 @@ export default function WhatsappFlowsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       <PageHeader
-        title="WhatsApp Forms"
+        title="Forms"
         description={
           <>
-            <Explain term="whatsapp-flow">Forms that open inside WhatsApp</Explain>, sign-ups,
-            bookings, lead capture. Designed and approved by Meta, sent from here.
+            <Explain term="whatsapp-flow">Forms that open inside WhatsApp</Explain>: sign-ups, bookings, feedback. People
+            fill them in without leaving the chat.
           </>
         }
         actions={
-          <Button onClick={() => setShowNew(true)} disabled={!context}>
-            <Plus className="mr-2 h-4 w-4" /> New form
+          <Button className="h-11" onClick={() => setShowNew(true)} disabled={!context}>
+            <Plus /> New form
           </Button>
         }
       />
 
-      <div className="rounded-lg border bg-muted/40 p-4 text-sm">
-        <p>
-          Not the same as{" "}
-          <Link href="/dashboard/flows" className="underline underline-offset-4">
-            Chatbots
-          </Link>
-          . A chatbot flow is a back-and-forth in ordinary messages; this is a form Meta renders
-          inside the WhatsApp app, with fields the contact fills in and submits in one go.
-        </p>
-      </div>
+      {/* The number comes first: until it's known there's no account to list
+          forms for, and the forms query sits disabled (not loading), so it
+          can't stand in for "still working". */}
+      {!context && contextError ? (
+        <LoadFailed message="Couldn't load your WhatsApp number." onRetry={() => void retryContext()} />
+      ) : isLoading || (!context && !hasNoNumber) ? (
+        <div aria-busy aria-label="Loading forms" className="grid gap-x-8 gap-y-10 sm:grid-cols-2 xl:grid-cols-3">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-80 w-full rounded-xl" />
+          ))}
+        </div>
+      ) : loadError ? (
+        // Meta owns these forms; a list that didn't load says nothing about
+        // whether they're still published and collecting.
+        <LoadFailed message={loadError} onRetry={fetchFlows} />
+      ) : !context ? (
+        <EmptyState
+          plain
+          icon={FileStack}
+          title="Connect a WhatsApp number first"
+          description="A form is sent from a number, so it needs one."
+          action={
+            <Button asChild>
+              <Link href="/dashboard/whatsapp">Go to WhatsApp setup</Link>
+            </Button>
+          }
+        />
+      ) : flows.length === 0 ? (
+        <EmptyState
+          icon={FileStack}
+          title="No forms yet"
+          description="Create one, upload its design, then publish it to Meta before sending."
+          action={
+            <Button onClick={() => setShowNew(true)}>
+              <Plus /> New form
+            </Button>
+          }
+        />
+      ) : (
+        <section aria-label="Your forms">
+          <ul className="grid gap-x-8 gap-y-10 sm:grid-cols-2 xl:grid-cols-3">
+            {flows.map((flow) => (
+              <li key={flow.id} className="relative min-w-0">
+                <FormSheet form={flow} />
+                <div className="mt-3 flex items-start gap-2">
+                  <div className="min-w-0 flex-1 pt-1.5">
+                    <h2 className="break-words text-lg leading-snug">
+                      <Link href={`/dashboard/whatsapp-flows/${flow.id}`} className={COVERS_ROW}>
+                        {flow.name}
+                      </Link>
+                    </h2>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-foreground-secondary">
+                      <FlowStatusBadge status={flow.status} />
+                      <span>{flow.categories.map((c) => c.replace(/_/g, " ").toLowerCase()).join(", ")}</span>
+                    </div>
+                    <p className="mt-1.5 text-xs text-foreground-secondary">
+                      {flow.publishedAt ? `Published ${formatDate(flow.publishedAt)}. ` : "Not published. "}
+                      {flow.lastSyncedAt ? `Checked with Meta ${formatDate(flow.lastSyncedAt)}.` : "Never checked with Meta."}
+                    </p>
+                  </div>
+                  <RowMenu label={`Actions for ${flow.name}`} busy={busyId === flow.id}>
+                    <DropdownMenuItem onSelect={() => void handleSync(flow)}>
+                      <RefreshCw /> Check its status with Meta
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setDeleting(flow)}>
+                      <Trash2 /> Delete
+                    </DropdownMenuItem>
+                  </RowMenu>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-8 max-w-[70ch] text-sm text-foreground-secondary">
+            Meta decides a form&apos;s status. Publishing locks its design for good, and Meta can slow or block one
+            without telling us, so check with Meta if one stops working.
+          </p>
+        </section>
+      )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Your forms</CardTitle>
-          <CardDescription>
-            Meta owns the status. Publishing freezes a form&apos;s design permanently, and Meta can
-            throttle or block one without telling us. Sync re-reads it.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="rounded-md border overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Categories</TableHead>
-                  <TableHead>Published</TableHead>
-                  <TableHead>Last synced</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {/* The number comes first: until it's known there's no account to
-                    list forms for, and the forms query sits disabled (not
-                    loading), so it can't stand in for "still working". */}
-                {!context && contextError ? (
-                  <TableRow>
-                    <TableCell colSpan={6} className="p-0">
-                      <LoadFailed
-                        message="Couldn't load your WhatsApp number."
-                        onRetry={() => void retryContext()}
-                      />
-                    </TableCell>
-                  </TableRow>
-                ) : isLoading || (!context && !hasNoNumber) ? (
-                  <TableRow>
-                    <TableCell colSpan={6} className="h-24 text-center">
-                      <Loader2 className="mx-auto h-5 w-5 animate-spin text-primary" />
-                    </TableCell>
-                  </TableRow>
-                ) : loadError ? (
-                  // Meta owns these forms; a list that didn't load says nothing
-                  // about whether they're still published and collecting.
-                  <TableRow>
-                    <TableCell colSpan={6} className="h-24 text-center">
-                      <p className="text-sm text-muted-foreground">{loadError}</p>
-                      <Button variant="outline" size="sm" className="mt-2" onClick={fetchFlows}>
-                        Try again
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ) : !context ? (
-                  <TableRow>
-                    <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
-                      Connect a WhatsApp number first.
-                    </TableCell>
-                  </TableRow>
-                ) : flows.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={6} className="p-0">
-                      <EmptyState
-                        icon={FileStack}
-                        title="No forms yet"
-                        description="Create one, upload its design, then publish it to Meta before sending."
-                      />
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  flows.map((flow) => (
-                    <TableRow key={flow.id}>
-                      <TableCell className="font-medium">
-                        <Link
-                          href={`/dashboard/whatsapp-flows/${flow.id}`}
-                          className="hover:underline"
-                        >
-                          {flow.name}
-                        </Link>
-                      </TableCell>
-                      <TableCell>
-                        <FlowStatusBadge status={flow.status} />
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap gap-1">
-                          {flow.categories.map((c) => (
-                            <Badge key={c} variant="outline" className="text-xs">
-                              {c.replace(/_/g, " ").toLowerCase()}
-                            </Badge>
-                          ))}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
-                        {formatDate(flow.publishedAt)}
-                      </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
-                        {formatDate(flow.lastSyncedAt)}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-1">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            title="Re-read status from Meta"
-                            disabled={busyId === flow.id}
-                            onClick={() => handleSync(flow)}
-                          >
-                            {busyId === flow.id ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                              <RefreshCw className="h-3.5 w-3.5" />
-                            )}
-                          </Button>
-                          <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="text-destructive hover:text-destructive"
-                                disabled={busyId === flow.id}
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </Button>
-                            </AlertDialogTrigger>
-                            <AlertDialogContent>
-                              <AlertDialogHeader>
-                                <AlertDialogTitle>Delete &ldquo;{flow.name}&rdquo;?</AlertDialogTitle>
-                                <AlertDialogDescription>
-                                  This removes the form from Meta too. Submissions already received
-                                  are kept. They&apos;re your data, not the form&apos;s.
-                                </AlertDialogDescription>
-                              </AlertDialogHeader>
-                              <AlertDialogFooter>
-                                <AlertDialogCancel>Keep it</AlertDialogCancel>
-                                <AlertDialogAction onClick={() => handleDelete(flow)}>
-                                  Delete
-                                </AlertDialogAction>
-                              </AlertDialogFooter>
-                            </AlertDialogContent>
-                          </AlertDialog>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </CardContent>
-      </Card>
+      <p className="max-w-[70ch] text-sm text-foreground-secondary">
+        Want a back-and-forth in ordinary messages instead? That is a{" "}
+        <Link href="/dashboard/flows" className="font-medium text-primary underline underline-offset-4">
+          chatbot
+        </Link>
+        .
+      </p>
+
+      <ConfirmDelete
+        title={deleting && `Delete "${deleting.name}"?`}
+        description="This removes the form from Meta too. Answers already received are kept."
+        onConfirm={() => deleting && void handleDelete(deleting)}
+        onClose={() => setDeleting(null)}
+      />
 
       {context && (
         <NewFlowDialog

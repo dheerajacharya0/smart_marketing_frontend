@@ -1,220 +1,123 @@
 "use client"
 
+import type { ReactNode } from "react"
 import Link from "next/link"
-import { Loader2 } from "lucide-react"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { formatMoney } from "@/lib/money"
-import { formatDateTime } from "@/lib/format-date"
+import { Bundle } from "@/components/bundle"
+import { OpenList, OpenListSkeleton } from "@/components/open-list"
+import { formatDate } from "@/lib/format-date"
 import { formatReturn, senderHref, senderKind, sourceLabel } from "@/lib/ledger"
-import type {
-  LedgerCustomerRow,
-  LedgerSenderRow,
-  LedgerSourceRow,
-} from "@/services/api"
+import { formatMoney } from "@/lib/money"
+import type { LedgerCustomerRow, LedgerSenderRow, LedgerSourceRow } from "@/services/api"
 
-function Loading({ cols }: { cols: number }) {
+const count = (n: number, one: string) => `${n.toLocaleString()} ${one}${n === 1 ? "" : "s"}`
+
+interface Line {
+  key: string
+  name: ReactNode
+  /** What is known beside the name: its kind, its number. */
+  note?: ReactNode
+  spent: string
+  earned: string
+  earnedUnits: number
+  returned: string
+}
+
+/** What went out and what came back, one line each. The line of threads is as thick as the money that came back. */
+function Lines({ lines, isLoading, empty, currency }: { lines: Line[] | undefined; isLoading: boolean; empty: string; currency: string }) {
+  if (isLoading) return <OpenListSkeleton rows={3} className="h-4" />
+  if (!lines?.length) return <p className="py-12 text-center text-sm text-foreground-secondary">{empty}</p>
+  const most = Math.max(...lines.map((l) => l.earnedUnits))
   return (
-    <TableRow>
-      <TableCell colSpan={cols} className="h-24 text-center">
-        <Loader2 className="mx-auto h-5 w-5 animate-spin text-primary" />
-      </TableCell>
-    </TableRow>
+    <OpenList>
+      {lines.map((l) => (
+        <li key={l.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-1 py-5 md:grid-cols-[minmax(0,1.3fr)_minmax(6rem,1fr)_minmax(0,11rem)_7rem]">
+          <div className="min-w-0">
+            <p className="break-words text-lg font-medium leading-snug">{l.name}</p>
+            <p className="text-sm text-foreground-secondary">
+              {l.note}
+              {l.note && ". "}
+              {l.spent}
+            </p>
+          </div>
+          <Bundle value={l.earnedUnits} max={most} className="hidden md:block" />
+          <p className="text-right md:col-start-3">
+            <span className="block font-display text-xl font-semibold tabular-nums">{formatMoney(l.earnedUnits, currency)}</span>
+            <span className="text-sm text-foreground-secondary">{l.earned}</span>
+          </p>
+          <p className="col-start-2 text-right text-sm md:col-start-4">
+            <span className="font-semibold tabular-nums md:block md:text-xl">{l.returned}</span>{" "}
+            <span className="text-foreground-secondary">return</span>
+          </p>
+        </li>
+      ))}
+    </OpenList>
   )
 }
 
-function Empty({ cols, children }: { cols: number; children: React.ReactNode }) {
+/** Every source, including the ones that can never earn credit: their spend is real. */
+export function SourceLines({ rows, isLoading, currency }: { rows: LedgerSourceRow[] | undefined; isLoading: boolean; currency: string }) {
   return (
-    <TableRow>
-      <TableCell colSpan={cols} className="h-24 text-center text-sm text-muted-foreground">
-        {children}
-      </TableCell>
-    </TableRow>
+    <Lines
+      isLoading={isLoading}
+      currency={currency}
+      empty="No spend or sales in this range."
+      lines={rows?.map((r) => ({
+        key: r.source,
+        name: sourceLabel(r.source),
+        spent: `${formatMoney(r.spend.units, currency)} spent on ${count(r.messages, "message")}`,
+        earned: count(r.orders, "order"),
+        earnedUnits: r.revenue.units,
+        returned: formatReturn(r.returnOnSpend),
+      }))}
+    />
   )
 }
 
-const num = "text-right font-mono tabular-nums"
-
-/**
- * Spend and revenue side by side for one row. The return column is the one an
- * owner scans, so it is last and bold; "—" means nothing was spent, not that
- * nothing was earned.
- */
-function Figures({
-  row,
-  currency,
-}: {
-  row: { spend: { units: number }; messages: number; revenue: { units: number }; orders: number; returnOnSpend: number | null }
-  currency: string
-}) {
+export function SenderLines({ rows, isLoading, currency }: { rows: LedgerSenderRow[] | undefined; isLoading: boolean; currency: string }) {
   return (
-    <>
-      <TableCell className={num}>{formatMoney(row.spend.units, currency)}</TableCell>
-      <TableCell className={num}>{row.messages.toLocaleString()}</TableCell>
-      <TableCell className={num}>{row.orders.toLocaleString()}</TableCell>
-      <TableCell className={num}>{formatMoney(row.revenue.units, currency)}</TableCell>
-      <TableCell className={`${num} font-semibold`}>{formatReturn(row.returnOnSpend)}</TableCell>
-    </>
-  )
-}
-
-function FigureHeads() {
-  return (
-    <>
-      <TableHead className="text-right">Spent</TableHead>
-      <TableHead className="text-right">Messages</TableHead>
-      <TableHead className="text-right">Orders</TableHead>
-      <TableHead className="text-right">Revenue</TableHead>
-      <TableHead className="text-right">Return</TableHead>
-    </>
-  )
-}
-
-/** Every source, including the ones that can never earn credit — their spend is real. */
-export function SourcesTable({
-  rows,
-  isLoading,
-  currency,
-}: {
-  rows: LedgerSourceRow[] | undefined
-  isLoading: boolean
-  currency: string
-}) {
-  return (
-    <div className="overflow-x-auto rounded-md border">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Source</TableHead>
-            <FigureHeads />
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {isLoading ? (
-            <Loading cols={6} />
-          ) : !rows?.length ? (
-            <Empty cols={6}>No spend or sales in this range.</Empty>
+    <Lines
+      isLoading={isLoading}
+      currency={currency}
+      empty="No campaign, drip, chatbot, rule or inbox reply sent or earned anything in this range."
+      lines={rows?.map((r) => ({
+        key: `${r.sourceType}:${r.sourceRefId}`,
+        name:
+          r.sourceType === "manual" || r.name ? (
+            <Link
+              href={senderHref(r.sourceType, r.sourceType === "manual" ? null : r.sourceRefId)}
+              className="focus-ring rounded-sm underline-offset-4 hover:underline"
+            >
+              {r.sourceType === "manual" ? "Inbox replies" : r.name}
+            </Link>
           ) : (
-            rows.map((r) => (
-              <TableRow key={r.source}>
-                <TableCell className="font-medium">{sourceLabel(r.source)}</TableCell>
-                <Figures row={r} currency={currency} />
-              </TableRow>
-            ))
-          )}
-        </TableBody>
-      </Table>
-    </div>
+            // Deleted since. Its money still happened, so the line stays.
+            <span className="text-foreground-secondary">Deleted</span>
+          ),
+        note: senderKind(r.sourceType),
+        spent: `${formatMoney(r.spend.units, currency)} spent on ${count(r.messages, "message")}`,
+        earned: count(r.orders, "order"),
+        earnedUnits: r.revenue.units,
+        returned: formatReturn(r.returnOnSpend),
+      }))}
+    />
   )
 }
 
-export function SendersTable({
-  rows,
-  isLoading,
-  currency,
-}: {
-  rows: LedgerSenderRow[] | undefined
-  isLoading: boolean
-  currency: string
-}) {
+export function CustomerLines({ rows, isLoading, currency }: { rows: LedgerCustomerRow[] | undefined; isLoading: boolean; currency: string }) {
   return (
-    <div className="overflow-x-auto rounded-md border">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Sender</TableHead>
-            <FigureHeads />
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {isLoading ? (
-            <Loading cols={6} />
-          ) : !rows?.length ? (
-            <Empty cols={6}>
-              No campaign, drip, flow, automation or inbox reply sent or earned anything in this range.
-            </Empty>
-          ) : (
-            rows.map((r) => (
-              <TableRow key={`${r.sourceType}:${r.sourceRefId}`}>
-                <TableCell>
-                  <span className="text-xs text-muted-foreground">{senderKind(r.sourceType)}</span>
-                  <div className="font-medium">
-                    {r.sourceType === "manual" ? (
-                      <Link href={senderHref(r.sourceType, null)} className="hover:underline">
-                        Inbox replies
-                      </Link>
-                    ) : r.name ? (
-                      <Link href={senderHref(r.sourceType, r.sourceRefId)} className="hover:underline">
-                        {r.name}
-                      </Link>
-                    ) : (
-                      // Deleted since. Its money still happened, so the row stays.
-                      <span className="text-muted-foreground">Deleted</span>
-                    )}
-                  </div>
-                </TableCell>
-                <Figures row={r} currency={currency} />
-              </TableRow>
-            ))
-          )}
-        </TableBody>
-      </Table>
-    </div>
-  )
-}
-
-export function CustomersTable({
-  rows,
-  isLoading,
-  currency,
-}: {
-  rows: LedgerCustomerRow[] | undefined
-  isLoading: boolean
-  currency: string
-}) {
-  return (
-    <div className="overflow-x-auto rounded-md border">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Customer</TableHead>
-            <TableHead className="text-right">Orders</TableHead>
-            <TableHead className="text-right">Revenue</TableHead>
-            <TableHead>Last order</TableHead>
-            <TableHead className="text-right">Spent on them</TableHead>
-            <TableHead className="text-right">Return</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {isLoading ? (
-            <Loading cols={6} />
-          ) : !rows?.length ? (
-            <Empty cols={6}>No customers bought in this range.</Empty>
-          ) : (
-            rows.map((r) => (
-              <TableRow key={r.waId}>
-                <TableCell>
-                  <div className="font-medium">{r.name || `+${r.waId}`}</div>
-                  {r.name && <div className="text-xs text-muted-foreground">+{r.waId}</div>}
-                </TableCell>
-                <TableCell className={num}>
-                  {r.orders.toLocaleString()}
-                  {r.attributedOrders < r.orders && (
-                    <span className="ml-1 text-xs text-muted-foreground">
-                      ({r.attributedOrders} credited)
-                    </span>
-                  )}
-                </TableCell>
-                <TableCell className={num}>{formatMoney(r.revenue.units, currency)}</TableCell>
-                <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
-                  {formatDateTime(r.lastOrderAt)}
-                </TableCell>
-                <TableCell className={num}>{formatMoney(r.spend.units, currency)}</TableCell>
-                <TableCell className={`${num} font-semibold`}>{formatReturn(r.returnOnSpend)}</TableCell>
-              </TableRow>
-            ))
-          )}
-        </TableBody>
-      </Table>
-    </div>
+    <Lines
+      isLoading={isLoading}
+      currency={currency}
+      empty="No customers bought in this range."
+      lines={rows?.map((r) => ({
+        key: r.waId,
+        name: r.name || `+${r.waId}`,
+        note: `${r.name ? `+${r.waId}. ` : ""}Last order ${formatDate(r.lastOrderAt)}`,
+        spent: `${formatMoney(r.spend.units, currency)} spent on them`,
+        earned: `${count(r.orders, "order")}${r.attributedOrders < r.orders ? `, ${r.attributedOrders} credited` : ""}`,
+        earnedUnits: r.revenue.units,
+        returned: formatReturn(r.returnOnSpend),
+      }))}
+    />
   )
 }

@@ -2338,6 +2338,117 @@
 }
 
 /* ==========================================================================
+   Frame — the menu, the top bar and every page's title are one deep surface;
+   what you work on lies on a light sheet in front of it.
+   ========================================================================== */
+
+:root {
+  --frame: hsl(var(--whatsapp-dark));
+}
+
+@supports (color: oklch(from red l c h)) {
+  :root {
+    --frame: oklch(from hsl(var(--primary)) 0.215 calc(c * 0.5) h);
+  }
+
+  .dark {
+    --frame: oklch(from hsl(var(--primary)) 0.27 calc(c * 0.5) h);
+  }
+
+  [data-theme="high-contrast"] {
+    --frame: oklch(from hsl(var(--primary)) 0.28 c h);
+  }
+}
+
+/* Ordinary controls (outline, ghost, selects, badges) keep working on the deep
+   surface: they read the same tokens, turned light. */
+.on-stage,
+:has(~ .page-band) {
+  --foreground: var(--stage-paper);
+  --foreground-secondary: 212 30% 86%;
+  --muted-foreground: 212 24% 80%;
+  --background: var(--stage-ink);
+  --surface: var(--stage-ink);
+  --surface-2: 215 26% 24%;
+  --card: var(--stage-ink);
+  --card-foreground: var(--stage-paper);
+  --muted: 215 22% 28%;
+  --accent: 215 20% 38%;
+  --accent-foreground: var(--stage-paper);
+  --border: 212 22% 48%;
+  --border-subtle: 212 20% 38%;
+  --border-strong: 212 24% 66%;
+  --input: 212 22% 48%;
+  --ring: var(--stage-paper);
+  --primary: 142 60% 62%;
+  --primary-foreground: var(--stage-ink);
+  --primary-soft: 215 26% 28%;
+  --primary-emphasis: 142 64% 72%;
+  color: hsl(var(--stage-paper));
+}
+
+/* The one main action on the deep surface: the thread's green, dark label. */
+.stage-action,
+.page-band .on-stage .btn-primary {
+  background-color: hsl(142 60% 62%);
+  background-image: none;
+  color: hsl(var(--stage-ink));
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.stage-action:hover,
+.page-band .on-stage .btn-primary:hover {
+  background-color: hsl(142 64% 70%);
+}
+
+/* A page's title band. It runs edge to edge whatever the page's own width, and
+   carries the deep surface up to the top bar, behind a back link above it. */
+.page-band {
+  position: relative;
+  margin-inline: calc(50% - 50cqw);
+  padding: 0.25rem calc(50cqw - 50%) 3rem;
+  color: hsl(var(--stage-paper));
+}
+
+.page-band.stage {
+  background-color: var(--frame);
+  background-image:
+    radial-gradient(48% 74% at 90% 76%, var(--glow-1, transparent), transparent 72%),
+    radial-gradient(44% 62% at 44% 108%, var(--glow-2, transparent), transparent 72%);
+}
+
+[data-theme="high-contrast"] .page-band.stage {
+  background-image: none;
+}
+
+.page-band::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -12rem 0 100%;
+  background-color: var(--frame);
+}
+
+/* A phone starts the content sooner. Never more than the gap pages leave under
+   the band (`space-y-6` and up), so nothing slides beneath the sheet's edge. */
+@media (max-width: 767px) {
+  .page-band {
+    margin-bottom: -1rem;
+  }
+}
+
+/* The sheet's rounded top edge. */
+.page-band::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 1.75rem;
+  border-radius: 1.75rem 1.75rem 0 0;
+  background-color: hsl(var(--background));
+}
+
+/* ==========================================================================
    Vivid intensity — [data-intensity="vivid"] on <html> (lib/themes.ts)
    --------------------------------------------------------------------------
    A second axis over every palette: the same colours, said louder. Nothing
@@ -2377,14 +2488,6 @@
 
 [data-intensity="vivid"] .progress-indicator {
   background-image: linear-gradient(90deg, hsl(var(--primary)), hsl(var(--accent-vivid)));
-}
-
-/* Page headlines, where a component opts in with .vivid-headline. */
-[data-intensity="vivid"] .vivid-headline {
-  background-image: linear-gradient(110deg, hsl(var(--foreground)) 30%, hsl(var(--primary)) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
 }
 
 /* BroadcastLoader (components/broadcast-loader.tsx): each wave fades in near
@@ -2643,16 +2746,20 @@
    Navigation
    ========================================================================== */
 
-.sidebar-gradient {
-  background-image: linear-gradient(
-    180deg,
-    hsl(var(--sidebar-background)),
-    hsl(var(--sidebar-background) / 0.92)
-  );
-  border-right: 1px solid hsl(var(--sidebar-border));
+/* The menu is part of the frame, in the desktop rail and the phone drawer. */
+[data-sidebar="sidebar"] {
+  --sidebar-foreground: 210 30% 92%;
+  --sidebar-muted-foreground: 212 24% 78%;
+  --sidebar-primary: 142 60% 66%;
+  --sidebar-primary-foreground: var(--stage-ink);
+  --sidebar-accent: 215 22% 32%;
+  --sidebar-accent-foreground: var(--stage-paper);
+  --sidebar-border: 212 20% 38%;
+  --sidebar-ring: var(--stage-paper);
+  --ring: var(--stage-paper);
+  background-color: var(--frame);
 }
 
-/* Active nav is illuminated, not filled with a slab of brand colour. */
 .sidebar-item {
   position: relative;
   border-radius: var(--radius-md);
@@ -2662,26 +2769,16 @@
 }
 
 .sidebar-item:hover {
-  background-color: hsl(var(--sidebar-accent) / 0.7);
+  background-color: hsl(var(--stage-paper) / 0.1);
+  color: hsl(var(--stage-paper));
 }
 
-.sidebar-item.active {
-  background-color: hsl(var(--sidebar-accent) / 0.85);
-  color: hsl(var(--sidebar-accent-foreground));
-  font-weight: 500;
-}
-
-.sidebar-item.active::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 50%;
-  height: 60%;
-  width: 3px;
-  transform: translateY(-50%);
-  background-color: hsl(var(--sidebar-primary));
-  border-radius: 0 var(--radius-full) var(--radius-full) 0;
-  box-shadow: 0 0 12px -2px hsl(var(--sidebar-primary) / 0.7);
+/* Where you are: a piece of the sheet, reaching into the menu. */
+.sidebar-item.here,
+.sidebar-item.here:hover {
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-weight: 600;
 }
 
 .section-divider {

@@ -23,7 +23,6 @@ import {
   X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
 import { DataTable, type Column } from "@/components/data-table"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
@@ -37,7 +36,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import {
@@ -75,6 +73,8 @@ import { ConsentBadge } from "@/components/contacts/consent-badge"
 import { UnreachableBadge } from "@/components/contacts/unreachable-badge"
 import { isUnreachable, unreachableExplanation } from "@/lib/contact-reachability"
 import { cn } from "@/lib/utils"
+import { BandFigures } from "@/components/open-list"
+import { StreamPicture } from "@/components/stream-picture"
 import { ContactFormDialog } from "./contact-form-dialog"
 import { BulkTagDialog } from "@/components/contacts/bulk-tag-dialog"
 import { ManageTagsDialog } from "@/components/contacts/manage-tags-dialog"
@@ -93,6 +93,28 @@ function contactInitials(contact: { name?: string | null; waId: string }) {
     .slice(0, 2)
     .map((w) => w.charAt(0).toUpperCase())
     .join("")
+}
+
+/** How much of the list has said yes to messages, as threads and as numbers. */
+function Reach({ total, optedIn }: { total: number; optedIn: number }) {
+  const share = Math.min(100, Math.round((optedIn / total) * 100))
+  return (
+    <>
+      <BandFigures
+        figures={[
+          { value: total.toLocaleString(), label: total === 1 ? "person" : "people" },
+          { value: optedIn.toLocaleString(), label: `opted in, ${share}% of everyone` },
+        ]}
+      />
+      <StreamPicture
+        stages={[
+          { label: "Everyone", value: total, share: 100 },
+          { label: "Opted in", value: optedIn, share },
+        ]}
+        className="mt-4 hidden h-24 sm:block"
+      />
+    </>
+  )
 }
 
 export default function ContactsPage() {
@@ -440,8 +462,9 @@ export default function ContactsPage() {
         </>
       ),
       cardLabel: "Status",
-      // The phone list shows this as the dot on the avatar instead.
-      card: "hidden",
+      // The dot on the avatar says it on a phone; from tablet up there is room for words.
+      card: "meta",
+      cardCell: (contact) => <span className="hidden lg:inline">{CONSENT_STATE_LABELS[consentState(contact)]}</span>,
       sortValue: (c) => (c.optedIn ? 0 : 1),
       cell: (contact) => (
         <TooltipProvider>
@@ -477,76 +500,8 @@ export default function ContactsPage() {
       ),
     },
     {
-      key: "actions",
-      header: "Actions",
-      align: "right",
-      // Three icon buttons per row made each phone card as tall as a paragraph;
-      // the phone list gets the same actions in one menu ("menu" below).
-      card: "hidden",
-      cell: (contact) => (
-        // The row/card opens the profile, so every control in here has to
-        // stop the click before it reaches that handler — including the
-        // confirm dialog, which Radix portals but React still bubbles
-        // through this subtree. Same guard the segments list uses.
-        <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-          <Button
-            variant="ghost"
-            size="sm"
-            title={
-              optedOutViaStop(contact)
-                ? "This contact unsubscribed by texting STOP. They must text START to re-subscribe."
-                : contact.optedIn
-                  ? "Opt out"
-                  : "Opt in"
-            }
-            disabled={busyContactId === contact.id}
-            className={optedOutViaStop(contact) ? "opacity-50" : undefined}
-            onClick={() => handleToggleOptIn(contact)}
-          >
-            {busyContactId === contact.id ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : contact.optedIn ? (
-              <UserX className="h-3.5 w-3.5" />
-            ) : (
-              <UserCheck className="h-3.5 w-3.5" />
-            )}
-          </Button>
-          <Button variant="ghost" size="sm" title="Edit" onClick={() => openEdit(contact)}>
-            <Pencil className="h-3.5 w-3.5" />
-          </Button>
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button
-                variant="ghost"
-                size="sm"
-                title="Delete"
-                disabled={busyContactId === contact.id}
-                className="text-destructive hover:text-destructive"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Delete {contact.name || formatPhone(contact.waId)}?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  This removes the contact permanently and can't be undone.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={() => handleDelete(contact)}>Delete</AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        </div>
-      ),
-    },
-    {
       key: "menu",
       header: "",
-      // Phone list only: the table has the "actions" column above.
-      className: "hidden",
       card: "actions",
       cell: (contact) => (
         <DropdownMenu>
@@ -616,7 +571,7 @@ export default function ContactsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Customers"
-        description={total > 0 ? `${total.toLocaleString()} ${total === 1 ? "person" : "people"} in this list.` : "Everyone you can message."}
+        description="Everyone you can message, and what you know about them."
         actions={
           <>
             <Button className="h-11 flex-1 sm:h-10 sm:flex-none" onClick={openCreate} disabled={!accountId} title={blockedReason}>
@@ -643,14 +598,15 @@ export default function ContactsPage() {
             </Button>
           </>
         }
-      />
+      >
+        {reach && reach.total > 0 && reach.optedInTotal !== null && <Reach total={reach.total} optedIn={reach.optedInTotal} />}
+      </PageHeader>
 
       <SavedGroups accountId={accountId} />
 
       <InsightBanner insight={insight} />
 
-      <Card variant="minimal">
-        <CardContent className="p-0">
+      <section aria-label="Everyone">
           {showEmptyState ? (
             <EmptyState
               icon={Users}
@@ -681,12 +637,13 @@ export default function ContactsPage() {
                 highlight: showTagHint,
               }}
               mobileLayout="list"
+              listEverywhere
               mobileLeading={(contact) => (
                 <span className="relative block">
                   <span
                     aria-hidden
                     className={cn(
-                      "flex h-9 w-9 items-center justify-center rounded-full text-xs font-semibold",
+                      "flex h-11 w-11 items-center justify-center rounded-full text-sm font-semibold",
                       contact.optedIn ? "bg-primary-soft text-primary" : "bg-muted text-muted-foreground",
                     )}
                   >
@@ -954,8 +911,7 @@ export default function ContactsPage() {
               }}
             />
           )}
-        </CardContent>
-      </Card>
+      </section>
 
       <AlertDialog
         open={!!consentConfirmContact}

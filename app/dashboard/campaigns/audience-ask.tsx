@@ -11,12 +11,25 @@ import { leaveAudienceAsk } from "@/lib/audience-ask"
 const CHIP =
   "inline-flex h-11 shrink-0 items-center rounded-full border border-stage-paper/25 px-4 text-sm text-stage-paper sm:h-9"
 
+const CAMPAIGN_GOALS = CAMPAIGN_STARTERS.map((goal) => ({
+  href: `/dashboard/campaigns?starter=${encodeURIComponent(goal.id)}`,
+  label: goal.label,
+  blurb: goal.blurb,
+}))
+
 /**
  * "Who do you want to reach?": the AI audience builder's front door, with the
  * common goals one tap away. The builder shows the rules and a live count, so
  * nothing is saved or sent from here.
  */
-export function AudienceAsk({ disabledReason }: { disabledReason?: string }) {
+export function AudienceAsk({
+  disabledReason,
+  starters = CAMPAIGN_GOALS,
+}: {
+  disabledReason?: string
+  /** One-tap ways to begin, under the box. */
+  starters?: readonly { href: string; label: string; blurb: string }[]
+}) {
   const router = useRouter()
   const [text, setText] = useState("")
   const ready = !disabledReason && text.trim().length >= 3
@@ -55,10 +68,10 @@ export function AudienceAsk({ disabledReason }: { disabledReason?: string }) {
       </form>
       {!disabledReason && (
         <ul aria-label="Start with a goal" className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
-          {CAMPAIGN_STARTERS.map((goal) => (
-            <li key={goal.id} className="shrink-0">
+          {starters.map((goal) => (
+            <li key={goal.href} className="shrink-0">
               <Link
-                href={`/dashboard/campaigns?starter=${encodeURIComponent(goal.id)}`}
+                href={goal.href}
                 title={goal.blurb}
                 className={`${CHIP} focus-ring transition-colors duration-fast ease-out-soft hover:border-stage-paper/60 hover:bg-stage-paper/10`}
               >

@@ -3,20 +3,23 @@
 import { useMemo, useState } from "react"
 import Link from "next/link"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { Plus } from "lucide-react"
+import { IndianRupee, Plus } from "lucide-react"
 import { toast } from "react-hot-toast"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { EmptyState } from "@/components/empty-state"
+import { LoadFailed } from "@/components/load-failed"
+import { BandFigures } from "@/components/open-list"
+import { StreamPicture } from "@/components/stream-picture"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { RecordSaleDialog } from "@/components/revenue/record-sale-dialog"
 import { LedgerChart } from "@/components/revenue/ledger-chart"
-import { CustomersTable, SendersTable, SourcesTable } from "@/components/revenue/ledger-breakdown"
+import { CustomerLines, SenderLines, SourceLines } from "@/components/revenue/ledger-breakdown"
 import { ReportedSales } from "@/components/revenue/reported-sales"
 import { PageHeader } from "@/components/page-header"
 import { Explain } from "@/components/explain"
-import { StatStrip } from "@/components/stat-strip"
 import { describeRevenueSplit } from "@/lib/metric-reads"
 import { describeChange, explainNoAttribution, formatReturn } from "@/lib/ledger"
 import { getErrorMessage } from "@/lib/errors"
@@ -132,93 +135,105 @@ export default function RevenuePage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       <PageHeader
         title="Revenue"
         description="What WhatsApp cost you, and what it brought back."
         actions={
           <>
             <DateRangePicker range={range} onChange={setRange} />
-            <Button onClick={() => setShowRecordSale(true)} disabled={!accountId}>
-              <Plus className="mr-2 h-4 w-4" /> Record a sale
+            <Button className="h-11" onClick={() => setShowRecordSale(true)} disabled={!accountId}>
+              <Plus /> Record a sale
             </Button>
           </>
         }
-      />
-
-      {resolved && !accountId ? (
-        <div className="rounded-md border p-8 text-center text-muted-foreground">
-          No connected account yet. Link a Facebook/WhatsApp account first.
-        </div>
-      ) : (
-        <>
-          <div className="space-y-3">
-            <StatStrip
-              stats={[
+      >
+        {cur && prev && (
+          <>
+            <BandFigures
+              figures={[
                 {
-                  label: "Return on spend",
-                  value: summary.isLoading ? "…" : formatReturn(cur?.returnOnSpend),
-                  hint:
-                    cur?.returnOnSpend != null
+                  value: formatMoney(cur.attributedRevenue.units, currency),
+                  label: `came back from ${cur.attributedOrders.toLocaleString()} order${cur.attributedOrders === 1 ? "" : "s"}, ${describeChange(cur.attributedRevenue.units, prev.attributedRevenue.units)}`,
+                },
+                {
+                  value: formatMoney(cur.spend.units, currency),
+                  label: `spent on ${cur.messages.toLocaleString()} message${cur.messages === 1 ? "" : "s"}, ${describeChange(cur.spend.units, prev.spend.units)}`,
+                },
+                {
+                  value: formatReturn(cur.returnOnSpend),
+                  label:
+                    cur.returnOnSpend != null
                       ? `${formatMoney(cur.returnOnSpend, currency)} back per ${formatMoney(1, currency)} spent`
-                      : cur && cur.spend.units === 0
-                        ? "nothing spent in this range"
-                        : undefined,
-                  tone: cur?.returnOnSpend != null && cur.returnOnSpend >= 1 ? "success" : "default",
-                },
-                {
-                  label: "Revenue from WhatsApp",
-                  value: cur ? formatMoney(cur.attributedRevenue.units, currency) : "…",
-                  hint:
-                    cur && prev
-                      ? `${cur.attributedOrders.toLocaleString()} order${
-                          cur.attributedOrders === 1 ? "" : "s"
-                        } · ${describeChange(cur.attributedRevenue.units, prev.attributedRevenue.units)}`
-                      : undefined,
-                },
-                {
-                  label: "Spent on WhatsApp",
-                  value: cur ? formatMoney(cur.spend.units, currency) : "…",
-                  hint:
-                    cur && prev
-                      ? `${cur.messages.toLocaleString()} message${cur.messages === 1 ? "" : "s"} · ${describeChange(
-                          cur.spend.units,
-                          prev.spend.units
-                        )}`
-                      : undefined,
-                },
-                {
-                  label: "Other revenue",
-                  value: cur ? formatMoney(cur.unattributedRevenue.units, currency) : "…",
-                  hint: cur
-                    ? (() => {
-                        const n = cur.orders - cur.attributedOrders
-                        return `${n.toLocaleString()} sale${n === 1 ? "" : "s"} no message can take credit for`
-                      })()
-                    : undefined,
+                      : "nothing spent in this range",
                 },
               ]}
             />
-            {(splitRead || noCredit) && (
-              <p className="text-sm text-muted-foreground">{splitRead ?? noCredit}</p>
+            {cur.revenue.units > 0 && (
+              <>
+                <StreamPicture
+                  stages={[
+                    { label: "All sales", value: cur.revenue.units, share: 100 },
+                    { label: "From WhatsApp", value: cur.attributedRevenue.units, share: (cur.attributedRevenue.units / cur.revenue.units) * 100 },
+                  ]}
+                  className="mt-5 h-20 sm:h-28"
+                />
+                <dl className="mt-2 grid grid-cols-2 gap-4">
+                  {[
+                    ["All sales", cur.revenue.units],
+                    ["From WhatsApp", cur.attributedRevenue.units],
+                  ].map(([label, units]) => (
+                    <div key={label}>
+                      <dt className="stage-muted text-sm">{label}</dt>
+                      <dd className="font-semibold tabular-nums">{formatMoney(Number(units), currency)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </>
             )}
-          </div>
+          </>
+        )}
+      </PageHeader>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Day by day</CardTitle>
-              <CardDescription>
-                Spend lands on the day a message is charged; revenue lands on the day of the sale.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {series.data ? (
-                <LedgerChart data={series.data} currency={currency} />
-              ) : (
-                <div className="h-72 animate-pulse rounded-md bg-muted/40" />
-              )}
-            </CardContent>
-          </Card>
+      {resolved && !accountId ? (
+        <EmptyState
+          plain
+          icon={IndianRupee}
+          title="No connected account yet"
+          description="Link a WhatsApp Business account and what it earns shows up here."
+        />
+      ) : (
+        <>
+          {summary.error && !cur ? (
+            <LoadFailed message={getErrorMessage(summary.error, "Couldn't load these totals.")} onRetry={() => void summary.refetch()} />
+          ) : null}
+          {cur && (
+            <p className="max-w-[80ch] text-foreground-secondary">
+              {[
+                splitRead ?? noCredit,
+                cur.orders > cur.attributedOrders &&
+                  `${formatMoney(cur.unattributedRevenue.units, currency)} came from ${(cur.orders - cur.attributedOrders).toLocaleString()} sale${cur.orders - cur.attributedOrders === 1 ? "" : "s"} no message can take credit for.`,
+              ]
+                .filter(Boolean)
+                .join(" ")}
+            </p>
+          )}
+
+          <section aria-labelledby="daily-title">
+            <h2 id="daily-title" className="text-xl">
+              Day by day
+            </h2>
+            <p className="mb-4 mt-1 text-sm text-foreground-secondary">
+              Spend lands on the day a message is charged. Revenue lands on the day of the sale.
+            </p>
+            {series.data ? (
+              <LedgerChart data={series.data} currency={currency} />
+            ) : series.error ? (
+              <LoadFailed message={getErrorMessage(series.error, "Couldn't load the daily figures.")} onRetry={() => void series.refetch()} />
+            ) : (
+              <Skeleton className="h-72 w-full rounded-xl" />
+            )}
+          </section>
 
           <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
             <TabsList>
@@ -228,28 +243,27 @@ export default function RevenuePage() {
               <TabsTrigger value="sales">All sales</TabsTrigger>
             </TabsList>
             <TabsContent value="sources" className="mt-4">
-              <SourcesTable rows={sources.data?.rows} isLoading={sources.isLoading} currency={currency} />
+              <SourceLines rows={sources.data?.rows} isLoading={sources.isLoading} currency={currency} />
             </TabsContent>
             <TabsContent value="senders" className="mt-4">
-              <SendersTable rows={senders.data?.rows} isLoading={senders.isLoading} currency={currency} />
+              <SenderLines rows={senders.data?.rows} isLoading={senders.isLoading} currency={currency} />
             </TabsContent>
             <TabsContent value="customers" className="mt-4">
-              <CustomersTable rows={customers.data?.rows} isLoading={customers.isLoading} currency={currency} />
+              <CustomerLines rows={customers.data?.rows} isLoading={customers.isLoading} currency={currency} />
             </TabsContent>
             <TabsContent value="sales" className="mt-4">
               {accountId && <ReportedSales accountId={accountId} />}
             </TabsContent>
           </Tabs>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>How sales get here</CardTitle>
-              <CardDescription>
-                We can&apos;t see your orders. This page fills up only when your systems tell us about
-                them.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4 text-sm">
+          <section aria-labelledby="how-title" className="border-t border-border-subtle pt-8">
+            <h2 id="how-title" className="text-xl">
+              How sales get here
+            </h2>
+            <p className="mb-4 mt-1 text-sm text-foreground-secondary">
+              We can&apos;t see your orders. This page fills up only when your systems tell us about them.
+            </p>
+            <div className="max-w-[75ch] space-y-4 text-sm">
               <p>
                 On Shopify?{" "}
                 <Link href="/dashboard/integrations" className="underline underline-offset-4">
@@ -329,8 +343,8 @@ export default function RevenuePage() {
                   </p>
                 </div>
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </>
       )}
 

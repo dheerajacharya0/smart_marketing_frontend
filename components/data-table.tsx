@@ -148,6 +148,8 @@ interface DataTableProps<T> {
    * a card each made every screen hold three of them.
    */
   mobileLayout?: "cards" | "list"
+  /** Use the `list` layout from tablet up too, instead of a table. */
+  listEverywhere?: boolean
   /** Leading visual for a `list` row, e.g. an initials avatar. */
   mobileLeading?: (row: T) => ReactNode
   /** Lazy loading for the `list` layout on a phone; see DataTableMobileInfinite. */
@@ -204,6 +206,7 @@ export function DataTable<T>({
   defaultSortDirection = "asc",
   disableSorting,
   mobileLayout = "cards",
+  listEverywhere = false,
   mobileLeading,
   mobileInfinite,
   selection,
@@ -316,6 +319,86 @@ export function DataTable<T>({
     ) : null
   const extraColumns = selection ? 1 : 0
 
+  const list = (listRows: T[], visibility: string, infinite?: DataTableMobileInfinite<T>) => (
+        <div className={cn("divide-y divide-border-subtle border-y border-border-subtle", visibility)}>
+          {/* A phone gathers pages as it scrolls, so "this page" only means something with a pager. */}
+          {selection && !infinite && !showPlaceholder && !isLoading && (
+            <label className="flex h-11 w-fit cursor-pointer items-center gap-4 pr-2 text-sm text-foreground-secondary md:pl-2">
+              <Checkbox checked={headerChecked} onCheckedChange={togglePage} aria-label="Select every row on this page" />
+              {pageSelected > 0 ? `${pageSelected} picked on this page` : "Pick everyone on this page"}
+            </label>
+          )}
+          {isLoading && (infinite?.rows.length ?? 0) === 0 ? (
+            Array.from({ length: Math.min(skeletonRows, 6) }).map((_, i) => (
+              <div key={`list-skeleton-${i}`} className="flex items-center gap-3 py-4">
+                <Skeleton className="h-9 w-9 rounded-full" />
+                <div className="flex-1 space-y-1.5">
+                  <Skeleton className="h-3.5 w-1/2" />
+                  <Skeleton className="h-3 w-1/3" />
+                </div>
+              </div>
+            ))
+          ) : showPlaceholder && (infinite?.rows.length ?? 0) === 0 ? (
+            placeholder
+          ) : (
+            // Server order when lazy loading: a client sort would reshuffle
+            // rows already scrolled past every time a page arrived.
+            listRows.map((row, i) => (
+              <div
+                key={getRowKey(row)}
+                {...rowInteraction(row, true)}
+                role={onRowClick ? "button" : undefined}
+                style={{ "--signal-index": Math.min(i, 7) } as React.CSSProperties}
+                className={cn(
+                  "signal-fade flex items-center gap-3 py-3 md:gap-4 md:px-2 md:py-3.5",
+                  "transition-colors duration-fast ease-out-soft hover:bg-surface-2 active:bg-surface-2",
+                  onRowClick && "focus-ring cursor-pointer",
+                )}
+              >
+                {selection && <div className="shrink-0">{rowCheckbox(row)}</div>}
+                {mobileLeading && <div className="shrink-0">{mobileLeading(row)}</div>}
+                <div className="min-w-0 flex-1 md:flex md:items-center md:gap-6">
+                  <div className="min-w-0 md:w-72 md:shrink-0">
+                  <div className="truncate text-base font-medium leading-snug">{titleColumn?.cell(row)}</div>
+                  {metaColumns.length > 0 && (
+                    <div className="mt-0.5 flex min-w-0 items-center gap-x-2 truncate text-xs text-muted-foreground">
+                      {metaColumns.map((col) => (
+                        <span key={col.key} className="truncate">{(col.cardCell ?? col.cell)(row)}</span>
+                      ))}
+                    </div>
+                  )}
+                  </div>
+                  {(() => {
+                    // Chips only for columns with something to say on this row,
+                    // so a row with none doesn't carry an empty line.
+                    const chips = bodyColumns
+                      .map((col) => ({ key: col.key, node: (col.cardCell ?? col.cell)(row) }))
+                      .filter((chip) => chip.node !== null && chip.node !== undefined && chip.node !== false)
+                    return chips.length > 0 ? (
+                      <div className="mt-1 flex flex-wrap items-center gap-1 md:mt-0 md:gap-2">
+                        {chips.map((chip) => (
+                          <span key={chip.key} className="inline-flex min-w-0">{chip.node}</span>
+                        ))}
+                      </div>
+                    ) : null
+                  })()}
+                </div>
+                {actionColumns.length > 0 && (
+                  <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
+                    {actionColumns.map((col) => (
+                      <span key={col.key}>{col.cell(row)}</span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))
+          )}
+          {infinite?.hasMore && infinite.rows.length > 0 && (
+            <LoadMoreSentinel onVisible={infinite.onLoadMore} loading={infinite.loadingMore} />
+          )}
+        </div>
+  )
+
   const pageStart = pagination ? (pagination.total === 0 ? 0 : pagination.offset + 1) : 0
   const pageEnd = pagination ? Math.min(pagination.offset + pagination.pageSize, pagination.total) : 0
 
@@ -324,6 +407,7 @@ export function DataTable<T>({
       {toolbar}
 
       {/* ---------- Table: md and up ---------- */}
+      {!listEverywhere && (
       <div className="hidden md:block responsive-table-container">
         <Table>
           <TableHeader>
@@ -419,79 +503,16 @@ export function DataTable<T>({
           </TableBody>
         </Table>
       </div>
+      )}
 
       {/* ---------- Cards: below md ----------
           Not a shrunken table. Each row becomes a card with a heading, a quiet
           meta line, labelled fields, and its actions pinned to the footer. */}
       {mobileLayout === "list" ? (
-        <div className="overflow-hidden rounded-xl border border-border-subtle bg-card md:hidden">
-          {isLoading && (mobileInfinite?.rows.length ?? 0) === 0 ? (
-            Array.from({ length: Math.min(skeletonRows, 6) }).map((_, i) => (
-              <div key={`list-skeleton-${i}`} className="flex items-center gap-3 border-b border-border-subtle/70 px-3 py-3 last:border-0">
-                <Skeleton className="h-9 w-9 rounded-full" />
-                <div className="flex-1 space-y-1.5">
-                  <Skeleton className="h-3.5 w-1/2" />
-                  <Skeleton className="h-3 w-1/3" />
-                </div>
-              </div>
-            ))
-          ) : showPlaceholder && (mobileInfinite?.rows.length ?? 0) === 0 ? (
-            placeholder
-          ) : (
-            // Server order when lazy loading: a client sort would reshuffle
-            // rows already scrolled past every time a page arrived.
-            (mobileInfinite?.rows ?? sortedRows).map((row, i) => (
-              <div
-                key={getRowKey(row)}
-                {...rowInteraction(row, true)}
-                role={onRowClick ? "button" : undefined}
-                style={{ "--signal-index": Math.min(i, 7) } as React.CSSProperties}
-                className={cn(
-                  "signal-fade flex items-center gap-3 border-b border-border-subtle/70 px-3 py-2.5 last:border-0",
-                  "transition-colors duration-fast ease-out-soft active:bg-accent/60",
-                  onRowClick && "focus-ring cursor-pointer",
-                )}
-              >
-                {selection && <div className="shrink-0">{rowCheckbox(row)}</div>}
-                {mobileLeading && <div className="shrink-0">{mobileLeading(row)}</div>}
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-medium leading-snug">{titleColumn?.cell(row)}</div>
-                  {metaColumns.length > 0 && (
-                    <div className="mt-0.5 flex min-w-0 items-center gap-x-2 truncate text-xs text-muted-foreground">
-                      {metaColumns.map((col) => (
-                        <span key={col.key} className="truncate">{(col.cardCell ?? col.cell)(row)}</span>
-                      ))}
-                    </div>
-                  )}
-                  {(() => {
-                    // Chips only for columns with something to say on this row,
-                    // so a row with none doesn't carry an empty line.
-                    const chips = bodyColumns
-                      .map((col) => ({ key: col.key, node: (col.cardCell ?? col.cell)(row) }))
-                      .filter((chip) => chip.node !== null && chip.node !== undefined && chip.node !== false)
-                    return chips.length > 0 ? (
-                      <div className="mt-1 flex flex-wrap items-center gap-1 [&_.text-xs]:text-[0.6875rem]">
-                        {chips.map((chip) => (
-                          <span key={chip.key} className="inline-flex min-w-0">{chip.node}</span>
-                        ))}
-                      </div>
-                    ) : null
-                  })()}
-                </div>
-                {actionColumns.length > 0 && (
-                  <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
-                    {actionColumns.map((col) => (
-                      <span key={col.key}>{col.cell(row)}</span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))
-          )}
-          {mobileInfinite?.hasMore && (mobileInfinite.rows.length > 0) && (
-            <LoadMoreSentinel onVisible={mobileInfinite.onLoadMore} loading={mobileInfinite.loadingMore} />
-          )}
-        </div>
+        <>
+          {list(mobileInfinite?.rows ?? sortedRows, "md:hidden", mobileInfinite)}
+          {listEverywhere && list(sortedRows, "max-md:hidden")}
+        </>
       ) : (
         <div className="space-y-2.5 md:hidden">
           {isLoading ? (

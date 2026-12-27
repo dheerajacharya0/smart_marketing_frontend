@@ -440,7 +440,6 @@ export default function CampaignDetailPage() {
           </Link>
         </Button>
         <PageHeader
-          eyebrow="Campaign"
           title={campaign.name}
           description={`${campaign.templateName} (${campaign.templateLanguage}) to ${
             followUpAudience ??

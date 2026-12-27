@@ -4,18 +4,16 @@ import { swallow } from "@/lib/observability"
 import { useEffect, useMemo, useState } from "react"
 import { getErrorMessage } from "@/lib/errors"
 import Link from "next/link"
-import { AlertTriangle, ChevronDown, Loader2, MessageSquare, Pencil, Plus, Trash2, Zap } from "lucide-react"
+import { ChevronDown, Loader2, MessageSquare, Plus, Zap } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { DataTable, type Column } from "@/components/data-table"
+import { ConfirmDelete, OpenListSkeleton } from "@/components/open-list"
+import { RuleStack } from "./rule-stack"
 import { EmptyState } from "@/components/empty-state"
 import { PageHeader } from "@/components/page-header"
-import { Explain } from "@/components/explain"
 import { useAutomationRules, useRazorpayConnection, useWhatsappPhoneNumbers } from "@/hooks/use-queries"
 import { useActiveNumber } from "@/hooks/use-active-number"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { AutomationPickerNote } from "@/components/automation-picker-note"
-import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
 import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
@@ -29,17 +27,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
 import { toast } from "react-hot-toast"
 import {
   getContactAttributeKeys,
@@ -65,11 +52,7 @@ import {
   PRIORITY_MIN,
   defaultAction,
   defaultTrigger,
-  describeAction,
-  describeTrigger,
-  isCatchAll,
   normalizeConditions,
-  shadowedBy,
   validateRule,
   type RuleIssue,
 } from "@/lib/automation-rules"
@@ -143,6 +126,7 @@ export default function AutomationRulesPage() {
   const [form, setForm] = useState<RuleForm>(() => emptyForm())
   const [showIssues, setShowIssues] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
+  const [deleting, setDeleting] = useState<AutomationRule | null>(null)
   const [deletingRuleId, setDeletingRuleId] = useState<string | null>(null)
 
   const { assignees } = useTeamMembers(accountId)
@@ -334,151 +318,21 @@ export default function AutomationRulesPage() {
     return parts.length ? parts.join(" · ") : "Conditions and priority"
   })()
 
-  const columns: Column<AutomationRule>[] = [
-    {
-      key: "name",
-      header: "Name",
-      card: "title",
-      sortValue: (rule) => rule.name,
-      cell: (rule) => {
-        const shadows = shadowedBy(rule, rules)
-        return (
-          <div>
-            <span className="font-medium">{rule.name}</span>
-            {shadows.length > 0 && (
-              <span
-                className="ml-2 inline-flex items-center gap-1 text-xs font-normal text-warning"
-                title={`"${shadows[0].name}" replies to every message at priority ${shadows[0].priority}, so this rule never runs.`}
-              >
-                <AlertTriangle className="h-3 w-3" /> never runs
-              </span>
-            )}
-          </div>
-        )
-      },
-    },
-    {
-      key: "phone",
-      header: "Phone number",
-      card: "meta",
-      className: "hide-on-lg",
-      sortValue: (rule) => phoneNumberLabel(rule.phoneNumberId),
-      cell: (rule) => (
-        <span className="text-sm">{phoneNumberLabel(rule.phoneNumberId)}</span>
-      ),
-    },
-    {
-      key: "when",
-      header: "When",
-      cardLabel: "When",
-      sortValue: (rule) => rule.trigger.type,
-      cell: (rule) => (
-        <div className="flex flex-col gap-1">
-          <Badge variant="outline" className="w-fit">
-            {isCatchAll(rule.trigger) ? "catch-all" : rule.trigger.type.replace("_", " ")}
-          </Badge>
-          <span className="max-w-52 truncate text-xs text-muted-foreground">
-            {describeTrigger(rule.trigger)}
-          </span>
-        </div>
-      ),
-    },
-    {
-      key: "then",
-      header: "Then",
-      cardLabel: "Then",
-      className: "max-w-64",
-      cell: (rule) => (
-        <div className="text-sm text-muted-foreground">
-          <span className="block truncate">
-            {rule.actions.length
-              ? describeAction(rule.actions[0], { flows: flowNames, agents: agentNames })
-              : "-"}
-          </span>
-          {rule.actions.length > 1 && (
-            <span className="text-xs">+{rule.actions.length - 1} more</span>
-          )}
-          {rule.conditions && (
-            <span className="text-xs">
-              {" "}
-              · {rule.conditions.conditions.length} condition
-              {rule.conditions.conditions.length === 1 ? "" : "s"}
-            </span>
-          )}
-        </div>
-      ),
-    },
-    {
-      key: "active",
-      header: "Active",
-      cardLabel: "Active",
-      sortValue: (rule) => (rule.isActive ? 0 : 1),
-      cell: (rule) => (
-        <Switch
-          checked={rule.isActive}
-          onCheckedChange={(v) => handleToggleActive(rule, v)}
-        />
-      ),
-    },
-    {
-      key: "actions",
-      header: "Actions",
-      align: "right",
-      card: "actions",
-      cell: (rule) => (
-        <div className="flex justify-end gap-1">
-          <Button variant="ghost" size="sm" title="Edit" onClick={() => openEditForm(rule)}>
-            <Pencil className="h-3.5 w-3.5" />
-          </Button>
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button
-                variant="ghost"
-                size="sm"
-                title="Delete"
-                disabled={deletingRuleId === rule.id}
-                className="text-destructive hover:text-destructive"
-              >
-                {deletingRuleId === rule.id ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Trash2 className="h-3.5 w-3.5" />
-                )}
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Delete &quot;{rule.name}&quot;?</AlertDialogTitle>
-                <AlertDialogDescription>This can&apos;t be undone.</AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={() => handleDelete(rule.id)}>
-                  Delete
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        </div>
-      ),
-    },
-  ]
-
   return (
     <Dialog open={showForm} onOpenChange={(open) => (open ? openCreateForm() : resetForm())}>
-      <div className="space-y-6">
+      <div className="space-y-8">
         <PageHeader
           title="Rules"
           description={
             <>
-              When something happens, do something: auto-replies, tags,{" "}
-              <Explain term="handoff">handoffs</Explain>.
+              When something happens, do something. A message falls past your rules from the top, and the first one that
+              matches catches it.
             </>
           }
           actions={
             <DialogTrigger asChild>
-              <Button disabled={!accountId || phoneNumbers.length === 0}>
-                <Plus className="mr-2 h-4 w-4" /> New Rule
+              <Button className="h-11" disabled={!accountId || phoneNumbers.length === 0}>
+                <Plus /> New rule
               </Button>
             </DialogTrigger>
           }
@@ -649,109 +503,99 @@ export default function AutomationRulesPage() {
             </DialogFooter>
           </DialogContent>
 
+      {isLoading || contextPending || numbersQuery.isLoading ? (
+        <OpenListSkeleton rows={4} />
+      ) : !context && contextError ? (
+        <EmptyState
+          plain
+          icon={MessageSquare}
+          title="Couldn't load your WhatsApp number"
+          description="Your rules keep running on incoming messages. This is a problem reading your number, not applying them."
+          action={
+            <Button variant="outline" onClick={() => void retryContext()}>
+              Try again
+            </Button>
+          }
+        />
+      ) : loadError ? (
+        <EmptyState
+          plain
+          icon={Zap}
+          title="Couldn't load your rules"
+          description={`${loadError}. Your rules keep running on incoming messages. This is a problem reading them, not applying them.`}
+          action={
+            <Button variant="outline" onClick={fetchRules}>
+              Try again
+            </Button>
+          }
+        />
+      ) : rules.length > 0 ? (
+        <RuleStack
+          rules={rules}
+          flowNames={flowNames}
+          agentNames={agentNames}
+          numberLabel={phoneNumberLabel}
+          busyId={deletingRuleId}
+          onToggle={handleToggleActive}
+          onEdit={openEditForm}
+          onDelete={setDeleting}
+        />
+      ) : !accountId ? (
+        <EmptyState
+          plain
+          icon={MessageSquare}
+          title="No connected account yet"
+          description="Link a WhatsApp Business account before setting up rules."
+        />
+      ) : numbersFailed ? (
+        // No rules came back and we couldn't read the numbers: say that, not
+        // "No registered phone numbers".
+        <EmptyState
+          plain
+          icon={MessageSquare}
+          title="Couldn't load your phone numbers"
+          description="Your rules keep running on incoming messages. This is a problem reading your numbers."
+          action={
+            <Button variant="outline" onClick={() => void numbersQuery.refetch()}>
+              Try again
+            </Button>
+          }
+        />
+      ) : phoneNumbers.length === 0 ? (
+        <EmptyState
+          plain
+          icon={MessageSquare}
+          title="No registered phone numbers"
+          description="Register a WhatsApp phone number before creating rules."
+          action={
+            <Button asChild>
+              <Link href="/dashboard/whatsapp">Go to WhatsApp setup</Link>
+            </Button>
+          }
+        />
+      ) : (
+        <EmptyState
+          icon={Zap}
+          title="No rules yet"
+          description="A rule is one trigger and one action: someone texts “hours”, you send your opening times."
+          action={
+            <DialogTrigger asChild>
+              <Button>
+                <Plus /> New rule
+              </Button>
+            </DialogTrigger>
+          }
+        />
+      )}
+
       <AutomationPickerNote current="automation" />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Your rules</CardTitle>
-          <CardDescription>Checked in priority order. The first match wins.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <DataTable
-            columns={columns}
-            rows={rules}
-            getRowKey={(rule) => rule.id}
-            isLoading={isLoading || contextPending || numbersQuery.isLoading}
-            skeletonRows={4}
-            // Rules are returned in priority order and that order is the
-            // behaviour — re-sorting by name would show a sequence the engine
-            // does not follow. Sorting is still offered per column for
-            // finding a rule; the default stays as the server sent it.
-            error={
-              !context && contextError ? (
-                <EmptyState
-                  plain
-                  icon={MessageSquare}
-                  title="Couldn't load your WhatsApp number"
-                  description="Your rules keep running on incoming messages. This is a problem reading your number, not applying them."
-                  action={
-                    <Button variant="outline" onClick={() => void retryContext()}>
-                      Try again
-                    </Button>
-                  }
-                />
-              ) : loadError ? (
-                <EmptyState
-                  plain
-                  icon={Zap}
-                  title="Couldn't load your rules"
-                  description={`${loadError}. Your rules keep running on incoming messages. This is a problem reading them, not applying them.`}
-                  action={
-                    <Button variant="outline" onClick={fetchRules}>
-                      Try again
-                    </Button>
-                  }
-                />
-              ) : undefined
-            }
-            empty={
-              !accountId ? (
-                <EmptyState
-                  plain
-                  icon={MessageSquare}
-                  title="No connected account yet"
-                  description="Link a WhatsApp Business account before setting up automation."
-                />
-              ) : numbersFailed ? (
-                // No rules came back and we couldn't read the numbers: say
-                // that, not "No registered phone numbers".
-                <EmptyState
-                  plain
-                  icon={MessageSquare}
-                  title="Couldn't load your phone numbers"
-                  description="Your rules keep running on incoming messages. This is a problem reading your numbers."
-                  action={
-                    <Button variant="outline" onClick={() => void numbersQuery.refetch()}>
-                      Try again
-                    </Button>
-                  }
-                />
-              ) : phoneNumbers.length === 0 ? (
-                <EmptyState
-                  plain
-                  icon={MessageSquare}
-                  title="No registered phone numbers"
-                  description="Register a WhatsApp phone number before creating automation rules."
-                  action={
-                    <Button asChild>
-                      <Link href="/dashboard/whatsapp">Go to WhatsApp setup</Link>
-                    </Button>
-                  }
-                />
-              ) : (
-                <EmptyState
-                  icon={Zap}
-                  title="No rules yet"
-                  description="A rule is one trigger and one action: someone texts “hours”, you send your opening times."
-                  action={
-                    <DialogTrigger asChild>
-                      <Button>
-                        <Plus className="mr-2 h-4 w-4" /> New Rule
-                      </Button>
-                    </DialogTrigger>
-                  }
-                  hint={
-                    <>
-                      Rules run on incoming messages. For anything that needs to ask a question and
-                      branch, build a <Explain term="flow">flow</Explain> instead.
-                    </>
-                  }
-                />
-              )
-            }
-          />
-        </CardContent>
-      </Card>
+      <ConfirmDelete
+        title={deleting && `Delete "${deleting.name}"?`}
+        description="This can't be undone."
+        onConfirm={() => deleting && handleDelete(deleting.id)}
+        onClose={() => setDeleting(null)}
+      />
       </div>
     </Dialog>
   )

@@ -5,6 +5,7 @@ import { getErrorMessage } from "@/lib/errors"
 import { useRouter } from "next/navigation"
 import { ArrowLeft, Loader2, SearchX, Users } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
+import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -346,13 +347,15 @@ export function SegmentBuilder({
         <Button variant="ghost" size="sm" onClick={() => router.push("/dashboard/segments")}>
           <ArrowLeft className="mr-2 h-4 w-4" /> Back to segments
         </Button>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{isEdit ? "Edit Segment" : "New Segment"}</h2>
+        <PageHeader
+          title={isEdit ? "Edit segment" : "New segment"}
+          actions={
           <Button onClick={handleSave} disabled={!canSave || isSaving}>
             {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-            {isEdit ? "Save Changes" : "Create Segment"}
+            {isEdit ? "Save changes" : "Create segment"}
           </Button>
-        </div>
+          }
+        />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">

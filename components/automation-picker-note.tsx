@@ -2,96 +2,53 @@
 
 import Link from "next/link"
 import { Bot, Mails, Zap } from "lucide-react"
-import { cn } from "@/lib/utils"
 
 /**
- * "Which one do I use?" — Automation vs Flows vs Drips.
- *
- * Three separate features in the sidebar all look like "the robot that messages
- * people", and nothing on any of them says how they differ. This puts the
- * comparison on all three pages, with the one you're currently looking at
- * highlighted, so the answer arrives before you've built the wrong thing.
- *
- * Deliberately not dismissible: it's two lines per option and reads as a legend,
- * not an interruption. The definitions are the `long` text from the glossary
- * entries (`automation`, `flow`, `drip`), kept in sync by saying the same thing
- * in fewer words rather than by duplicating prose.
+ * How Rules, Chatbots and Drip follow-ups differ. All three look like "the robot
+ * that messages people", so each page ends with the other two and when to use
+ * them instead. The wording says the same as the glossary, in fewer words.
  */
-
 const OPTIONS = [
   {
     id: "automation" as const,
     icon: Zap,
     title: "Rules",
     href: "/dashboard/automation",
-    when: "Something happens, you react. No back-and-forth.",
-    example: "Someone texts \"hours\": send your opening times and tag them.",
+    when: "Something happens, you react. Someone texts “hours”, you send your opening times.",
   },
   {
     id: "flow" as const,
     icon: Bot,
     title: "Chatbots",
     href: "/dashboard/flows",
-    when: "A back-and-forth where the next message depends on their answer.",
-    example: "Ask what they need, then branch to sales or support.",
+    when: "A back-and-forth, where the next message depends on their answer.",
   },
   {
     id: "drip" as const,
     icon: Mails,
     title: "Drip follow-ups",
     href: "/dashboard/drips",
-    when: "Messages on a schedule after someone joins. No reply needed.",
-    example: "Welcome now, tips on day 2, an offer on day 7.",
+    when: "Messages on a schedule after someone joins: welcome now, an offer on day 7.",
   },
 ]
 
-export function AutomationPickerNote({
-  current,
-}: {
-  /** Which page this is rendering on — that card is highlighted, not linked. */
-  current: "automation" | "flow" | "drip"
-}) {
+export function AutomationPickerNote({ current }: { current: "automation" | "flow" | "drip" }) {
   return (
-    <section
-      aria-label="Which automation feature to use"
-      className="rounded-lg border bg-muted/40 p-4"
-    >
-      <h2 className="text-sm font-medium">Which one do I use?</h2>
-      <div className="mt-3 grid gap-3 sm:grid-cols-3">
-        {OPTIONS.map((option) => {
-          const isCurrent = option.id === current
-          const Icon = option.icon
-          const body = (
-            <>
-              <div className="flex items-center gap-2">
-                <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
-                <span className="text-sm font-medium">{option.title}</span>
-              </div>
-              <p className="mt-1.5 text-xs text-muted-foreground">{option.when}</p>
-              <p className="mt-1 text-xs italic text-muted-foreground/80">{option.example}</p>
-            </>
-          )
-
-          const className = cn(
-            "rounded-sm border p-3 text-left block",
-            isCurrent
-              ? "border-primary bg-primary/5 ring-1 ring-primary/30"
-              : "bg-background hover:border-foreground/20 transition-colors",
-          )
-
-          // The current page isn't a link — a link back to where you already are
-          // is noise, and worse, it looks like it does something.
-          return isCurrent ? (
-            <div key={option.id} className={className}>
-              {body}
-            </div>
-          ) : (
-            <Link key={option.id} href={option.href} className={className}>
-              {body}
+    <section aria-label="Which automation feature to use" className="pt-4">
+      <h2 className="text-lg">Need something else?</h2>
+      <ul className="mt-3 grid gap-x-10 gap-y-2 sm:grid-cols-2">
+        {OPTIONS.filter((o) => o.id !== current).map((o) => (
+          <li key={o.id}>
+            <Link href={o.href} className="focus-ring group flex min-h-11 gap-3 rounded-md py-2">
+              <o.icon aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+              <span>
+                <span className="font-medium group-hover:underline group-hover:underline-offset-4">{o.title}</span>
+                <span className="block text-sm text-foreground-secondary">{o.when}</span>
+              </span>
             </Link>
-          )
-        })}
-      </div>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }

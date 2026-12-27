@@ -53,7 +53,7 @@ function NavCount({ value, collapsed }: { value: number; collapsed: boolean }) {
   }
 
   return (
-    <span className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-sidebar-primary/12 px-1.5 font-mono text-[11px] font-medium tabular-nums text-sidebar-primary">
+    <span className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-sidebar-primary/12 px-1.5 font-mono text-[11px] font-medium tabular-nums text-sidebar-primary [.here_&]:bg-primary-soft [.here_&]:text-primary-emphasis">
       {value > 99 ? "99+" : value}
     </span>
   )
@@ -161,6 +161,8 @@ export default function UnifiedSidebar() {
     const page = pages[0]
     if (!page) return null
     const active = current?.id === section.id
+    // The marker sits on the page itself; on the section only when it has no pages listed under it.
+    const here = active && (collapsed || pages.length === 1)
     const badges = section.pages.filter((p) => p.badge && visible(p.href))
     const count = badges.reduce((n, p) => n + (p.badge ? counts[p.badge] : 0), 0)
     const item = { href: page.href, label: section.label, icon: section.icon, hint: page.hint, badge: badges.length > 0 }
@@ -176,7 +178,7 @@ export default function UnifiedSidebar() {
         <item.icon
           className={cn(
             "h-5 w-5 shrink-0 transition-colors duration-fast ease-out-soft",
-            active ? "text-sidebar-primary" : "text-sidebar-muted-foreground",
+            here ? "text-primary" : active ? "text-sidebar-primary" : "text-sidebar-muted-foreground",
           )}
         />
         {!collapsed && <span className="truncate">{item.label}</span>}
@@ -189,9 +191,8 @@ export default function UnifiedSidebar() {
         asChild
         isActive={active}
         className={cn(
-          "sidebar-item h-11 px-2.5 text-[0.9375rem] font-normal text-sidebar-foreground/90",
-          "data-[active=true]:bg-transparent",
-          active && "active",
+          "sidebar-item h-10 px-2.5 text-[0.9375rem] font-medium text-sidebar-foreground",
+          here ? "here" : "data-[active=true]:bg-transparent",
           collapsed && "justify-center px-0",
         )}
       >
@@ -214,22 +215,20 @@ export default function UnifiedSidebar() {
         )}
         {/* Every page by name, so nothing has to be guessed from its section. */}
         {!collapsed && pages.length > 1 && (
-          <SidebarMenuSub className="ml-5 mr-0 gap-0 pr-0">
+          <SidebarMenuSub className="mx-0 translate-x-0 gap-0 border-l-0 px-0 pb-2 pl-8 pt-0">
             {pages.map((p) => {
-              const here = isPageActive(pathname ?? "", p)
+              const onPage = isPageActive(pathname ?? "", p)
               return (
                 <SidebarMenuSubItem key={p.href}>
                   <Link
                     href={p.href}
-                    aria-current={here ? "page" : undefined}
+                    aria-current={onPage ? "page" : undefined}
                     onMouseEnter={() => prefetchNav(p.href)}
                     onFocus={() => prefetchNav(p.href)}
                     onTouchStart={() => prefetchNav(p.href)}
                     className={cn(
-                      "focus-ring flex h-11 items-center rounded-sm px-2.5 text-sm transition-colors duration-fast ease-out-soft md:h-8",
-                      here
-                        ? "font-medium text-sidebar-primary"
-                        : "text-sidebar-foreground/80 hover:text-sidebar-foreground",
+                      "sidebar-item focus-ring flex h-11 items-center px-2.5 text-sm md:h-8",
+                      onPage ? "here" : "text-sidebar-muted-foreground",
                     )}
                   >
                     <span className="truncate">{p.label}</span>
@@ -245,7 +244,7 @@ export default function UnifiedSidebar() {
   }
 
   return (
-    <Sidebar collapsible="icon" className="sidebar-gradient border-r-0">
+    <Sidebar collapsible="icon" className="border-r-0 group-data-[side=left]:border-r-0">
       <SidebarHeader className="gap-0 p-3">
         <Link
           href="/dashboard"
@@ -255,15 +254,12 @@ export default function UnifiedSidebar() {
             collapsed && "justify-center",
           )}
         >
-          <span className="brand-gradient flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-primary-foreground shadow-sm">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-stage-paper text-stage-ink shadow-sm">
             <MessageSquare className="h-4 w-4" />
           </span>
           {!collapsed && (
             <span className="min-w-0">
-              <span className="block truncate text-[0.6875rem] font-medium uppercase tracking-wide text-sidebar-muted-foreground">
-                Workspace
-              </span>
-              <span className="block truncate font-display text-sm font-semibold tracking-tight text-sidebar-foreground">
+              <span className="block truncate font-display text-base font-semibold tracking-tight text-sidebar-foreground">
                 {workspaceName}
               </span>
               {memberRole && (

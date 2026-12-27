@@ -32,7 +32,7 @@ export const TEMPLATE_STATUS_CLASS: Record<string, string> = {
   APPROVED: "bg-success-soft text-success border-success/25",
   PENDING: "bg-warning-soft text-warning border-warning/25",
   IN_APPEAL: "bg-warning-soft text-warning border-warning/25",
-  REJECTED: "bg-destructive-soft text-destructive border-destructive/25",
+  REJECTED: "bg-destructive-soft text-foreground border-destructive/50",
   PAUSED: "bg-info-soft text-info border-info/25",
   DISABLED: "bg-muted text-muted-foreground border-border",
 }
@@ -66,9 +66,8 @@ export function rejectionReason(template: WhatsappTemplate): string | null {
 
 /**
  * One template as it will arrive: a WhatsApp bubble with its header, body
- * (examples filled in), footer and buttons, over the chat texture — and its
- * name, review status, category and language underneath. A row in a table
- * showed the name of a message; this shows the message.
+ * (examples filled in), footer and buttons, with its name and review status
+ * under it. It sits on the gallery's chat ground, so it draws no box itself.
  */
 export function TemplateCard({
   template,
@@ -103,56 +102,47 @@ export function TemplateCard({
   return (
     <article
       style={{ "--signal-index": Math.min(index, 7) } as React.CSSProperties}
-      className="signal-rise flex flex-col overflow-hidden rounded-xl border border-border-subtle bg-card shadow-xs transition-shadow duration-base ease-out-soft hover:shadow-md"
+      className="signal-rise break-inside-avoid pb-9"
     >
-      {/* The message, on WhatsApp's chat ground expressed through the theme. */}
-      <div className="relative flex-1 bg-muted/50 p-4 dark:bg-background/70">
-        <div aria-hidden className="pointer-events-none absolute inset-0 doodle-wallpaper" />
-        <div className="relative max-w-[92%] space-y-1 rounded-lg rounded-tl-none bg-surface-2 p-3 shadow-sm dark:bg-muted">
-          {MediaIcon ? (
-            <div className="mb-1 flex h-24 items-center justify-center rounded-md bg-muted text-muted-foreground dark:bg-background/60">
-              <MediaIcon className="h-6 w-6" />
-            </div>
-          ) : header?.text ? (
-            <p className="text-sm font-semibold">{header.text.replace(/\{\{\s*1\s*\}\}/, header.example?.header_text?.[0] || "{{1}}")}</p>
-          ) : null}
-          <p className="line-clamp-5 whitespace-pre-wrap break-words text-sm">
-            {bodyWithExamples(body) || <span className="italic text-muted-foreground">No body text</span>}
-          </p>
-          {footer?.text && <p className="text-xs text-muted-foreground">{footer.text}</p>}
-        </div>
-        {buttons.length > 0 && (
-          <div className="relative mt-1 max-w-[92%] space-y-1">
-            {buttons.slice(0, 3).map((b, i) => (
-              <div
-                key={i}
-                className="flex items-center justify-center gap-1.5 rounded-lg bg-surface-2 py-1.5 text-xs font-medium text-info shadow-sm dark:bg-muted"
-              >
-                {b.type === "URL" ? (
-                  <ExternalLink className="h-3 w-3" />
-                ) : b.type === "PHONE_NUMBER" ? (
-                  <PhoneCall className="h-3 w-3" />
-                ) : (
-                  <MessageCircle className="h-3 w-3" />
-                )}
-                <span className="truncate">{b.text}</span>
-              </div>
-            ))}
+      <div className={cn("chat-bubble chat-bubble-out chat-bubble-tail !max-w-full space-y-1 !p-3", status === "DISABLED" && "opacity-60")}>
+        {MediaIcon ? (
+          <div className="mb-2 flex h-32 items-center justify-center rounded-md bg-muted text-muted-foreground">
+            <MediaIcon aria-hidden className="h-8 w-8" />
           </div>
-        )}
+        ) : header?.text ? (
+          <p className="font-semibold">{header.text.replace(/\{\{\s*1\s*\}\}/, header.example?.header_text?.[0] || "{{1}}")}</p>
+        ) : null}
+        <p className="line-clamp-[12] whitespace-pre-wrap break-words text-sm">
+          {bodyWithExamples(body) || <span className="italic text-muted-foreground">No body text</span>}
+        </p>
+        {footer?.text && <p className="text-xs text-foreground-secondary">{footer.text}</p>}
       </div>
+      {buttons.length > 0 && (
+        <div className="mt-1 space-y-1">
+          {buttons.slice(0, 3).map((b, i) => (
+            <div key={i} className="flex items-center justify-center gap-2 rounded-lg bg-surface-2 px-3 py-2 text-sm font-medium text-primary-emphasis shadow-xs">
+              {b.type === "URL" ? (
+                <ExternalLink aria-hidden className="h-4 w-4 shrink-0" />
+              ) : b.type === "PHONE_NUMBER" ? (
+                <PhoneCall aria-hidden className="h-4 w-4 shrink-0" />
+              ) : (
+                <MessageCircle aria-hidden className="h-4 w-4 shrink-0" />
+              )}
+              <span className="truncate">{b.text}</span>
+            </div>
+          ))}
+        </div>
+      )}
 
-      <div className="space-y-2 border-t border-border-subtle p-3">
+      <div className="mt-2 space-y-2 px-1">
         <div className="flex items-start justify-between gap-2">
-          <p className="min-w-0 truncate font-mono text-sm font-medium" title={template.name}>
-            {template.name}
-          </p>
+          <h2 className="min-w-0 break-words pt-2.5 font-mono text-sm font-medium tracking-normal">{template.name}</h2>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 variant="ghost"
-                size="icon-sm"
-                className="-mr-1 -mt-1 shrink-0"
+                size="icon"
+                className="h-11 w-11 shrink-0 rounded-full"
                 aria-label={`Actions for ${template.name}`}
                 disabled={deleting}
               >
@@ -196,28 +186,22 @@ export function TemplateCard({
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="!mt-0 flex flex-wrap items-center gap-2 text-sm text-foreground-secondary">
           {status && (
-            <Badge variant="outline" className={cn("text-[0.6875rem]", TEMPLATE_STATUS_CLASS[status])}>
+            <Badge variant="outline" className={cn("capitalize", TEMPLATE_STATUS_CLASS[status])}>
               {status.toLowerCase().replace(/_/g, " ")}
             </Badge>
           )}
-          {template.category && (
-            <Badge variant="outline" className="text-[0.6875rem] lowercase">
-              {template.category}
-            </Badge>
-          )}
-          {template.language && (
-            <span className="font-mono text-[0.6875rem] text-muted-foreground">{template.language}</span>
-          )}
+          {template.category && <span>{template.category.toLowerCase()}</span>}
+          {template.language && <span className="font-mono text-xs">{template.language}</span>}
         </div>
         {rejection && (
-          <p className="text-xs text-destructive">
+          <p className="text-sm font-medium">
             Rejected: {rejection.toLowerCase().replace(/_/g, " ")}
           </p>
         )}
         {canFix && (
-          <Button variant="outline" size="sm" className="w-full" onClick={onFix}>
+          <Button variant="outline" className="h-11 w-full" onClick={onFix}>
             <Sparkles className="mr-2 h-4 w-4" />
             Fix with AI
           </Button>

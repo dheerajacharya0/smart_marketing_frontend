@@ -1,4 +1,5 @@
 import type { Page, Route } from "@playwright/test"
+import { ads, calls, forms, ledger, links, moreDrips, moreFlows, moreTemplates, onTheWay, rules } from "./sample-rows"
 
 /**
  * A pretend backend for the signed-in pages: every request to the API is
@@ -136,6 +137,7 @@ const templates = [
     ],
   },
   { id: "t2", name: "sample_reminder", language: "en", category: "UTILITY", status: "APPROVED", components: [{ type: "BODY", text: "Your order is ready to collect." }] },
+  ...moreTemplates,
 ]
 
 const steps = [
@@ -148,6 +150,7 @@ const drips = [
     triggerType: "tag", triggerTag: "new", isActive: true, steps, exitConditions: [{ type: "reply" }],
     enrollments: { active: 14, completed: 52 }, createdAt: ago(900), updatedAt: ago(20),
   },
+  ...moreDrips,
 ]
 const enrollment = (id: string, status: string, step: number, more = {}) => ({
   id, contactId: "k1", waId: contacts[0].waId, conversationId: "c1", currentStepIndex: step, nextStepAt: status === "active" ? ago(-20) : null,
@@ -168,6 +171,7 @@ const flows = [
       ],
     },
   },
+  ...moreFlows,
 ]
 const session = (id: string, status: string, node: string | null) => ({
   id, contactWaId: contacts[1].waId, conversationId: "c2", currentNodeId: node, variables: { product: "Sample lamp" }, status, createdAt: ago(9), updatedAt: ago(4),
@@ -204,6 +208,8 @@ export interface SampleOptions {
   /** Every list comes back empty. */
   empty?: boolean
   razorpay?: boolean
+  /** Signed in as our own staff, who see the pages still being built. */
+  platformAdmin?: boolean
 }
 
 /** From the chat's last message, as the backend works it out from the last inbound one. */
@@ -230,9 +236,18 @@ function answer(path: string, query: URLSearchParams, options: SampleOptions): u
     if (one[2] === "resume-ai") return { ...row, aiHandoffAt: null, aiHandoffSummary: null }
     return row
   }
+  const waiting = path.match(/^\/drips\/([^/]+)\/enrollments/)
+  if (waiting && query.get("status") === "active" && Number(query.get("limit")) > 1) return page(onTheWay(waiting[1]))
+  if (path.startsWith("/ledger/")) return ledger(path, query.get("by"))
+  const matches = (key: "status" | "direction") => (c: (typeof calls)[number]) => !query.get(key) || c[key] === query.get(key)
   const routes: [RegExp, unknown][] = [
-    [/^\/auth\/facebook-accounts/, [{ id: "a1", type: "facebook", name: "Sample Shop", role: options.role ?? "owner" }]],
-    [/^\/auth\/me/, { id: "u1", name: "Sample Owner", email: "owner@example.com", isPlatformAdmin: false }],
+    [/^\/automation\/rules/, list(rules)],
+    [/^\/whatsapp-flows\/wf/, forms[0]],
+    [/^\/whatsapp-flows/, list(forms)],
+    [/^\/links/, { links: list(links), total: links.length }],
+    [/^\/ads$/, list(ads)],
+    [/^\/auth\/facebook-accounts/, [{ id: "a1", type: "facebook", name: "Sample Shop", status: "verified", role: options.role ?? "owner" }]],
+    [/^\/auth\/me/, { id: "u1", name: "Sample Owner", email: "owner@example.com", isPlatformAdmin: options.platformAdmin ?? false }],
     [/^\/whatsapp\/phone-numbers/, [{ id: "n1", wabaId: "w1", phoneNumberId: "p1", status: "registered", displayPhoneNumber: "+91 98000 00000", verifiedName: "Sample Shop", qualityRating: "GREEN", messagingTier: "TIER_1K", qualityUpdatedAt: ago(5), createdAt: ago(2000) }]],
     [/^\/whatsapp\/health/, []],
     [/^\/whatsapp\/session-window/, sessionWindow(query.get("to"))],
@@ -252,10 +267,10 @@ function answer(path: string, query: URLSearchParams, options: SampleOptions): u
     [/^\/segments\/sg/, segments[0]],
     [/^\/segments/, list(segments)],
     [/^\/drips\/[^/]+\/enrollments/, page([enrollment("e1", "active", 1), enrollment("e2", "completed", 2), enrollment("e3", "stopped", 1, { exitReason: "replied", exitedAt: ago(12) })])],
-    [/^\/drips\/d1/, drips[0]],
+    [/^\/drips\/d\d/, drips.find((d) => path.startsWith(`/drips/${d.id}`))],
     [/^\/drips/, list(drips)],
     [/^\/flows\/[^/]+\/sessions/, page([session("s1", "active", "n2"), session("s2", "completed", null), session("s3", "handed_off", "n3")])],
-    [/^\/flows\/f1/, flows[0]],
+    [/^\/flows\/f\d/, flows.find((f) => path.startsWith(`/flows/${f.id}`))],
     [/^\/flows/, list(flows)],
     [/^\/ai-auto-reply/, ai],
     [/^\/ai-tags/, { phoneNumberId: "p1", enabled: true, tags: [{ name: "price-enquiry", meaning: "asks about a price" }], suggested: false, planAllows: true, usage: { used: 80, limit: 3000, resetsOn: "2027-01-01" }, maxTags: 10, maxTagNameChars: 30, maxTagMeaningChars: 200 }],
@@ -264,7 +279,7 @@ function answer(path: string, query: URLSearchParams, options: SampleOptions): u
     [/^\/analytics\/messaging/, messaging],
     [/^\/calls\/permission/, { allowed: false }],
     [/^\/calls\/ringing/, null],
-    [/^\/calls/, page([])],
+    [/^\/calls/, page(list(calls.filter(matches("status")).filter(matches("direction"))))],
     [/^\/team\/members/, { owner: { userId: "u1", name: "Sample Owner", email: "owner@example.com" }, members: [{ id: "tm2", userId: "u2", name: "Sample Agent", email: "agent@example.com", role: "agent", conversationScope: "all", createdAt: ago(500) }] }],
     [/^\/payments\/razorpay/, options.razorpay ? { connected: true, id: "r1", provider: "razorpay", mode: "test", status: "connected", lastError: null, webhookSeenAt: null, connectedAt: ago(300) } : { connected: false }],
     [/^\/payments\/links\/chat/, options.razorpay ? [{ id: "l1", provider: "razorpay", phoneNumberId: "p1", contactWaId: contacts[0].waId, amountMinor: 149900, amount: "₹1,499.00", currency: "INR", description: "Sample lamp", status: "paid", shortUrl: null, expiresAt: null, source: "manual", paidAt: ago(80), amountRefundedMinor: 0, createdAt: ago(90) }] : []],

@@ -290,8 +290,8 @@ export function AITemplateGeneratorDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
-        <Sparkles className="mr-2 h-4 w-4" /> Generate with AI
+      <Button variant="outline" className="h-11" onClick={() => setOpen(true)}>
+        <Sparkles /> Generate with AI
       </Button>
 
       <DialogContent className={stage === "results" ? "max-h-[88vh] max-w-4xl" : "max-h-[85vh] max-w-2xl"}>

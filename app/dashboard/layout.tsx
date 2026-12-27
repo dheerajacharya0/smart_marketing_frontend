@@ -17,7 +17,6 @@ import { CommandPaletteProvider } from "@/components/command-palette"
 import { TopBar } from "@/components/layout/top-bar"
 import { SectionTabs } from "@/components/layout/section-tabs"
 import { MobileTabBar, showsMobileTabBar } from "@/components/layout/mobile-tab-bar"
-import { AppBackground } from "@/components/ui/surface"
 import { AccessGate } from "@/components/access-gate"
 import { useActiveNumber, useNumberEpoch } from "@/hooks/use-active-number"
 import { routeAfterNumberSwitch } from "@/lib/number-switch-route"
@@ -76,13 +75,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   return (
     <SidebarProvider defaultOpen={!isMobile} open={isSidebarOpen} onOpenChange={setIsSidebarOpen}>
       <CommandPaletteProvider>
-        {/* Page-level atmosphere sits behind everything, fixed, non-interactive. */}
-        <AppBackground />
-
         {/* `dvh`, not `svh`: the shell has to track the browser's current
             viewport, or when iOS Safari collapses its toolbar the page ends
             short of the screen and a blank strip shows underneath. */}
-        <div className="relative z-10 flex h-dvh w-full overflow-hidden">
+        <div className="relative z-10 flex h-dvh w-full overflow-hidden bg-[var(--frame)]">
           <UnifiedSidebar />
           <SidebarInset className="min-w-0 bg-transparent">
             <div className="flex h-full flex-col overflow-hidden">
@@ -97,7 +93,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <main
                 ref={mainRef}
                 className={cn(
-                  "flex min-h-0 flex-1 flex-col",
+                  // The light sheet, in front of the frame. Its width is what a page's title band measures itself against.
+                  "flex min-h-0 flex-1 flex-col bg-background [container-type:inline-size] [&:not(:has(.page-band))]:rounded-t-xl",
                   isFullBleed ? "overflow-hidden" : "overflow-auto",
                 )}
               >
@@ -108,7 +105,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     <AccessGate key={numberEpoch}>{children}</AccessGate>
                   </div>
                 ) : (
-                  <div className={cn("mx-auto w-full max-w-[1400px] px-4 py-5 sm:px-6 lg:px-8 lg:py-7")}>
+                  <div className={cn("isolate mx-auto w-full max-w-[1400px] px-4 pb-8 pt-3 sm:px-6 lg:px-8 lg:pb-12 lg:pt-5")}>
                     <AccessGate key={numberEpoch}>{children}</AccessGate>
                   </div>
                 )}

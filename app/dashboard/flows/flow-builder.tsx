@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from "react"
 import { getErrorMessage } from "@/lib/errors"
 import { useRouter } from "next/navigation"
 import { AlertCircle, ArrowLeft, CheckCircle2, Loader2, MousePointerClick } from "lucide-react"
+import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -202,13 +203,15 @@ export function FlowBuilder({
         <Button variant="ghost" size="sm" onClick={() => router.push("/dashboard/flows")}>
           <ArrowLeft className="mr-2 h-4 w-4" /> Back to flows
         </Button>
-        <div className="flex items-center justify-between">
-          <h2 className="text-3xl font-bold tracking-tight">{isEdit ? "Edit chatbot" : "New chatbot"}</h2>
+        <PageHeader
+          title={isEdit ? "Edit chatbot" : "New chatbot"}
+          actions={
           <Button onClick={handleSave} disabled={!canSave || isSaving}>
             {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-            {isEdit ? "Save Changes" : "Create Flow"}
+            {isEdit ? "Save changes" : "Create chatbot"}
           </Button>
-        </div>
+          }
+        />
       </div>
 
       <Card>

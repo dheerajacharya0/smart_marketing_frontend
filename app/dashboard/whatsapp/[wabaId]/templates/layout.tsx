@@ -2,7 +2,6 @@
 
 import type React from "react"
 import { BackButton } from "@/components/back-button"
-import { PageHeader } from "@/components/page-header"
 import { TemplatesBackProvider, useTemplatesBackOverride } from "./back-context"
 
 function TemplatesBackButton() {
@@ -17,12 +16,6 @@ export default function TemplatesLayout({ children }: { children: React.ReactNod
         <div>
           <TemplatesBackButton />
         </div>
-        <PageHeader
-          title="Message templates"
-          description="Create, preview and submit the WhatsApp templates this account sends."
-        />
-        {/* No card around the page: the templates are cards themselves, and a
-            frame around a grid of frames read as a box of boxes. */}
         {children}
       </div>
     </TemplatesBackProvider>

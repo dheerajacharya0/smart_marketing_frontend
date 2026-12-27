@@ -5,11 +5,12 @@ import Link from "next/link"
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ChevronLeft, ChevronRight, IndianRupee, Loader2, Undo2 } from "lucide-react"
 import { toast } from "react-hot-toast"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { LoadFailed } from "@/components/load-failed"
+import { OpenList, OpenListSkeleton } from "@/components/open-list"
+import { cn } from "@/lib/utils"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -62,7 +63,7 @@ export function ReportedSales({ accountId }: { accountId: string }) {
   const [voidingId, setVoidingId] = useState<string | null>(null)
   const [voidReason, setVoidReason] = useState("")
 
-  const { data, isLoading, isFetching } = useQuery({
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ["conversions", accountId, search, offset],
     queryFn: () =>
       listConversions({ accountId, ...(search ? { waId: search } : {}), limit: PAGE_SIZE, offset }),
@@ -136,132 +137,109 @@ export function ReportedSales({ accountId }: { accountId: string }) {
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-md border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>When</TableHead>
-              <TableHead>Contact</TableHead>
-              <TableHead className="text-right">Value</TableHead>
-              <TableHead>Credited to</TableHead>
-              <TableHead>Order id</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {isLoading ? (
-              <TableRow>
-                <TableCell colSpan={6} className="h-24 text-center">
-                  <Loader2 className="mx-auto h-5 w-5 animate-spin text-primary" />
-                </TableCell>
-              </TableRow>
-            ) : conversions.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={6} className="p-0">
-                  <EmptyState
-                    icon={IndianRupee}
-                    title={search ? "No sales for that number" : "No sales reported yet"}
-                    description={
-                      search
-                        ? "Nothing has been reported against this contact."
-                        : "Once your store posts an order, it shows up here and in the totals above."
-                    }
-                  />
-                </TableCell>
-              </TableRow>
-            ) : (
-              conversions.map((c) => {
-                const credit = creditOf(c)
-                return (
-                  <TableRow key={c.id} className={c.voidedAt ? "opacity-60" : undefined}>
-                    <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
-                      {formatDateTime(c.occurredAt)}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap">+{c.waId}</TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
-                      {formatMoney(c.value, c.currency)}
-                      {c.voidedAt && (
-                        <Badge variant="secondary" className="ml-2">
-                          Voided
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-sm">
-                      {credit ? (
-                        <Link href={senderHref(credit.type, credit.id)} className="hover:underline">
-                          <span className="text-muted-foreground">{senderKind(credit.type)}: </span>
-                          {credit.type === "manual"
-                            ? "replies"
-                            : (names.get(`${credit.type}:${credit.id}`) ?? "deleted")}
-                        </Link>
-                      ) : (
-                        // Not a gap in the data: this sale happened outside the
-                        // attribution window, or to someone we never messaged.
-                        // It still counts toward the total.
-                        <span className="text-muted-foreground">Not attributed</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="max-w-40 truncate font-mono text-xs text-muted-foreground">
-                      {c.externalId || "-"}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {c.voidedAt ? (
-                        <span className="text-xs text-muted-foreground">{c.voidReason || "voided"}</span>
-                      ) : (
-                        <AlertDialog>
-                          <AlertDialogTrigger asChild>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              disabled={voidingId === c.id}
-                              aria-label="Void sale"
-                            >
-                              {voidingId === c.id ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <Undo2 className="h-3.5 w-3.5" />
-                              )}
-                            </Button>
-                          </AlertDialogTrigger>
-                          <AlertDialogContent>
-                            <AlertDialogHeader>
-                              <AlertDialogTitle>
-                                Void {formatMoney(c.value, c.currency)} from +{c.waId}?
-                              </AlertDialogTitle>
-                              <AlertDialogDescription>
-                                Use this for a refund or a cancelled order. The row is kept and
-                                marked rather than deleted, so your totals here still reconcile
-                                against your own books.
-                              </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <div className="grid gap-2">
-                              <Label htmlFor="void-reason">Reason (optional)</Label>
-                              <Input
-                                id="void-reason"
-                                value={voidReason}
-                                onChange={(e) => setVoidReason(e.target.value)}
-                                placeholder="Refunded, item out of stock"
-                              />
-                            </div>
-                            <AlertDialogFooter>
-                              <AlertDialogCancel onClick={() => setVoidReason("")}>
-                                Keep it
-                              </AlertDialogCancel>
-                              <AlertDialogAction onClick={() => handleVoid(c)}>
-                                Void sale
-                              </AlertDialogAction>
-                            </AlertDialogFooter>
-                          </AlertDialogContent>
-                        </AlertDialog>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                )
-              })
-            )}
-          </TableBody>
-        </Table>
-      </div>
+      {isLoading ? (
+        <OpenListSkeleton rows={4} className="h-4" />
+      ) : error && !data ? (
+        <LoadFailed message={getErrorMessage(error, "Couldn't load your sales.")} onRetry={() => void refetch()} />
+      ) : conversions.length === 0 ? (
+        <EmptyState
+          plain
+          icon={IndianRupee}
+          title={search ? "No sales for that number" : "No sales reported yet"}
+          description={
+            search
+              ? "Nothing has been reported against this contact."
+              : "Once your store posts an order, it shows up here and in the totals above."
+          }
+        />
+      ) : (
+        <OpenList label="Sales">
+          {conversions.map((c) => {
+            const credit = creditOf(c)
+            return (
+              <li
+                key={c.id}
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-4 md:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)_auto]"
+              >
+                <p className={cn("font-display text-xl font-semibold tabular-nums", c.voidedAt && "text-foreground-secondary line-through")}>
+                  {formatMoney(c.value, c.currency)}
+                </p>
+                <div className="col-start-1 min-w-0 md:col-start-2 md:row-start-1">
+                  <p className="font-medium">+{c.waId}</p>
+                  <p className="truncate text-sm text-foreground-secondary">
+                    {formatDateTime(c.occurredAt)}
+                    {c.externalId ? `, order ${c.externalId}` : ""}
+                  </p>
+                </div>
+                <p className="col-start-1 min-w-0 break-words text-sm md:col-start-3 md:row-start-1">
+                  {credit ? (
+                    <Link href={senderHref(credit.type, credit.id)} className="focus-ring rounded-sm underline-offset-4 hover:underline">
+                      <span className="text-foreground-secondary">{senderKind(credit.type)}: </span>
+                      {credit.type === "manual" ? "replies" : (names.get(`${credit.type}:${credit.id}`) ?? "deleted")}
+                    </Link>
+                  ) : (
+                    // Not a gap in the data: this sale happened outside the
+                    // attribution window, or to someone we never messaged.
+                    // It still counts toward the total.
+                    <span className="text-foreground-secondary">Not credited to a message</span>
+                  )}
+                </p>
+                <div className="col-start-2 row-start-1 text-right md:col-start-4">
+                  {c.voidedAt ? (
+                    <span className="text-sm text-foreground-secondary">{c.voidReason ? `Voided: ${c.voidReason}` : "Voided"}</span>
+                  ) : (
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          className="h-11"
+                          disabled={voidingId === c.id}
+                          aria-label={`Void the sale of ${formatMoney(c.value, c.currency)} from +${c.waId}`}
+                        >
+                          {voidingId === c.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Undo2 className="h-3.5 w-3.5" />
+                          )}
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>
+                            Void {formatMoney(c.value, c.currency)} from +{c.waId}?
+                          </AlertDialogTitle>
+                          <AlertDialogDescription>
+                            Use this for a refund or a cancelled order. The row is kept and
+                            marked rather than deleted, so your totals here still reconcile
+                            against your own books.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <div className="grid gap-2">
+                          <Label htmlFor="void-reason">Reason (optional)</Label>
+                          <Input
+                            id="void-reason"
+                            value={voidReason}
+                            onChange={(e) => setVoidReason(e.target.value)}
+                            placeholder="Refunded, item out of stock"
+                          />
+                        </div>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel onClick={() => setVoidReason("")}>
+                            Keep it
+                          </AlertDialogCancel>
+                          <AlertDialogAction onClick={() => handleVoid(c)}>
+                            Void sale
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                  )}
+                </div>
+              </li>
+            )
+          })}
+        </OpenList>
+      )}
 
       {total > PAGE_SIZE && (
         <div className="flex items-center justify-between">
