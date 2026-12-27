@@ -1,0 +1,134 @@
+"use client"
+
+import Link from "next/link"
+import { useQuery } from "@tanstack/react-query"
+import { ArrowLeft, ArrowRight, X } from "lucide-react"
+
+import { AiTagsNote } from "@/components/chat/ai-tags-note"
+import { ConversationAssignee, ConversationLabels } from "@/components/chat/conversation-meta"
+import { NotesPanel } from "@/components/chat/notes-panel"
+import { PaymentLinksStrip } from "@/components/chat/payment-links-strip"
+import { CustomerThread } from "@/components/customer/customer-thread"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import type { Conversation } from "@/hooks/use-whatsapp-conversations"
+import { displayLabel } from "@/lib/team-display"
+import { listContacts } from "@/services/api"
+
+/**
+ * Who you are talking to, opened from their name in the chat: who handles
+ * them, tags, payments, your team's notes, and everything so far as a thread.
+ * Covers the chat on a phone, lies over its edge on a laptop, and sits beside
+ * it where there is room for both.
+ */
+export function CustomerPanel({
+  conversation,
+  accountId,
+  phoneNumberId,
+  knownLabels,
+  payments,
+  onClose,
+}: {
+  conversation: Conversation
+  accountId: string
+  phoneNumberId: string
+  knownLabels: string[]
+  /** `connected` false after a disconnect: past links still show. Null when never connected. */
+  payments: { connected: boolean } | null
+  onClose: () => void
+}) {
+  // A chat row has the WhatsApp number, not the customer's record: find it.
+  const { data: contact } = useQuery({
+    queryKey: ["contact-by-number", accountId, conversation.contactWaId],
+    queryFn: async () => {
+      const res = await listContacts(accountId, { search: conversation.contactWaId, limit: 10 })
+      return res.items?.find((c) => c.waId === conversation.contactWaId) ?? null
+    },
+    staleTime: 60_000,
+  })
+
+  return (
+    <aside
+      aria-label={`About ${conversation.name}`}
+      className="absolute inset-0 z-30 flex h-full w-full flex-col border-l border-border-subtle bg-card lg:left-auto lg:w-96 lg:shadow-xl 2xl:static 2xl:z-auto 2xl:shrink-0 2xl:shadow-none"
+    >
+      <header className="flex min-h-16 items-center gap-2 border-b border-border-subtle px-3">
+        <Button variant="ghost" size="icon" className="h-11 w-11 lg:hidden" aria-label="Back to the chat" onClick={onClose}>
+          <ArrowLeft className="h-5 w-5" />
+        </Button>
+        <div className="min-w-0 flex-1 lg:pl-2">
+          <h2 className="truncate text-base font-semibold">{conversation.name}</h2>
+          <p className="truncate text-sm tabular-nums text-foreground-secondary">+{conversation.contactWaId}</p>
+        </div>
+        <Button variant="ghost" size="icon" className="hidden h-11 w-11 lg:inline-flex" aria-label="Close" onClick={onClose}>
+          <X className="h-5 w-5" />
+        </Button>
+      </header>
+
+      <div className="flex-1 space-y-7 overflow-y-auto p-4 lg:p-5">
+        <section className="space-y-2">
+          <h3 className="text-sm font-semibold">Handled by</h3>
+          <ConversationAssignee
+            conversationId={conversation.id}
+            accountId={accountId}
+            assigneeId={conversation.assigneeId}
+            assigneeName={conversation.assigneeName}
+          />
+        </section>
+
+        <section className="space-y-2">
+          <h3 className="text-sm font-semibold">Labels on this chat</h3>
+          <ConversationLabels
+            conversationId={conversation.id}
+            accountId={accountId}
+            labels={conversation.labels}
+            knownLabels={knownLabels}
+          />
+          {contact && contact.tags.length > 0 && (
+            <>
+              <h3 className="pt-2 text-sm font-semibold">Tags on this customer</h3>
+              <div className="flex flex-wrap gap-1.5">
+                {contact.tags.map((tag) => (
+                  <Badge key={tag} variant="outline">
+                    {displayLabel(tag)}
+                  </Badge>
+                ))}
+              </div>
+            </>
+          )}
+          <AiTagsNote conversationId={conversation.id} accountId={accountId} />
+        </section>
+
+        <section className="space-y-3">
+          <h3 className="text-sm font-semibold">So far</h3>
+          <CustomerThread
+            accountId={accountId}
+            contact={contact ?? null}
+            conversationId={conversation.id}
+            phoneNumberId={phoneNumberId}
+            first={4}
+          />
+        </section>
+
+        {payments && (
+          <PaymentLinksStrip
+            accountId={accountId}
+            phoneNumberId={phoneNumberId}
+            contactWaId={conversation.contactWaId}
+            connected={payments.connected}
+          />
+        )}
+
+        <NotesPanel conversationId={conversation.id} accountId={accountId} />
+
+        {contact && (
+          <Button asChild variant="outline" className="h-11 w-full">
+            <Link href={`/dashboard/contacts/${contact.id}`}>
+              Open full profile <ArrowRight />
+            </Link>
+          </Button>
+        )}
+      </div>
+    </aside>
+  )
+}

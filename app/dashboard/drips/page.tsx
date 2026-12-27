@@ -151,7 +151,9 @@ export default function DripsPage() {
       sortValue: (d) => d.name,
       cell: (drip) => (
         <div>
-          <span className="font-medium">{drip.name}</span>
+          <Link href={`/dashboard/drips/${drip.id}`} className="font-medium underline-offset-4 hover:underline">
+            {drip.name}
+          </Link>
           {drip.isActive && drip.heldReason === "meta_payment" && (
             <Badge className="ml-2 bg-destructive-soft text-destructive hover:bg-destructive-soft">
               Held: Meta billing
@@ -277,7 +279,7 @@ export default function DripsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Drip Sequences"
+        title="Follow-ups"
         description="Automated message series sent to contacts on a schedule after they join."
         actions={
           <Button onClick={() => router.push("/dashboard/drips/new")} disabled={!context}>

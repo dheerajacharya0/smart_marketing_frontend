@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 const api = vi.hoisted(() => ({ draftSegmentWithAi: vi.fn() }))
 vi.mock("@/services/api", () => api)
 
+import { leaveAudienceAsk } from "@/lib/audience-ask"
 import { AiSegmentPrompt, MAX_AI_PROMPT_CHARS } from "./ai-segment-prompt"
 
 const rules = { combinator: "and" as const, conditions: [{ type: "tag" as const, operator: "has" as const, value: "vip" }] }
@@ -30,6 +31,17 @@ describe("AiSegmentPrompt", () => {
     await waitFor(() => expect(onApply).toHaveBeenCalledWith(rules, "VIPs"))
     expect(api.draftSegmentWithAi).toHaveBeenCalledWith("acc-1", "my vip customers")
     expect(await screen.findByText("3 of 50 AI segment drafts used this month")).toBeTruthy()
+  })
+
+  it("answers an ask left by the campaigns page, once", async () => {
+    api.draftSegmentWithAi.mockResolvedValue({ rules, name: "VIPs", notes: [], used: 1, limit: 50 })
+    leaveAudienceAsk("vips in Pune")
+    const { onApply, box } = setup()
+    await waitFor(() => expect(onApply).toHaveBeenCalledWith(rules, "VIPs"))
+    expect((box as HTMLTextAreaElement).value).toBe("vips in Pune")
+    cleanup()
+    setup()
+    expect(api.draftSegmentWithAi).toHaveBeenCalledTimes(1)
   })
 
   it("shows what was left out", async () => {

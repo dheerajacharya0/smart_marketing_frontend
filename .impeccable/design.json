@@ -1,0 +1,637 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-26T23:00:07.994Z",
+  "title": "Design System: Converszio",
+  "extensions": {
+    "colorMeta": {
+      "calm-blue": {
+        "role": "primary",
+        "displayName": "Calm Blue",
+        "canonical": "hsl(214 62% 47%)",
+        "tonalRamp": [
+          "hsl(214 47% 15%)",
+          "hsl(214 62% 26%)",
+          "hsl(214 62% 38%)",
+          "hsl(214 62% 49%)",
+          "hsl(214 62% 61%)",
+          "hsl(214 62% 72%)",
+          "hsl(214 62% 84%)",
+          "hsl(214 47% 95%)"
+        ]
+      },
+      "calm-blue-deep": {
+        "role": "primary",
+        "displayName": "Calm Blue Deep",
+        "canonical": "hsl(216 66% 38%)",
+        "tonalRamp": [
+          "hsl(216 50% 15%)",
+          "hsl(216 66% 26%)",
+          "hsl(216 66% 38%)",
+          "hsl(216 66% 49%)",
+          "hsl(216 66% 61%)",
+          "hsl(216 66% 72%)",
+          "hsl(216 66% 84%)",
+          "hsl(216 50% 95%)"
+        ]
+      },
+      "calm-blue-wash": {
+        "role": "primary",
+        "displayName": "Calm Blue Wash",
+        "canonical": "hsl(214 66% 95%)",
+        "tonalRamp": [
+          "hsl(214 50% 15%)",
+          "hsl(214 66% 26%)",
+          "hsl(214 66% 38%)",
+          "hsl(214 66% 49%)",
+          "hsl(214 66% 61%)",
+          "hsl(214 66% 72%)",
+          "hsl(214 66% 84%)",
+          "hsl(214 50% 95%)"
+        ]
+      },
+      "whatsapp-green": {
+        "role": "primary",
+        "displayName": "WhatsApp Green",
+        "canonical": "hsl(142 52% 40%)",
+        "tonalRamp": [
+          "hsl(142 39% 15%)",
+          "hsl(142 52% 26%)",
+          "hsl(142 52% 38%)",
+          "hsl(142 52% 49%)",
+          "hsl(142 52% 61%)",
+          "hsl(142 52% 72%)",
+          "hsl(142 52% 84%)",
+          "hsl(142 39% 95%)"
+        ]
+      },
+      "whatsapp-green-deep": {
+        "role": "primary",
+        "displayName": "WhatsApp Green Deep",
+        "canonical": "hsl(168 42% 24%)",
+        "tonalRamp": [
+          "hsl(168 32% 15%)",
+          "hsl(168 42% 26%)",
+          "hsl(168 42% 38%)",
+          "hsl(168 42% 49%)",
+          "hsl(168 42% 61%)",
+          "hsl(168 42% 72%)",
+          "hsl(168 42% 84%)",
+          "hsl(168 32% 95%)"
+        ]
+      },
+      "misty-ground": {
+        "role": "neutral",
+        "displayName": "Misty Ground",
+        "canonical": "hsl(208 42% 98%)",
+        "tonalRamp": [
+          "hsl(208 32% 15%)",
+          "hsl(208 42% 26%)",
+          "hsl(208 42% 38%)",
+          "hsl(208 42% 49%)",
+          "hsl(208 42% 61%)",
+          "hsl(208 42% 72%)",
+          "hsl(208 42% 84%)",
+          "hsl(208 32% 95%)"
+        ]
+      },
+      "card-white": {
+        "role": "neutral",
+        "displayName": "Card White",
+        "canonical": "hsl(210 40% 99%)",
+        "tonalRamp": [
+          "hsl(210 30% 15%)",
+          "hsl(210 40% 26%)",
+          "hsl(210 40% 38%)",
+          "hsl(210 40% 49%)",
+          "hsl(210 40% 61%)",
+          "hsl(210 40% 72%)",
+          "hsl(210 40% 84%)",
+          "hsl(210 30% 95%)"
+        ]
+      },
+      "raised-white": {
+        "role": "neutral",
+        "displayName": "Raised White",
+        "canonical": "hsl(0 0% 100%)",
+        "tonalRamp": [
+          "hsl(0 0% 15%)",
+          "hsl(0 0% 26%)",
+          "hsl(0 0% 38%)",
+          "hsl(0 0% 49%)",
+          "hsl(0 0% 61%)",
+          "hsl(0 0% 72%)",
+          "hsl(0 0% 84%)",
+          "hsl(0 0% 95%)"
+        ]
+      },
+      "quiet-fill": {
+        "role": "neutral",
+        "displayName": "Quiet Fill",
+        "canonical": "hsl(212 28% 95%)",
+        "tonalRamp": [
+          "hsl(212 21% 15%)",
+          "hsl(212 28% 26%)",
+          "hsl(212 28% 38%)",
+          "hsl(212 28% 49%)",
+          "hsl(212 28% 61%)",
+          "hsl(212 28% 72%)",
+          "hsl(212 28% 84%)",
+          "hsl(212 21% 95%)"
+        ]
+      },
+      "navy-ink": {
+        "role": "neutral",
+        "displayName": "Navy Ink",
+        "canonical": "hsl(217 35% 15%)",
+        "tonalRamp": [
+          "hsl(217 26% 15%)",
+          "hsl(217 35% 26%)",
+          "hsl(217 35% 38%)",
+          "hsl(217 35% 49%)",
+          "hsl(217 35% 61%)",
+          "hsl(217 35% 72%)",
+          "hsl(217 35% 84%)",
+          "hsl(217 26% 95%)"
+        ]
+      },
+      "navy-ink-soft": {
+        "role": "neutral",
+        "displayName": "Navy Ink Soft",
+        "canonical": "hsl(217 18% 34%)",
+        "tonalRamp": [
+          "hsl(217 14% 15%)",
+          "hsl(217 18% 26%)",
+          "hsl(217 18% 38%)",
+          "hsl(217 18% 49%)",
+          "hsl(217 18% 61%)",
+          "hsl(217 18% 72%)",
+          "hsl(217 18% 84%)",
+          "hsl(217 14% 95%)"
+        ]
+      },
+      "slate-hint": {
+        "role": "neutral",
+        "displayName": "Slate Hint",
+        "canonical": "hsl(216 14% 44.5%)",
+        "tonalRamp": [
+          "hsl(216 11% 15%)",
+          "hsl(216 14% 26%)",
+          "hsl(216 14% 38%)",
+          "hsl(216 14% 49%)",
+          "hsl(216 14% 61%)",
+          "hsl(216 14% 72%)",
+          "hsl(216 14% 84%)",
+          "hsl(216 11% 95%)"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "hsl(214 28% 94%)",
+        "tonalRamp": [
+          "hsl(214 21% 15%)",
+          "hsl(214 28% 26%)",
+          "hsl(214 28% 38%)",
+          "hsl(214 28% 49%)",
+          "hsl(214 28% 61%)",
+          "hsl(214 28% 72%)",
+          "hsl(214 28% 84%)",
+          "hsl(214 21% 95%)"
+        ]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Border",
+        "canonical": "hsl(214 24% 89%)",
+        "tonalRamp": [
+          "hsl(214 18% 15%)",
+          "hsl(214 24% 26%)",
+          "hsl(214 24% 38%)",
+          "hsl(214 24% 49%)",
+          "hsl(214 24% 61%)",
+          "hsl(214 24% 72%)",
+          "hsl(214 24% 84%)",
+          "hsl(214 18% 95%)"
+        ]
+      },
+      "success": {
+        "role": "status",
+        "displayName": "Success",
+        "canonical": "hsl(152 40% 34%)",
+        "tonalRamp": [
+          "hsl(152 30% 15%)",
+          "hsl(152 40% 26%)",
+          "hsl(152 40% 38%)",
+          "hsl(152 40% 49%)",
+          "hsl(152 40% 61%)",
+          "hsl(152 40% 72%)",
+          "hsl(152 40% 84%)",
+          "hsl(152 30% 95%)"
+        ]
+      },
+      "warning": {
+        "role": "status",
+        "displayName": "Warning",
+        "canonical": "hsl(36 62% 35%)",
+        "tonalRamp": [
+          "hsl(36 47% 15%)",
+          "hsl(36 62% 26%)",
+          "hsl(36 62% 38%)",
+          "hsl(36 62% 49%)",
+          "hsl(36 62% 61%)",
+          "hsl(36 62% 72%)",
+          "hsl(36 62% 84%)",
+          "hsl(36 47% 95%)"
+        ]
+      },
+      "destructive": {
+        "role": "status",
+        "displayName": "Destructive",
+        "canonical": "hsl(358 55% 50%)",
+        "tonalRamp": [
+          "hsl(358 41% 15%)",
+          "hsl(358 55% 26%)",
+          "hsl(358 55% 38%)",
+          "hsl(358 55% 49%)",
+          "hsl(358 55% 61%)",
+          "hsl(358 55% 72%)",
+          "hsl(358 55% 84%)",
+          "hsl(358 41% 95%)"
+        ]
+      },
+      "info": {
+        "role": "status",
+        "displayName": "Info",
+        "canonical": "hsl(205 60% 44%)",
+        "tonalRamp": [
+          "hsl(205 45% 15%)",
+          "hsl(205 60% 26%)",
+          "hsl(205 60% 38%)",
+          "hsl(205 60% 49%)",
+          "hsl(205 60% 61%)",
+          "hsl(205 60% 72%)",
+          "hsl(205 60% 84%)",
+          "hsl(205 45% 95%)"
+        ]
+      },
+      "landing-royal-blue": {
+        "role": "landing",
+        "displayName": "Landing Royal Blue",
+        "canonical": "#2563eb",
+        "tonalRamp": [
+          "hsl(221 62% 15%)",
+          "hsl(221 83% 26%)",
+          "hsl(221 83% 38%)",
+          "hsl(221 83% 49%)",
+          "hsl(221 83% 61%)",
+          "hsl(221 83% 72%)",
+          "hsl(221 83% 84%)",
+          "hsl(221 62% 95%)"
+        ]
+      },
+      "landing-royal-blue-deep": {
+        "role": "landing",
+        "displayName": "Landing Royal Blue Deep",
+        "canonical": "#1d4ed8",
+        "tonalRamp": [
+          "hsl(224 57% 15%)",
+          "hsl(224 76% 26%)",
+          "hsl(224 76% 38%)",
+          "hsl(224 76% 49%)",
+          "hsl(224 76% 61%)",
+          "hsl(224 76% 72%)",
+          "hsl(224 76% 84%)",
+          "hsl(224 57% 95%)"
+        ]
+      },
+      "landing-teal": {
+        "role": "landing",
+        "displayName": "Landing Teal",
+        "canonical": "#0f766e",
+        "tonalRamp": [
+          "hsl(175 58% 15%)",
+          "hsl(175 77% 26%)",
+          "hsl(175 77% 38%)",
+          "hsl(175 77% 49%)",
+          "hsl(175 77% 61%)",
+          "hsl(175 77% 72%)",
+          "hsl(175 77% 84%)",
+          "hsl(175 58% 95%)"
+        ]
+      },
+      "landing-ink": {
+        "role": "landing",
+        "displayName": "Landing Ink",
+        "canonical": "#0d0f14",
+        "tonalRamp": [
+          "hsl(223 16% 15%)",
+          "hsl(223 21% 26%)",
+          "hsl(223 21% 38%)",
+          "hsl(223 21% 49%)",
+          "hsl(223 21% 61%)",
+          "hsl(223 21% 72%)",
+          "hsl(223 21% 84%)",
+          "hsl(223 16% 95%)"
+        ]
+      },
+      "landing-canvas": {
+        "role": "landing",
+        "displayName": "Landing Canvas",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "hsl(0 0% 15%)",
+          "hsl(0 0% 26%)",
+          "hsl(0 0% 38%)",
+          "hsl(0 0% 49%)",
+          "hsl(0 0% 61%)",
+          "hsl(0 0% 72%)",
+          "hsl(0 0% 84%)",
+          "hsl(0 0% 95%)"
+        ]
+      },
+      "landing-card": {
+        "role": "landing",
+        "displayName": "Landing Card",
+        "canonical": "#f3f6fb",
+        "tonalRamp": [
+          "hsl(217 38% 15%)",
+          "hsl(217 50% 26%)",
+          "hsl(217 50% 38%)",
+          "hsl(217 50% 49%)",
+          "hsl(217 50% 61%)",
+          "hsl(217 50% 72%)",
+          "hsl(217 50% 84%)",
+          "hsl(217 38% 95%)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Page titles, one per screen."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card, dialog and empty-state headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Reading text."
+      },
+      "body-small": {
+        "displayName": "Body small",
+        "purpose": "Descriptions, table cells and button labels."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Table headers and metric labels only."
+      },
+      "metric": {
+        "displayName": "Metric",
+        "purpose": "Headline numbers."
+      },
+      "landing-display": {
+        "displayName": "Landing display",
+        "purpose": "Landing page headline."
+      },
+      "landing-body": {
+        "displayName": "Landing body",
+        "purpose": "Landing page supporting text."
+      }
+    },
+    "shadows": [
+      {
+        "name": "shadow-sm",
+        "value": "0 1px 2px hsl(var(--shadow-color) / calc(0.04 * var(--shadow-strength))), 0 2px 6px -2px hsl(var(--shadow-color) / calc(0.06 * var(--shadow-strength)))",
+        "purpose": "Everyday cards and panels."
+      },
+      {
+        "name": "shadow-md",
+        "value": "0 2px 4px -2px hsl(var(--shadow-color) / calc(0.05 * var(--shadow-strength))), 0 8px 20px -8px hsl(var(--shadow-color) / calc(0.1 * var(--shadow-strength)))",
+        "purpose": "Leading section, sticky bars."
+      },
+      {
+        "name": "shadow-lg",
+        "value": "0 4px 8px -4px hsl(var(--shadow-color) / calc(0.06 * var(--shadow-strength))), 0 18px 40px -16px hsl(var(--shadow-color) / calc(0.16 * var(--shadow-strength)))",
+        "purpose": "Hover on clickable cards."
+      },
+      {
+        "name": "shadow-xl",
+        "value": "0 8px 16px -8px hsl(var(--shadow-color) / calc(0.08 * var(--shadow-strength))), 0 32px 64px -24px hsl(var(--shadow-color) / calc(0.24 * var(--shadow-strength)))",
+        "purpose": "Dialogs and command palette."
+      },
+      {
+        "name": "glow-primary",
+        "value": "0 0 0 1px hsl(var(--primary) / 0.22), 0 0 28px -10px hsl(var(--primary) / 0.5)",
+        "purpose": "Live, active or selected state only."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out-soft",
+        "value": "cubic-bezier(0.22, 0.61, 0.36, 1)",
+        "purpose": "Hover, focus, color and entrances."
+      },
+      {
+        "name": "ease-spring",
+        "value": "cubic-bezier(0.34, 1.4, 0.64, 1)",
+        "purpose": "Opening or resizing with slight overshoot."
+      },
+      {
+        "name": "ease-in-out-soft",
+        "value": "cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "Looping skeleton shimmer."
+      },
+      {
+        "name": "duration-fast",
+        "value": "140ms",
+        "purpose": "Hover and focus."
+      },
+      {
+        "name": "duration-base",
+        "value": "200ms",
+        "purpose": "Lift and accordion."
+      },
+      {
+        "name": "duration-slow",
+        "value": "300ms",
+        "purpose": "Entrances and theme change."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
+      },
+      {
+        "name": "2xl",
+        "value": "1536px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The main action of a view. Uses the palette color today; planned to become WhatsApp green.",
+      "html": "<button class=\"ds-btn-primary\">Send campaign</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 8px 16px; border: 1px solid transparent; border-radius: var(--radius-md); font: 500 var(--text-sm)/1.5 var(--font-sans); cursor: pointer; transition: background-color var(--duration-fast) var(--ease-out-soft), box-shadow var(--duration-fast) var(--ease-out-soft), transform var(--duration-fast) var(--ease-out-soft); background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); box-shadow: var(--shadow-xs); } .ds-btn-primary:hover { background: hsl(var(--primary-emphasis)); box-shadow: var(--shadow-sm); } .ds-btn-primary:active { transform: translateY(1px); } .ds-btn-primary:focus-visible { outline: none; box-shadow: 0 0 0 2px hsl(var(--background)), 0 0 0 4px hsl(var(--ring)); } .ds-btn-primary:disabled { opacity: 0.5; pointer-events: none; }"
+    },
+    {
+      "name": "Soft Button",
+      "kind": "button",
+      "refersTo": "button-soft",
+      "description": "Tinted secondary action.",
+      "html": "<button class=\"ds-btn-soft\">Preview message</button>",
+      "css": ".ds-btn-soft { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 8px 16px; border: 1px solid transparent; border-radius: var(--radius-md); font: 500 var(--text-sm)/1.5 var(--font-sans); cursor: pointer; transition: background-color var(--duration-fast) var(--ease-out-soft), box-shadow var(--duration-fast) var(--ease-out-soft), transform var(--duration-fast) var(--ease-out-soft); background: hsl(var(--primary-soft)); color: hsl(var(--primary-emphasis)); } .ds-btn-soft:hover { background: hsl(var(--primary-soft) / 0.7); } .ds-btn-soft:active { transform: translateY(1px); } .ds-btn-soft:focus-visible { outline: none; box-shadow: 0 0 0 2px hsl(var(--background)), 0 0 0 4px hsl(var(--ring)); } .ds-btn-soft:disabled { opacity: 0.5; pointer-events: none; }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "description": "Neutral secondary action.",
+      "html": "<button class=\"ds-btn-outline\">Cancel</button>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 8px 16px; border: 1px solid transparent; border-radius: var(--radius-md); font: 500 var(--text-sm)/1.5 var(--font-sans); cursor: pointer; transition: background-color var(--duration-fast) var(--ease-out-soft), box-shadow var(--duration-fast) var(--ease-out-soft), transform var(--duration-fast) var(--ease-out-soft); background: hsl(var(--surface-2) / 0.6); color: hsl(var(--foreground)); border-color: hsl(var(--border)); box-shadow: var(--shadow-xs); } .ds-btn-outline:hover { border-color: hsl(var(--border-strong)); background: hsl(var(--accent) / 0.6); } .ds-btn-outline:active { transform: translateY(1px); } .ds-btn-outline:focus-visible { outline: none; box-shadow: 0 0 0 2px hsl(var(--background)), 0 0 0 4px hsl(var(--ring)); } .ds-btn-outline:disabled { opacity: 0.5; pointer-events: none; }"
+    },
+    {
+      "name": "Destructive Button",
+      "kind": "button",
+      "refersTo": "button-destructive",
+      "description": "Actions that cannot be undone.",
+      "html": "<button class=\"ds-btn-destructive\">Delete segment</button>",
+      "css": ".ds-btn-destructive { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 8px 16px; border: 1px solid transparent; border-radius: var(--radius-md); font: 500 var(--text-sm)/1.5 var(--font-sans); cursor: pointer; transition: background-color var(--duration-fast) var(--ease-out-soft), box-shadow var(--duration-fast) var(--ease-out-soft), transform var(--duration-fast) var(--ease-out-soft); background: hsl(var(--destructive)); color: hsl(var(--destructive-foreground)); box-shadow: var(--shadow-xs); } .ds-btn-destructive:hover { filter: brightness(0.95); box-shadow: var(--shadow-sm); } .ds-btn-destructive:active { transform: translateY(1px); } .ds-btn-destructive:focus-visible { outline: none; box-shadow: 0 0 0 2px hsl(var(--background)), 0 0 0 4px hsl(var(--ring)); } .ds-btn-destructive:disabled { opacity: 0.5; pointer-events: none; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Standard form field; 16px text below 768px.",
+      "html": "<input class=\"ds-input\" aria-label=\"Campaign name\" placeholder=\"Campaign name\">",
+      "css": ".ds-input { box-sizing: border-box; height: 40px; width: 100%; padding: 8px 12px; border: 1px solid hsl(var(--input) / 0.7); border-radius: var(--radius-md); background: hsl(var(--surface-2) / 0.7); color: hsl(var(--foreground)); font: 400 16px/1.5 var(--font-sans); box-shadow: var(--shadow-xs); transition: border-color var(--duration-fast) var(--ease-out-soft), box-shadow var(--duration-fast) var(--ease-out-soft); } .ds-input::placeholder { color: hsl(var(--muted-foreground)); } .ds-input:hover { border-color: hsl(var(--border-strong) / 0.7); } .ds-input:focus-visible { outline: none; border-color: hsl(var(--primary) / 0.6); box-shadow: 0 0 0 2px hsl(var(--ring) / 0.4); } @media (min-width: 768px) { .ds-input { font-size: var(--text-sm); } }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "The everyday panel.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-card-title\">Delivery</div><p class=\"ds-card-text\">How many messages reached a phone.</p></div>",
+      "css": ".ds-card { padding: 24px; border: 1px solid hsl(var(--border-subtle)); border-radius: var(--radius-lg); background: hsl(var(--card)); color: hsl(var(--card-foreground)); box-shadow: var(--shadow-sm); } .ds-card-title { font: 600 var(--text-lg)/1.25 var(--font-display); letter-spacing: var(--tracking-tight); } .ds-card-text { margin: 4px 0 0; font: 400 var(--text-sm)/1.6 var(--font-sans); color: hsl(var(--muted-foreground)); }"
+    },
+    {
+      "name": "Status Pill",
+      "kind": "chip",
+      "refersTo": "status-pill",
+      "description": "Status in WhatsApp's tick language. Done state shown.",
+      "html": "<span class=\"ds-pill\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 6 9 17l-5-5\"/></svg>Approved</span>",
+      "css": ".ds-pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border: 1px solid hsl(var(--success) / 0.3); border-radius: 999px; background: hsl(var(--success) / 0.1); color: hsl(var(--success)); font: 500 var(--text-xs)/1.4 var(--font-sans); }"
+    },
+    {
+      "name": "Navigation Item",
+      "kind": "nav",
+      "description": "Active sidebar item: lit, not filled.",
+      "html": "<a href=\"#\" class=\"ds-nav\" aria-current=\"page\">Campaigns</a>",
+      "css": ".ds-nav { position: relative; display: block; padding: 8px 12px; border-radius: var(--radius-md); background: hsl(var(--sidebar-accent) / 0.85); color: hsl(var(--sidebar-accent-foreground)); font: 500 var(--text-sm)/1.5 var(--font-sans); text-decoration: none; } .ds-nav::before { content: \"\"; position: absolute; left: 0; top: 50%; width: 3px; height: 60%; transform: translateY(-50%); border-radius: 0 999px 999px 0; background: hsl(var(--sidebar-primary)); box-shadow: 0 0 12px -2px hsl(var(--sidebar-primary) / 0.7); } .ds-nav:hover { background: hsl(var(--sidebar-accent)); } .ds-nav:active { background: hsl(var(--sidebar-accent) / 0.7); } .ds-nav:focus-visible { outline: none; box-shadow: 0 0 0 2px hsl(var(--background)), 0 0 0 4px hsl(var(--ring)); }"
+    },
+    {
+      "name": "Outgoing Chat Bubble",
+      "kind": "custom",
+      "refersTo": "chat-bubble",
+      "description": "Last outgoing message in a run, with its tail.",
+      "html": "<div class=\"ds-bubble\">Your order is out for delivery.</div>",
+      "css": ".ds-bubble { width: fit-content; max-width: min(88%, 34rem); margin-left: auto; padding: 8px 12px; border: 1px solid hsl(var(--whatsapp) / 0.18); border-radius: var(--radius-bubble); border-bottom-right-radius: 0.3rem; background: color-mix(in srgb, hsl(var(--whatsapp)) 16%, hsl(var(--surface-2))); color: hsl(var(--foreground)); font: 400 var(--text-sm)/1.5 var(--font-sans); box-shadow: var(--shadow-xs); overflow-wrap: anywhere; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Friendly Control Room",
+    "overview": "The dashboard is a shop counter and a control room at once. Someone who has never seen a dashboard finds the next thing to do in plain words. Someone who watches campaigns and chats all day finds the numbers dense, aligned and steady. The two meet by layering: the simple reading comes first, the detail sits one step behind it.\n\nThis is the \"Signal\" direction from `PROJECT.md`. Surroundings stay calm so that live, sent and failed things stand out. Depth comes from tone, a hairline border and a soft shadow. WhatsApp's own vocabulary (chat bubbles, delivery ticks, the doodle wallpaper) is reused so the product feels like an extension of an app people already trust.\n\nThe public landing page has its own look today: white canvas, royal blue and teal, Sora headings. The confirmed direction is to bring the two together later, with the dashboard moving toward the landing's brand look. Until that work is planned, keep each surface on its own tokens.\n\nValues in the frontmatter are the default palette, Calm Blue in light mode. `app/globals.css` is the source of truth for every other palette and for dark mode.",
+    "keyCharacteristics": [
+      "Plain words first, dense detail one step behind",
+      "Calm ground; color and glow mark state",
+      "WhatsApp ticks as the one status language",
+      "Monospaced, aligned numbers",
+      "Ten palettes, each in light and dark, from one set of tokens"
+    ],
+    "rules": [
+      {
+        "name": "The Token Rule",
+        "body": "No component names a color, radius, shadow or duration. Everything resolves through the custom properties in `app/globals.css`, or `app/landing.css` on the landing page.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Green Action Rule",
+        "body": "Each view has at most one green main action. Green means this sends, saves or succeeds.",
+        "section": "colors"
+      },
+      {
+        "name": "The Restraint Rule",
+        "body": "Headings earn attention through weight and spacing, not size.",
+        "section": "typography"
+      },
+      {
+        "name": "The Aligned Number Rule",
+        "body": "Counts, money and metrics use `font-mono tabular-nums`.",
+        "section": "typography"
+      },
+      {
+        "name": "The 16px Field Rule",
+        "body": "Inputs are exactly 16px below the `md` breakpoint, so iOS Safari does not zoom the page on focus.",
+        "section": "typography"
+      },
+      {
+        "name": "The No Sideways Rule",
+        "body": "The page body never scrolls horizontally. Wide content scrolls inside its own container.",
+        "section": "layout"
+      },
+      {
+        "name": "The Glow Means State Rule",
+        "body": "`--glow-primary` marks something live, active or selected. It is never decoration.",
+        "section": "elevation"
+      },
+      {
+        "name": "The One Stage Rule",
+        "body": "A main screen may open with one `.stage`: a deep surface in the palette's own main hue with white text and nothing drawn behind it. It holds the page title, the main action and the one thing that matters now, never tables or forms. On screens with wide color (P3) the hue gets richer by itself.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Blur Is Extra Rule",
+        "body": "Only the glass and float tiers blur, and they fall back to an opaque fill under reduced transparency. No layout may depend on blur.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do use tokens for every color, radius, shadow and duration.",
+      "Do show every status through `StatusPill`, with its shape and label as well as its color.",
+      "Do use `PageHeader`, `DataTable` and `EmptyState` on list screens.",
+      "Do check new work at 360, 768 and 1280px, in light and dark, in Vivid and Calm, and with reduced motion.",
+      "Do measure text contrast on the real background and reach at least 4.5:1.",
+      "Do keep motion between 140ms and 300ms for interface changes, and stagger no more than 8 items at 30ms each.",
+      "Do preserve the approved logo; on dark, place it on its white container."
+    ],
+    "donts": [
+      "Don't put more than one green main action on a view.",
+      "Don't put white text on `--whatsapp` until its contrast is fixed.",
+      "Don't use glow, gradient or the aurora wash behind dense data.",
+      "Don't show raw Meta or API values such as `TIER_1K`.",
+      "Don't mix landing tokens (`lp-*`) into the dashboard, or dashboard tokens into the landing page, before the two looks are formally brought together.",
+      "Don't fill long chat threads with saturated green.",
+      "Don't put information behind hover alone."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "0054010a219681656997e5e1735feb73da950ec67f308ed0643b80d592cad734"
+  }
+}

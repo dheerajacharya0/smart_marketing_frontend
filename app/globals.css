@@ -98,6 +98,10 @@
     --ambient-3: var(--secondary-vivid);
     --ambient-opacity: 0.5;
     --noise-opacity: 0.025;
+
+    /* Text and solid buttons on a `.stage`, the same in every palette. */
+    --stage-paper: 0 0% 100%;
+    --stage-ink: 217 35% 12%;
   }
 }
 
@@ -120,7 +124,7 @@
     /* Text */
     --foreground: 217 35% 15%;
     --foreground-secondary: 217 18% 34%;
-    --muted-foreground: 216 14% 52%;
+    --muted-foreground: 216 14% 44.5%;
     --muted: 212 28% 95%;
 
     /* Borders */
@@ -143,10 +147,10 @@
     --ring: 214 62% 47%;
 
     /* Status */
-    --success: 152 40% 38%;
+    --success: 152 40% 34%;
     --success-soft: 152 40% 93%;
     --success-foreground: 0 0% 100%;
-    --warning: 36 62% 44%;
+    --warning: 36 62% 35%;
     --warning-soft: 40 70% 93%;
     --warning-foreground: 0 0% 100%;
     --destructive: 358 55% 50%;
@@ -211,7 +215,7 @@
     /* Text */
     --foreground: 155 20% 14%;
     --foreground-secondary: 152 12% 31%;
-    --muted-foreground: 144 9% 45%;
+    --muted-foreground: 144 9% 40.5%;
     --muted: 60 14% 93%;
 
     /* Borders */
@@ -234,10 +238,10 @@
     --ring: 152 32% 35%;
 
     /* Status */
-    --success: 148 40% 34%;
+    --success: 148 40% 33.5%;
     --success-soft: 148 36% 92%;
     --success-foreground: 0 0% 100%;
-    --warning: 32 60% 44%;
+    --warning: 32 60% 36.5%;
     --warning-soft: 38 66% 92%;
     --warning-foreground: 0 0% 100%;
     --destructive: 6 52% 48%;
@@ -302,7 +306,7 @@
     /* Text */
     --foreground: 265 26% 16%;
     --foreground-secondary: 264 14% 34%;
-    --muted-foreground: 262 10% 51%;
+    --muted-foreground: 262 10% 45.5%;
     --muted: 268 24% 95%;
 
     /* Borders */
@@ -325,10 +329,10 @@
     --ring: 262 36% 54%;
 
     /* Status */
-    --success: 152 38% 38%;
+    --success: 152 38% 34.5%;
     --success-soft: 152 36% 93%;
     --success-foreground: 0 0% 100%;
-    --warning: 34 60% 46%;
+    --warning: 34 60% 36%;
     --warning-soft: 38 66% 93%;
     --warning-foreground: 0 0% 100%;
     --destructive: 352 54% 52%;
@@ -393,7 +397,7 @@
     /* Text */
     --foreground: 196 34% 13%;
     --foreground-secondary: 195 18% 31%;
-    --muted-foreground: 194 12% 46%;
+    --muted-foreground: 194 12% 41.5%;
     --muted: 192 28% 94%;
 
     /* Borders */
@@ -416,10 +420,10 @@
     --ring: 187 52% 32%;
 
     /* Status */
-    --success: 156 42% 34%;
+    --success: 156 42% 33%;
     --success-soft: 156 38% 92%;
     --success-foreground: 0 0% 100%;
-    --warning: 34 60% 44%;
+    --warning: 34 60% 35.5%;
     --warning-soft: 38 66% 92%;
     --warning-foreground: 0 0% 100%;
     --destructive: 356 54% 48%;
@@ -484,7 +488,7 @@
     /* Text */
     --foreground: 24 24% 15%;
     --foreground-secondary: 24 14% 33%;
-    --muted-foreground: 28 10% 47%;
+    --muted-foreground: 28 10% 41.5%;
     --muted: 36 26% 93%;
 
     /* Borders */
@@ -510,7 +514,7 @@
     --success: 146 36% 34%;
     --success-soft: 146 34% 92%;
     --success-foreground: 0 0% 100%;
-    --warning: 38 62% 44%;
+    --warning: 38 62% 34%;
     --warning-soft: 42 68% 92%;
     --warning-foreground: 0 0% 100%;
     --destructive: 2 52% 48%;
@@ -575,7 +579,7 @@
     /* Text */
     --foreground: 215 30% 13%;
     --foreground-secondary: 215 14% 32%;
-    --muted-foreground: 214 10% 47%;
+    --muted-foreground: 214 10% 43%;
     --muted: 212 18% 94%;
 
     /* Borders */
@@ -601,7 +605,7 @@
     --success: 154 38% 34%;
     --success-soft: 154 34% 92%;
     --success-foreground: 0 0% 100%;
-    --warning: 36 58% 44%;
+    --warning: 36 58% 35%;
     --warning-soft: 40 64% 92%;
     --warning-foreground: 0 0% 100%;
     --destructive: 356 50% 48%;
@@ -666,7 +670,7 @@
     /* Text */
     --foreground: 250 30% 13%;
     --foreground-secondary: 250 18% 33%;
-    --muted-foreground: 250 12% 48%;
+    --muted-foreground: 250 12% 46.5%;
     --muted: 250 26% 95%;
 
     /* Borders */
@@ -689,10 +693,10 @@
     --ring: 262 70% 55%;
 
     /* Status */
-    --success: 152 52% 36%;
+    --success: 152 52% 32%;
     --success-soft: 152 50% 93%;
     --success-foreground: 0 0% 100%;
-    --warning: 34 80% 44%;
+    --warning: 34 80% 34%;
     --warning-soft: 40 90% 93%;
     --warning-foreground: 0 0% 100%;
     --destructive: 356 68% 50%;
@@ -757,7 +761,7 @@
     /* Text */
     --foreground: 160 26% 13%;
     --foreground-secondary: 160 14% 33%;
-    --muted-foreground: 160 8% 48%;
+    --muted-foreground: 160 8% 41.5%;
     --muted: 160 22% 95%;
 
     /* Borders */
@@ -780,10 +784,10 @@
     --ring: 158 76% 32%;
 
     /* Status */
-    --success: 152 52% 36%;
+    --success: 152 52% 32%;
     --success-soft: 152 50% 93%;
     --success-foreground: 0 0% 100%;
-    --warning: 34 80% 44%;
+    --warning: 34 80% 34%;
     --warning-soft: 40 90% 93%;
     --warning-foreground: 0 0% 100%;
     --destructive: 356 68% 50%;
@@ -848,7 +852,7 @@
     /* Text */
     --foreground: 28 36% 13%;
     --foreground-secondary: 28 24% 33%;
-    --muted-foreground: 28 18% 48%;
+    --muted-foreground: 28 18% 42%;
     --muted: 28 32% 95%;
 
     /* Borders */
@@ -871,10 +875,10 @@
     --ring: 12 78% 50%;
 
     /* Status */
-    --success: 152 52% 36%;
+    --success: 152 52% 32%;
     --success-soft: 152 50% 93%;
     --success-foreground: 0 0% 100%;
-    --warning: 34 80% 44%;
+    --warning: 34 80% 34%;
     --warning-soft: 40 90% 93%;
     --warning-foreground: 0 0% 100%;
     --destructive: 356 68% 50%;
@@ -2236,6 +2240,102 @@
   color: transparent;
 }
 
+
+/* ==========================================================================
+   Stage — the one rich surface at the top of a main screen
+   --------------------------------------------------------------------------
+   The palette's own main hue at a fixed, deep lightness, so white text stays
+   readable in every palette and in both modes. Screens that can show wide
+   colour (P3, most phones since 2020) get more of the same hue; the rest get
+   the plain version. One stage per page, never around dense tables.
+   ========================================================================== */
+
+@layer components {
+  .stage {
+    --ring: var(--stage-paper);
+    --stream-1: hsl(142 60% 60%);
+    --stream-2: hsl(180 60% 68%);
+    --stream-3: hsl(var(--stage-paper));
+    color: hsl(var(--stage-paper));
+    /* Browsers without relative colours stop here. */
+    background-color: hsl(var(--whatsapp-dark));
+  }
+
+  /* The same three colours on an ordinary surface: campaign rows. */
+  .stream {
+    --stream-1: hsl(var(--whatsapp));
+    --stream-2: hsl(var(--accent-vivid));
+    --stream-3: hsl(var(--primary));
+  }
+
+  /* Threads run in from the left once, on arrival. */
+  .stream-in {
+    animation: stream-in 1100ms var(--ease-out-soft) both;
+  }
+
+  /* A bundle has weight: it casts a soft shadow on what is under it. */
+  .stream-fibre {
+    filter: drop-shadow(0 6px 7px hsl(var(--stage-ink) / 0.55));
+  }
+
+  .stage-muted {
+    color: hsl(var(--stage-paper) / 0.84);
+  }
+}
+
+@keyframes stream-in {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stream-in {
+    animation: none;
+  }
+}
+
+@supports (color: oklch(from red l c h)) {
+  .stream {
+    --stage-chroma: 1;
+    --stream-1: oklch(from hsl(var(--whatsapp)) 0.76 calc(c * 1.2 * var(--stage-chroma)) h);
+    --stream-2: oklch(from hsl(var(--accent-vivid)) 0.72 calc(c * 1.1 * var(--stage-chroma)) h);
+    --stream-3: oklch(from hsl(var(--primary)) 0.58 calc(c * 1.15 * var(--stage-chroma)) h);
+  }
+
+  .stage {
+    --stage-chroma: 1;
+    --stage-1: oklch(from hsl(var(--primary)) 0.2 calc(c * 0.42 * var(--stage-chroma)) h);
+    --stage-2: oklch(from hsl(var(--primary)) 0.25 calc(c * 0.6 * var(--stage-chroma)) h);
+    --stage-3: oklch(from hsl(var(--primary)) 0.32 calc(c * 0.8 * var(--stage-chroma)) h);
+    --stream-1: oklch(from hsl(var(--whatsapp)) 0.8 calc(c * 1.25 * var(--stage-chroma)) h);
+    --stream-2: oklch(from hsl(var(--accent-vivid)) 0.84 calc(c * 1.05 * var(--stage-chroma)) h);
+    --stream-3: oklch(from hsl(var(--primary)) 0.9 calc(c * 0.5) h);
+    background-color: var(--stage-2);
+    --glow-1: oklch(from hsl(var(--primary)) 0.46 calc(c * 1.1 * var(--stage-chroma)) h / 0.5);
+    --glow-2: oklch(from hsl(var(--accent-vivid)) 0.46 calc(c * 1.1 * var(--stage-chroma)) h / 0.35);
+    background-image:
+      radial-gradient(60% 90% at 100% 0%, var(--glow-1), transparent 70%),
+      radial-gradient(55% 70% at 55% 115%, var(--glow-2), transparent 70%),
+      linear-gradient(112deg in oklab, var(--stage-1), var(--stage-2) 46%, var(--stage-3));
+  }
+
+  @media (color-gamut: p3) {
+    .stage,
+    .stream {
+      --stage-chroma: 1.3;
+    }
+  }
+
+  /* No gradients in the accessibility palette. */
+  [data-theme="high-contrast"] .stage {
+    background-color: oklch(from hsl(var(--primary)) 0.28 c h);
+    background-image: none;
+  }
+}
 
 /* ==========================================================================
    Vivid intensity — [data-intensity="vivid"] on <html> (lib/themes.ts)

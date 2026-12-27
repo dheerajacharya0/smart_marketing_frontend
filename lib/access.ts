@@ -19,6 +19,7 @@ const ROUTE_ACCESS: [prefix: string, level: AccessLevel][] = [
   ["/dashboard/api-usage", "manager"],
   ["/dashboard/notifications", "manager"],
   ["/dashboard/automation", "manager"],
+  ["/dashboard/ai", "manager"],
   ["/dashboard/revenue", "manager"],
   // Ad performance: backend /ads is manager-level, like campaigns analytics.
   ["/dashboard/ads", "manager"],

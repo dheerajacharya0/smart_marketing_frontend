@@ -34,6 +34,7 @@ import { AiBookingSettings } from "./ai-booking-settings"
 import { AiKnowledgeSources } from "./ai-knowledge-sources"
 import { AiTestChat } from "./ai-test-chat"
 import { AiUsageSummary } from "./ai-usage-summary"
+import { Fold } from "./fold"
 
 interface Props {
   accountId: string
@@ -104,15 +105,11 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
     <CardHeader>
       <CardTitle className="flex items-center gap-2 text-base">
         <Sparkles className="h-4 w-4 text-primary" aria-hidden />
-        AI auto-reply{numberLabel ? ` · ${numberLabel}` : ""}
+        Answers customers{numberLabel ? ` · ${numberLabel}` : ""}
       </CardTitle>
       <CardDescription>
-        Outside your business hours (and during them too, if you choose), AI answers customers using only the
-        business info, websites and PDFs you add here. Anything it
-        can&apos;t answer, it tells the customer your team will reply, and marks the chat{" "}
-        <span className="font-medium">needs-human</span>. It stays out of chats assigned to someone (assign a chat
-        to yourself to keep the AI out while you handle it) and messages answered by your automation rules and
-        chatbots.
+        Uses only what you add under &ldquo;What it knows&rdquo;. It stays out of chats assigned to someone, and of
+        messages your rules and chatbots answer.
       </CardDescription>
     </CardHeader>
   )
@@ -210,6 +207,22 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
 
         {settings.planAllows && settings.usage && <AiUsageSummary usage={settings.usage} />}
 
+        <div className="divide-y divide-border-subtle border-y border-border-subtle">
+        <Fold
+          title="What it knows"
+          summary={
+            businessInfo.trim() || hasSources
+              ? [
+                  businessInfo.trim() && "Your business info",
+                  hasSources && `${(settings.sources ?? []).length} ${(settings.sources ?? []).length === 1 ? "website or PDF" : "websites and PDFs"}`,
+                ]
+                  .filter(Boolean)
+                  .join(", ")
+              : "Nothing yet. Start here"
+          }
+          defaultOpen={!businessInfo.trim() && !hasSources}
+          attention={tooLong || needsInfo}
+        >
         <div className="space-y-2">
           <Label htmlFor={`ai-business-info-${phoneNumberId}`}>Business info</Label>
           <Textarea
@@ -234,6 +247,15 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
           settings={settings}
           onChange={(next) => queryClient.setQueryData(queryKeys.aiAutoReply(accountId, phoneNumberId), next)}
         />
+        </Fold>
+
+        <Fold
+          title="When it answers"
+          summary={
+            wait === null ? "Outside your business hours" : `Outside your hours. During them: ${duringHoursLabel(wait)}`
+          }
+          attention={Boolean(issue)}
+        >
 
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -313,7 +335,17 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
           </div>
         )}
 
+        </Fold>
+
+        <Fold
+          title="When it passes a chat to your team"
+          summary={handoffMessage.trim() ? "Your own message" : "Standard message"}
+        >
         <div className="space-y-2">
+          <p className="text-sm text-foreground-secondary">
+            When it can&apos;t answer, it sends this message and marks the chat{" "}
+            <span className="font-medium">needs-human</span>.
+          </p>
           <Label htmlFor={`ai-handoff-${phoneNumberId}`}>Message when the AI hands over</Label>
           <Input
             id={`ai-handoff-${phoneNumberId}`}
@@ -331,7 +363,10 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
           )}
         </div>
 
+        </Fold>
+
         {bookingShown && (
+          <Fold title="Booking link" summary={bookingUrl.trim() || "Not added"}>
           <AiBookingSettings
             accountId={accountId}
             phoneNumberId={phoneNumberId}
@@ -341,7 +376,9 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
             lookup={bookingLookup}
             onLookupChange={setBookingLookup}
           />
+          </Fold>
         )}
+        </div>
 
         <div className="flex justify-end">
           <Button onClick={() => void save()} disabled={saving || Boolean(issue) || tooLong || needsInfo}>

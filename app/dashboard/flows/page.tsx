@@ -99,7 +99,7 @@ export default function FlowsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Chatbot Flows"
+        title="Chatbots"
         description={
           <>
             Keyword-triggered <Explain term="flow">bots</Explain> that walk contacts through
@@ -204,7 +204,9 @@ export default function FlowsPage() {
                     flows.map((flow) => (
                       <TableRow key={flow.id}>
                         <TableCell className="font-medium">
-                          {flow.name}
+                          <Link href={`/dashboard/flows/${flow.id}`} className="underline-offset-4 hover:underline">
+                            {flow.name}
+                          </Link>
                           {flow.description && (
                             <p className="text-xs text-muted-foreground truncate max-w-56">{flow.description}</p>
                           )}

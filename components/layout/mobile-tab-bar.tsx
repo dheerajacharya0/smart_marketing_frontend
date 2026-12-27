@@ -15,7 +15,6 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react"
-import { useSidebar } from "@/components/ui/sidebar"
 import {
   Drawer,
   DrawerContent,
@@ -29,6 +28,7 @@ import { useUnreadTotal } from "@/hooks/use-queries"
 import { useAccountRole } from "@/hooks/use-account-role"
 import { canOpen } from "@/lib/access"
 import { unreadForNumber } from "@/lib/unread-by-number"
+import { sectionFor } from "@/lib/nav"
 import { cn } from "@/lib/utils"
 
 /**
@@ -107,14 +107,13 @@ function TabLink({ tab, active, badge }: { tab: Tab; active: boolean; badge?: nu
 
 /**
  * Phone navigation: the four places people go most, in thumb reach, plus a
- * create button. Everything else stays one tap away behind "More", which opens
- * the existing sidebar drawer — so no destination exists only on desktop.
+ * create button. Everything else is on the "More" screen, so no destination
+ * exists only on desktop.
  *
  * Below `md` only, matching the sidebar's own switch to a drawer.
  */
 export function MobileTabBar() {
   const pathname = usePathname()
-  const { setOpenMobile } = useSidebar()
   const { accountId } = useAccountId()
   const { active: activeNumber } = useActiveNumber()
   // Same cache entry as the sidebar badge, scoped the same way — the number
@@ -131,7 +130,9 @@ export function MobileTabBar() {
   if (!showsMobileTabBar(pathname)) return null
 
   const isActive = (tab: Tab) =>
-    tab.exact ? pathname === tab.href : (pathname?.startsWith(tab.href) ?? false)
+    tab.exact ? pathname === tab.href : sectionFor(pathname ?? "") === sectionFor(tab.href)
+  // Whatever the other tabs don't cover lives behind More.
+  const moreActive = ![...TABS_LEFT, ...TABS_RIGHT].some(isActive)
 
   return (
     <>
@@ -174,16 +175,7 @@ export function MobileTabBar() {
             <TabLink key={tab.href} tab={tab} active={isActive(tab)} />
           ))}
 
-          <button
-            type="button"
-            onClick={() => setOpenMobile(true)}
-            className="flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 text-[0.6875rem] font-medium text-muted-foreground active:text-foreground"
-          >
-            <span className="flex h-7 w-12 items-center justify-center">
-              <Menu className="h-5 w-5" strokeWidth={1.75} />
-            </span>
-            More
-          </button>
+          <TabLink tab={{ href: "/dashboard/more", label: "More", icon: Menu }} active={moreActive} />
         </div>
       </nav>
 

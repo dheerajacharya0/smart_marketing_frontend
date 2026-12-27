@@ -68,7 +68,7 @@ describe("AiWeeklySummaryCard", () => {
     renderCard()
     expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("true")
     expect(screen.getByText("On")).toBeTruthy()
-    expect(screen.getByText(/only in a week the AI did something/)).toBeTruthy()
+    expect(screen.getByText(/No email for a week it did nothing/)).toBeTruthy()
   })
 
   it("saves as soon as it is turned off, and keeps the saved value", async () => {

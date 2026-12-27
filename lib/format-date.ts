@@ -46,6 +46,14 @@ export function formatDateTime(iso: string | null | undefined): string {
   return d ? d.toLocaleString(undefined, { ...DATE, ...TIME }) : NO_DATE
 }
 
+/** `17 Sep, 12:54 PM` for phone rows. The year shows only when it isn't this one. */
+export function formatDateTimeShort(iso: string | null | undefined): string {
+  const d = parse(iso)
+  if (!d) return NO_DATE
+  const year = d.getFullYear() === new Date().getFullYear() ? undefined : DATE.year
+  return d.toLocaleString(undefined, { ...DATE, ...TIME, year })
+}
+
 /** `12:54 PM` — for a timestamp whose day is already established by context. */
 export function formatTime(iso: string | null | undefined): string {
   const d = parse(iso)

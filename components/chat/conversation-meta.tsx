@@ -25,23 +25,20 @@ import {
 import { useTeamMembers } from "@/hooks/use-team-members"
 import { displayLabel, initials } from "@/lib/team-display"
 
-// Assignee dropdown + label chips for the thread header. Optimistic: local
-// state updates immediately, then re-syncs from props when the WS broadcast
-// (or a refetch) lands the authoritative values.
-export function ConversationMeta({
+// Both are optimistic: local state updates immediately, then re-syncs from
+// props when the WS broadcast (or a refetch) lands the authoritative values.
+
+/** Who handles this chat. */
+export function ConversationAssignee({
   conversationId,
   accountId,
   assigneeId,
   assigneeName,
-  labels,
-  knownLabels,
 }: {
   conversationId: string
   accountId: string
   assigneeId: string | null
   assigneeName: string | null
-  labels: string[]
-  knownLabels: string[]
 }) {
   const { assignees } = useTeamMembers(accountId)
 
@@ -49,16 +46,10 @@ export function ConversationMeta({
     id: assigneeId,
     name: assigneeName,
   })
-  const [localLabels, setLocalLabels] = useState<string[]>(labels)
-  const [labelInput, setLabelInput] = useState("")
-  const [addOpen, setAddOpen] = useState(false)
 
   useEffect(() => {
     setLocalAssignee({ id: assigneeId, name: assigneeName })
   }, [assigneeId, assigneeName])
-  useEffect(() => {
-    setLocalLabels(labels)
-  }, [labels])
 
   const handleAssign = async (userId: string, name: string) => {
     const prev = localAssignee
@@ -83,6 +74,71 @@ export function ConversationMeta({
       toast.error(getErrorMessage(err) || "Failed to unassign")
     }
   }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline" className="h-11 sm:h-10">
+            {localAssignee.id ? (
+              <>
+                <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-primary/15 text-[9px] font-medium text-primary mr-1.5">
+                  {initials(localAssignee.name || "?")}
+                </span>
+                {localAssignee.name}
+              </>
+            ) : (
+              <>
+                <UserCircle className="mr-1.5 h-4 w-4" /> Unassigned
+              </>
+            )}
+            <ChevronDown className="ml-1.5 h-3.5 w-3.5" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-52">
+          <DropdownMenuLabel className="text-xs">Assign to</DropdownMenuLabel>
+          {assignees.map((a) => (
+            <DropdownMenuItem key={a.userId} onClick={() => handleAssign(a.userId, a.name)}>
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary/15 text-[9px] font-medium text-primary mr-2">
+                {initials(a.name)}
+              </span>
+              <span className="flex-1 truncate">{a.name}</span>
+              {localAssignee.id === a.userId && <Check className="h-3.5 w-3.5" />}
+            </DropdownMenuItem>
+          ))}
+          {localAssignee.id && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={handleUnassign}>
+                <UserCircle className="mr-2 h-4 w-4" /> Unassign
+              </DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  )
+}
+
+/** The chat's labels, with a way to add and remove them. */
+export function ConversationLabels({
+  conversationId,
+  accountId,
+  labels,
+  knownLabels,
+}: {
+  conversationId: string
+  accountId: string
+  labels: string[]
+  knownLabels: string[]
+}) {
+  const [localLabels, setLocalLabels] = useState<string[]>(labels)
+  const [labelInput, setLabelInput] = useState("")
+  const [addOpen, setAddOpen] = useState(false)
+
+  useEffect(() => {
+    setLocalLabels(labels)
+  }, [labels])
 
   const handleAddLabel = async (raw: string) => {
     const label = raw.trim().toLowerCase()
@@ -124,55 +180,13 @@ export function ConversationMeta({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {/* Assignee */}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" className="h-8">
-            {localAssignee.id ? (
-              <>
-                <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-primary/15 text-[9px] font-medium text-primary mr-1.5">
-                  {initials(localAssignee.name || "?")}
-                </span>
-                {localAssignee.name}
-              </>
-            ) : (
-              <>
-                <UserCircle className="mr-1.5 h-4 w-4" /> Unassigned
-              </>
-            )}
-            <ChevronDown className="ml-1.5 h-3.5 w-3.5" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-52">
-          <DropdownMenuLabel className="text-xs">Assign to</DropdownMenuLabel>
-          {assignees.map((a) => (
-            <DropdownMenuItem key={a.userId} onClick={() => handleAssign(a.userId, a.name)}>
-              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary/15 text-[9px] font-medium text-primary mr-2">
-                {initials(a.name)}
-              </span>
-              <span className="flex-1 truncate">{a.name}</span>
-              {localAssignee.id === a.userId && <Check className="h-3.5 w-3.5" />}
-            </DropdownMenuItem>
-          ))}
-          {localAssignee.id && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={handleUnassign}>
-                <UserCircle className="mr-2 h-4 w-4" /> Unassign
-              </DropdownMenuItem>
-            </>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
-
-      {/* Labels */}
       {localLabels.map((label) => (
-        <Badge key={label} variant="secondary" className="h-8 gap-1 pl-2 pr-1">
+        <Badge key={label} variant="secondary" className="h-11 gap-1 pl-3 pr-1 text-sm sm:h-10">
           {displayLabel(label)}
           <button
             onClick={() => handleRemoveLabel(label)}
             aria-label={`Remove ${label} label`}
-            className="rounded-full hover:bg-background/60 p-0.5"
+            className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-background/60"
           >
             <X className="h-3 w-3" />
           </button>
@@ -183,7 +197,7 @@ export function ConversationMeta({
         <PopoverTrigger asChild>
           {/* Icon-only, this read as a dead "+" next to the tag glyph — say
               what it does. */}
-          <Button variant="outline" size="sm" className="h-8" title="Add a label to this conversation">
+          <Button variant="outline" className="h-11 sm:h-10" title="Add a label to this conversation">
             <Tag className="mr-1.5 h-3.5 w-3.5" /> Add label
           </Button>
         </PopoverTrigger>

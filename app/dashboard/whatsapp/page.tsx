@@ -4,7 +4,9 @@ import { swallow } from "@/lib/observability"
 import { useQuery } from "@tanstack/react-query"
 import { getErrorMessage } from "@/lib/errors"
 import { useState, useCallback } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { cn } from "@/lib/utils"
 import { ConnectWhatsAppButton } from "@/components/connect-whatsapp-button"
 import { TokenHealthBanners } from "@/components/token-health-banner"
 import { Button } from "@/components/ui/button"
@@ -280,6 +282,17 @@ export default function WhatsAppBusinessPage() {
       </Badge>
     ) : null
 
+  const numberPage = (row: NumberRow) => `/dashboard/whatsapp/${row.account.id}?number=${row.phoneNumberId}`
+
+  const numberName = (row: NumberRow, className?: string) =>
+    row.phoneNumberId ? (
+      <Link href={numberPage(row)} className={cn("underline-offset-4 hover:underline", className)}>
+        {row.name}
+      </Link>
+    ) : (
+      <span className={className}>{row.name}</span>
+    )
+
   const addedOn = (row: NumberRow) =>
     row.createdAt ? new Date(row.createdAt).toLocaleDateString() : "-"
 
@@ -359,13 +372,7 @@ export default function WhatsAppBusinessPage() {
               >
                 Manage Templates
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => router.push(`/dashboard/whatsapp/${account.id}/details`)}>
-                View Details
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => router.push(`/dashboard/whatsapp/${account.id}/edit`)}>
-                Edit Account
-              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => router.push(numberPage(row))}>Health and settings</DropdownMenuItem>
             </>
           ) : null}
           {/* Replaces a "Delete Account" item that did nothing. */}
@@ -472,7 +479,7 @@ export default function WhatsAppBusinessPage() {
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="flex min-w-0 items-center font-medium">
-                          <span className="truncate">{row.name}</span>
+                          {numberName(row, "truncate")}
                           {businessAppBadge(row)}
                         </p>
                         <p className="whitespace-nowrap text-sm text-muted-foreground">
@@ -538,7 +545,7 @@ export default function WhatsAppBusinessPage() {
                     {filteredRows.map((row) => (
                       <TableRow key={row.key}>
                         <TableCell className="font-medium">
-                          {row.name}
+                          {numberName(row)}
                           {businessAppBadge(row)}
                         </TableCell>
                         <TableCell className="whitespace-nowrap">

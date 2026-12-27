@@ -131,3 +131,20 @@ export function getSegmentStarter(id: string | null | undefined): SegmentStarter
   }
   return SEGMENT_STARTERS.find((starter) => starter.id === id)
 }
+
+/** Everyone who read one campaign and didn't reply to it. */
+export function readNoReplyStarter(campaignId: string): SegmentStarter {
+  const about = { type: "campaign" as const, campaignId, days: "365" }
+  return {
+    id: "read-no-reply",
+    label: "Read, no reply",
+    blurb: "People who read a campaign but didn't reply to it.",
+    name: "Read it, didn't reply",
+    description: "Read the campaign but didn't reply to it.",
+    combinator: "and",
+    conditions: [
+      condition({ ...about, event: "read", operator: "within" }),
+      condition({ ...about, event: "replied", operator: "not_within" }),
+    ],
+  }
+}

@@ -23,7 +23,7 @@ import {
   X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { DataTable, type Column } from "@/components/data-table"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
@@ -64,6 +64,7 @@ import {
 } from "@/services/api"
 import { PageHeader } from "@/components/page-header"
 import { EmptyState } from "@/components/empty-state"
+import { SavedGroups } from "@/components/customer/saved-groups"
 import { InsightBanner } from "@/components/insight-banner"
 import { BulkConsentDialog } from "@/components/contacts/bulk-consent-dialog"
 import { CONTACTS_PAGE_SIZE, useContacts } from "@/hooks/use-queries"
@@ -613,52 +614,51 @@ export default function ContactsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Contacts"
-        description="Manage your WhatsApp audience: tags, attributes and opt-in status."
+        title="Customers"
+        description={total > 0 ? `${total.toLocaleString()} ${total === 1 ? "person" : "people"} in this list.` : "Everyone you can message."}
         actions={
           <>
-            <Button
-              variant="outline"
-              onClick={() => setShowManageTags(true)}
-              disabled={!accountId}
-              title={blockedReason}
-            >
-              <Tag className="mr-2 h-4 w-4" /> Manage tags
+            <Button className="h-11 flex-1 sm:h-10 sm:flex-none" onClick={openCreate} disabled={!accountId} title={blockedReason}>
+              <Plus /> Add customer
             </Button>
             <Button
               variant="outline"
+              className="h-11 flex-1 sm:h-10 sm:flex-none"
               onClick={() => setShowImport(true)}
               disabled={!accountId}
               title={blockedReason}
             >
-              <FileUp className="mr-2 h-4 w-4" /> Import CSV
+              <FileUp /> Import
             </Button>
-            <Button onClick={openCreate} disabled={!accountId} title={blockedReason}>
-              <Plus className="mr-2 h-4 w-4" /> Add Contact
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-11 w-11 sm:h-10 sm:w-auto sm:px-4"
+              onClick={() => setShowManageTags(true)}
+              disabled={!accountId}
+              title={blockedReason ?? "Manage tags"}
+            >
+              <Tag /> <span className="sr-only sm:not-sr-only">Manage tags</span>
             </Button>
           </>
         }
       />
 
+      <SavedGroups accountId={accountId} />
+
       <InsightBanner insight={insight} />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>All contacts</CardTitle>
-          <CardDescription>
-            {total > 0 ? `${total.toLocaleString()} contact${total === 1 ? "" : "s"}` : "Your contact list"}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+      <Card variant="minimal">
+        <CardContent className="p-0">
           {showEmptyState ? (
             <EmptyState
               icon={Users}
-              title="No contacts yet"
-              description="Add your first contact or import an existing list from CSV."
+              title="No customers yet"
+              description="Add your first customer or import an existing list from CSV."
               action={
                 <>
                   <Button onClick={openCreate}>
-                    <Plus className="mr-2 h-4 w-4" /> Add Contact
+                    <Plus /> Add customer
                   </Button>
                   <Button variant="outline" onClick={() => setShowImport(true)}>
                     <FileUp className="mr-2 h-4 w-4" /> Import CSV
@@ -761,8 +761,8 @@ export default function ContactsPage() {
                       </div>
                     )
                   )}
-                <div className="flex flex-col gap-2 lg:flex-row">
-                  <div className="relative min-w-0 flex-1">
+                <div className="grid grid-cols-2 gap-2 lg:flex lg:flex-row">
+                  <div className="relative col-span-2 min-w-0 flex-1">
                     <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
                       placeholder="Search by name or phone…"
@@ -855,7 +855,7 @@ export default function ContactsPage() {
                       // icon above it doesn't line up left-edge to left-edge
                       // while stacked; back to the button's normal px-4 once
                       // it's a standalone control in the row layout at lg.
-                      className="shrink-0 justify-start px-3 lg:justify-center lg:px-4"
+                      className="col-span-2 shrink-0 justify-start px-3 lg:justify-center lg:px-4"
                       onClick={() => {
                         if (selected.size > 0) setBulkTagTarget("selected")
                         else if (hasFilters) setBulkTagTarget("filtered")

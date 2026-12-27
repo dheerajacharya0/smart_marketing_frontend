@@ -22,6 +22,8 @@ export interface Conversation {
   name: string
   lastMessage: string
   lastMessageAt: Date
+  /** Who wrote last; null from a payload that doesn't say. */
+  lastMessageDirection: "inbound" | "outbound" | null
   unreadCount: number
   assigneeId: string | null
   assigneeName: string | null
@@ -45,6 +47,7 @@ export interface RawConversation {
   contactName?: string | null
   lastMessagePreview?: string | null
   lastMessageAt?: string | null
+  lastMessageDirection?: "inbound" | "outbound" | null
   unreadCount?: number | null
   assigneeId?: string | null
   assigneeName?: string | null
@@ -79,6 +82,7 @@ function mapConversation(raw: RawConversation): Conversation {
     // A row with no timestamp sorts to the bottom rather than becoming an
     // Invalid Date that breaks every comparison it touches.
     lastMessageAt: raw.lastMessageAt ? new Date(raw.lastMessageAt) : new Date(0),
+    lastMessageDirection: raw.lastMessageDirection ?? null,
     unreadCount: raw.unreadCount || 0,
     assigneeId: raw.assigneeId ?? null,
     assigneeName: raw.assigneeName ?? null,

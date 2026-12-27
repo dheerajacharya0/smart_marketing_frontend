@@ -5,41 +5,10 @@ import Link from "next/link"
 import { getErrorMessage } from "@/lib/errors"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import {
-  Send,
-  Paperclip,
-  FileText,
-  Loader2,
-  LayoutGrid,
-  Image as ImageIcon,
-  Film,
-  Music,
-  List,
-  MousePointerClick,
-  Clock,
-  FileUp,
-  MessagesSquare,
-  ArrowLeft,
-  PlugZap,
-} from "lucide-react"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+import { ArrowLeft, Bot, FileUp, LayoutTemplate, Loader2, MessagesSquare, PlugZap, Send, X } from "lucide-react"
 import {
   ApiError,
   sendWhatsappMessage,
-  sendWhatsappTemplate,
   sendWhatsappMedia,
   sendWhatsappInteractive,
   listWhatsappTemplates,
@@ -50,19 +19,20 @@ import {
 } from "@/services/api"
 import { checkMediaFile, supportedMediaSummary } from "@/lib/media-upload"
 import { useQueryClient } from "@tanstack/react-query"
-import { useRazorpayConnection, useSessionWindow, queryKeys } from "@/hooks/use-queries"
+import { useAiAutoReply, useRazorpayConnection, useSessionWindow, queryKeys } from "@/hooks/use-queries"
 import { AttachmentDialog, type AttachmentType } from "@/components/chat/attachment-dialog"
 import { InteractiveDialog, type InteractiveKind } from "@/components/chat/interactive-dialog"
 import { MessageBubble, DaySeparator, groupMessages } from "@/components/chat/message-bubble"
 import { EmojiPicker } from "@/components/chat/emoji-picker"
 import { EmptyState } from "@/components/empty-state"
 import { LoadFailed } from "@/components/load-failed"
-import { ConversationMeta } from "@/components/chat/conversation-meta"
-import { NotesPanel } from "@/components/chat/notes-panel"
+import { AnsweringBar } from "@/components/chat/answering-bar"
+import { ComposerMenu } from "@/components/chat/composer-menu"
+import { CustomerPanel } from "@/components/chat/customer-panel"
+import { ReplyRing } from "@/components/chat/reply-ring"
+import { TemplateDialog } from "@/components/chat/template-dialog"
 import { CallButton } from "@/components/calls/call-button"
 import { Explain } from "@/components/explain"
-import { ConversationChargeNote } from "@/components/cost-estimate"
-import { TemplateMessagePreview } from "@/components/template-message-preview"
 import { NoApprovedTemplates } from "@/components/no-approved-templates"
 import { toast } from "react-hot-toast"
 import { handleFacebookError } from "@/services/facebook-error-handler"
@@ -70,30 +40,21 @@ import { publishConversationUpdate, useWhatsappConversations } from "@/hooks/use
 import { useChatMessages, type ConversationMessage } from "@/hooks/use-chat-messages"
 import { useFlowHandoffs } from "@/hooks/use-flow-handoffs"
 import { AiPausedBanner } from "@/components/chat/ai-paused-banner"
-import { AiTagsNote } from "@/components/chat/ai-tags-note"
 import { AI_HANDOFF_PAUSE_MS, aiPausedUntil, handoffSummaryFor } from "@/lib/ai-auto-reply"
-import { Badge } from "@/components/ui/badge"
-import { X, Bot, StickyNote, IndianRupee } from "lucide-react"
 import { PaymentRequestDialog, type PaymentRequestInput } from "@/components/chat/payment-request-dialog"
-import { PaymentLinksStrip } from "@/components/chat/payment-links-strip"
 import { ReplySuggestions } from "@/components/chat/reply-suggestions"
 import { ChatThreadSkeleton } from "@/components/chat/chat-thread-skeleton"
 import { useStickToBottom } from "@/hooks/use-stick-to-bottom"
 import { firstPlaceholder, toComposerText } from "@/lib/reply-draft"
 import { showsPaymentLinks } from "@/lib/payment-links"
 import { createPaymentLink } from "@/services/api"
-import type { TemplateHeaderMedia } from "@/services/api"
-import {
-  EMPTY_TEMPLATE_INPUTS,
-  buildDirectSendComponents,
-  fitTemplateInputs,
-  previewValues,
-  templateInputProblems,
-  templateSpec,
-  type TemplateInputValues,
-} from "@/lib/template-spec"
-import { TemplateInputsFields } from "@/components/whatsapp/template-inputs"
-import { TemplateHeaderMediaField } from "@/components/template-header-media-field"
+import { useAccountRole } from "@/hooks/use-account-role"
+import { useTeamMembers } from "@/hooks/use-team-members"
+import { formatTimeLeft } from "@/lib/briefing"
+import { formatDateTimeShort } from "@/lib/format-date"
+import { replyWindow } from "@/lib/reply-window"
+import { cn } from "@/lib/utils"
+import { whoAnswers } from "@/lib/who-answers"
 
 export default function ChatDetailPage({ params }: { params: Promise<{ chatId: string }> }) {
   const { chatId } = React.use(params)
@@ -110,7 +71,7 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
     retry: retryConversations,
   } = useWhatsappConversations()
   const conversation = conversations.find((c) => c.id === chatId)
-  const [showNotes, setShowNotes] = useState(false)
+  const [showCustomer, setShowCustomer] = useState(false)
 
   // Known labels across the account feed the label autocomplete.
   const knownLabels = useMemo(() => {
@@ -155,18 +116,7 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
   const [templates, setTemplates] = useState<WhatsappTemplate[]>([])
   const [templatesLoaded, setTemplatesLoaded] = useState(false)
   const approvedTemplates = useMemo(() => templates.filter((t) => t.status === "APPROVED"), [templates])
-  const [selectedTemplate, setSelectedTemplate] = useState("")
-  const [templateInputs, setTemplateInputs] = useState<TemplateInputValues>(EMPTY_TEMPLATE_INPUTS)
-  const [templateHeaderMedia, setTemplateHeaderMedia] = useState<TemplateHeaderMedia | undefined>(undefined)
-  const [isSendingTemplate, setIsSendingTemplate] = useState(false)
-
-  const selectedTemplateObj = approvedTemplates.find((t) => t.name === selectedTemplate)
-  // Header variable, body variables (numbered or named), URL buttons and a
-  // media header: everything the template takes. See lib/template-spec.ts.
-  const templateSpecForSend = useMemo(() => templateSpec(selectedTemplateObj), [selectedTemplateObj])
-  const templateProblem = selectedTemplateObj
-    ? (templateInputProblems(templateSpecForSend, templateInputs, templateHeaderMedia)[0] ?? null)
-    : null
+  const [templateOpen, setTemplateOpen] = useState(false)
 
   const [attachmentType, setAttachmentType] = useState<AttachmentType | null>(null)
   // A file dropped onto the thread. Opens the attachment dialog pre-filled
@@ -193,22 +143,20 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
   // disable a composer that may well be legal.
   const windowClosed = sessionWindow?.open === false
 
-  // Re-render once a minute so the countdown below actually counts down; the
-  // window closes on a wall clock, not on any event we receive.
+  // Re-render once a minute: the reply time runs down, and the AI steps in or
+  // out with the business hours, on a wall clock, not on any event we receive.
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    if (!sessionWindow?.open || !sessionWindow.expiresAt) return
     const id = setInterval(() => setNow(Date.now()), 60_000)
     return () => clearInterval(id)
-  }, [sessionWindow?.open, sessionWindow?.expiresAt])
+  }, [])
 
   const aiPausedTill = aiPausedUntil(
     [conversation?.aiHandoffAt, isAiHandoff ? handoff?.at : null],
     now,
     aiResumedAt[chatId],
   )
-  // `now` only ticks while the session window counts down, so wake once when
-  // the pause runs out or the banner would outlive it.
+  // Wake exactly when the pause runs out, not up to a minute later.
   const aiPausedTillMs = aiPausedTill?.getTime()
   useEffect(() => {
     if (aiPausedTillMs === undefined) return
@@ -217,15 +165,24 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
     return () => clearTimeout(id)
   }, [aiPausedTillMs])
 
-  /** "3h 12m" / "18m" left, or null once it has run out. */
-  const windowRemaining = (() => {
-    if (!sessionWindow?.open || !sessionWindow.expiresAt) return null
-    const ms = new Date(sessionWindow.expiresAt).getTime() - now
-    if (!Number.isFinite(ms) || ms <= 0) return null
-    const mins = Math.floor(ms / 60_000)
-    const hours = Math.floor(mins / 60)
-    return hours > 0 ? `${hours}h ${mins % 60}m` : `${mins}m`
-  })()
+  const replyLeft = sessionWindow?.open && sessionWindow.expiresAt ? replyWindow(new Date(sessionWindow.expiresAt).getTime(), now) : null
+
+  // Owners and admins can read the AI settings; an agent still sees who a
+  // chat belongs to, not whether the AI would step in.
+  const { can } = useAccountRole()
+  const { data: aiSettings } = useAiAutoReply(can("manager") ? context?.accountId : null, context?.phoneNumberId)
+  const { currentUserId } = useTeamMembers(context?.accountId ?? null)
+  const answering = conversation
+    ? whoAnswers({
+        ai: aiSettings,
+        aiPaused: aiPausedTill !== null,
+        assigneeId: conversation.assigneeId,
+        assigneeName: conversation.assigneeName,
+        currentUserId,
+        windowClosed,
+        now,
+      })
+    : null
 
   /** Re-read the window after a send that the backend rejected as out-of-window. */
   const invalidateSessionWindow = () => {
@@ -411,37 +368,6 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
     }
   }
 
-  const handleSendTemplate = async () => {
-    if (!selectedTemplate || !context || !conversation || !selectedTemplateObj) return
-    if (templateProblem) {
-      toast.error(templateProblem)
-      return
-    }
-
-    setIsSendingTemplate(true)
-    try {
-      await sendWhatsappTemplate({
-        accountId: context.accountId,
-        phoneNumberId: context.phoneNumberId,
-        to: conversation.contactWaId,
-        templateName: selectedTemplateObj.name,
-        languageCode: selectedTemplateObj.language ?? "en_US",
-        components: buildDirectSendComponents(templateSpecForSend, templateInputs, templateHeaderMedia),
-      })
-      toast.success("Template sent")
-      setSelectedTemplate("")
-      setTemplateInputs(EMPTY_TEMPLATE_INPUTS)
-      setTemplateHeaderMedia(undefined)
-      refetch()
-    } catch (err) {
-      if (!handleFacebookError(err)) {
-        toast.error(getErrorMessage(err) || "Failed to send template")
-      }
-    } finally {
-      setIsSendingTemplate(false)
-    }
-  }
-
   // Day sections, each split into runs by sender — see components/chat/message-bubble.tsx.
   const messageGroups = useMemo(() => groupMessages(messages), [messages])
 
@@ -544,76 +470,65 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
             </div>
           </div>
         )}
-      {/* Chat header */}
-      <div className="p-4 border-b bg-card space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex min-w-0 items-center gap-3">
-            {/* Back to the list — the list pane is hidden at this width. */}
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="lg:hidden"
-              aria-label="Back to conversations"
-              asChild
-            >
-              <Link href="/dashboard/chat">
-                <ArrowLeft className="h-4 w-4" />
-              </Link>
-            </Button>
-            <Avatar className="h-10 w-10 shrink-0 border border-whatsapp/20">
-              <AvatarFallback className="bg-whatsapp/10 text-whatsapp">
-                {(conversation?.name || "?").slice(-2).toUpperCase()}
-              </AvatarFallback>
-            </Avatar>
-            <div className="min-w-0">
-              <h2 className="truncate font-display font-semibold">
-                {conversation?.name || "Unknown contact"}
-              </h2>
-              <p className="truncate font-mono text-xs text-muted-foreground">
-                {conversation?.contactWaId ? `+${conversation.contactWaId}` : "WhatsApp"}
-              </p>
-            </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            {conversation?.contactWaId ? (
-              <CallButton
-                accountId={context.accountId}
-                phoneNumberId={context.phoneNumberId}
-                customerWaId={conversation.contactWaId}
-                customerName={conversation.name}
-                conversationId={chatId}
-              />
-            ) : null}
-            <Button
-              variant={showNotes ? "secondary" : "ghost"}
-              size="icon"
-              title="Internal notes: only your team sees these"
-              onClick={() => setShowNotes((v) => !v)}
-            >
-              <StickyNote className="h-5 w-5" />
-            </Button>
-            {/* No actions menu: internal notes was its only entry, and it sat
-                next to the notes button that does the same thing. No "view
-                contact" either — a conversation row carries the WhatsApp ID,
-                not the contact record id, so the link would have nowhere
-                real to go. */}
-          </div>
-        </div>
-        {conversation && (
-          <ConversationMeta
-            conversationId={chatId}
+      <header className="flex min-h-16 items-center gap-1 border-b border-border-subtle bg-card px-2 sm:px-3">
+        {/* Back to the list — the list pane is hidden at this width. */}
+        <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0 lg:hidden" aria-label="Back to conversations" asChild>
+          <Link href="/dashboard/chat">
+            <ArrowLeft className="h-5 w-5" />
+          </Link>
+        </Button>
+        <button
+          type="button"
+          onClick={() => setShowCustomer((v) => !v)}
+          disabled={!conversation}
+          aria-expanded={showCustomer}
+          className="focus-ring flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-md px-1 text-left lg:px-2"
+        >
+          <ReplyRing name={conversation?.name || "?"} left={replyLeft} />
+          <span className="min-w-0">
+            <span className="block truncate font-display font-semibold">{conversation?.name || "Unknown contact"}</span>
+            <span className={cn("block truncate text-sm tabular-nums", replyLeft?.urgent ? "font-medium text-warning" : "text-foreground-secondary")}>
+              {replyLeft
+                ? `${formatTimeLeft(replyLeft.leftMs)} left to reply`
+                : windowClosed
+                  ? "Reply time is over"
+                  : conversation?.contactWaId
+                    ? `+${conversation.contactWaId}`
+                    : "WhatsApp"}
+            </span>
+          </span>
+        </button>
+        {conversation?.contactWaId ? (
+          <CallButton
             accountId={context.accountId}
-            assigneeId={conversation.assigneeId}
-            assigneeName={conversation.assigneeName}
-            labels={conversation.labels}
-            knownLabels={knownLabels}
+            phoneNumberId={context.phoneNumberId}
+            customerWaId={conversation.contactWaId}
+            customerName={conversation.name}
+            conversationId={chatId}
           />
-        )}
-      </div>
+        ) : null}
+      </header>
 
-      {context && <AiTagsNote conversationId={chatId} accountId={context.accountId} />}
-
-      {aiPausedTill && context && (
+      {/* One notice at a time, the most pressing: a bot that gave up, then the
+          AI's handoff, then who is answering. */}
+      {handoff && !isAiHandoff ? (
+        <div className="flex items-start gap-3 border-b bg-warning-soft p-3 text-warning">
+          <Bot className="mt-0.5 h-5 w-5 shrink-0" />
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="text-sm font-medium">The chatbot &ldquo;{handoff.flowName}&rdquo; passed this chat to you.</p>
+            {Object.keys(handoff.variables).length > 0 && (
+              <p className="break-words text-sm text-foreground">
+                {Object.entries(handoff.variables)
+                  .map(([k, v]) => `${k}: ${v}`)
+                  .join(", ")}
+              </p>
+            )}
+          </div>
+          <Button variant="ghost" size="icon" className="-my-1 h-11 w-11 shrink-0" onClick={() => dismissHandoff(chatId)} aria-label="Dismiss">
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+      ) : aiPausedTill ? (
         <AiPausedBanner
           conversationId={chatId}
           accountId={context.accountId}
@@ -626,35 +541,14 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
             if (updated?.id) publishConversationUpdate(updated)
           }}
         />
-      )}
-
-      {/* Flow handoff banner. An AI handoff has its own banner above. */}
-      {handoff && !isAiHandoff && (
-        <div className="flex items-start gap-3 border-b bg-warning-soft p-3 text-warning">
-          <Bot className="h-5 w-5 shrink-0 mt-0.5" />
-          <div className="flex-1 space-y-1">
-            <p className="text-sm font-medium">
-              Handed off from bot "{handoff.flowName}". Needs a human. Assign it to an agent above.
-            </p>
-            {Object.keys(handoff.variables).length > 0 && (
-              <div className="flex flex-wrap gap-1">
-                {Object.entries(handoff.variables).map(([k, v]) => (
-                  <Badge key={k} variant="secondary" className="text-xs">
-                    {k}: {v}
-                  </Badge>
-                ))}
-              </div>
-            )}
-          </div>
-          <button
-            onClick={() => dismissHandoff(chatId)}
-            aria-label="Dismiss handoff banner"
-            className="shrink-0 hover:opacity-70"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
+      ) : answering ? (
+        <AnsweringBar
+          answering={answering}
+          conversationId={chatId}
+          accountId={context.accountId}
+          currentUserId={currentUserId}
+        />
+      ) : null}
 
       {/* Chat messages */}
       <div ref={thread.scrollRef} className="chat-thread flex-1 overflow-y-auto px-3 py-2 sm:px-4">
@@ -703,7 +597,7 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
             title="No messages yet"
             description={
               windowClosed
-                ? "This contact hasn\u2019t written recently, so start with an approved template below."
+                ? "This contact hasn\u2019t written recently, so start with an approved template."
                 : "Say hello \u2014 anything you send lands on their phone as a WhatsApp message."
             }
             hint="Outside the 24-hour reply window only approved templates can start a conversation."
@@ -731,223 +625,97 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
         <div className="h-2" />
         </div>
       </div>
-      {/* Message input */}
-      <div className="p-4 border-t bg-card space-y-2">
-        {windowClosed && (
-          <div className="flex items-start gap-2 rounded-md border border-warning/25 bg-warning-soft p-3 text-warning">
-            <Clock className="mt-0.5 h-4 w-4 shrink-0" />
-            <p className="text-sm">
-              <span className="font-medium">
-                The <Explain term="service-window">24-hour reply window</Explain> has closed.
-              </span>{" "}
-              {sessionWindow?.lastInboundAt
-                ? `${conversation?.name || "This contact"} last messaged you on ${new Date(
-                    sessionWindow.lastInboundAt
-                  ).toLocaleString()}. `
-                : ""}
-              WhatsApp only allows an approved template until they reply again.
-            </p>
-          </div>
-        )}
-        {windowRemaining && (
-          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Clock className="h-3 w-3" />
-            Free replies open for {windowRemaining}. After that, templates only.
+      {windowClosed ? (
+        <div className="space-y-3 border-t border-border-subtle bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <p className="text-sm text-foreground-secondary">
+            {sessionWindow?.lastInboundAt
+              ? `${conversation?.name || "This customer"} last wrote on ${formatDateTimeShort(sessionWindow.lastInboundAt)}. `
+              : ""}
+            The <Explain term="service-window">24-hour reply time</Explain> is over, so WhatsApp only takes an approved
+            template.
           </p>
-        )}
-        {/* Window closed and nothing approved: the composer is disabled, so say
-            how to get unstuck instead of leaving no way to reply at all. */}
-        {windowClosed && templatesLoaded && approvedTemplates.length === 0 && (
-          <NoApprovedTemplates templates={templates} returnTo={`/dashboard/chat/${chatId}`} />
-        )}
-        {/* Once Razorpay has ever been connected: otherwise every chat would
-            ask for a list that can only be empty. After a disconnect the
-            links sent before still show, without check or cancel. */}
-        {showsPaymentLinks(razorpay) && conversation?.contactWaId && (
-          <PaymentLinksStrip
-            accountId={context.accountId}
-            phoneNumberId={context.phoneNumberId}
-            contactWaId={conversation.contactWaId}
-            connected={paymentsReady}
-          />
-        )}
-        {approvedTemplates.length > 0 && (
-          <div className="space-y-2">
-            <div className="flex items-center space-x-2">
-              <Select
-                value={selectedTemplate}
-                onValueChange={(name) => {
-                  setSelectedTemplate(name)
-                  setTemplateInputs(
-                    fitTemplateInputs(templateSpec(approvedTemplates.find((t) => t.name === name)), {})
-                  )
-                  setTemplateHeaderMedia(undefined)
-                }}
-              >
-                <SelectTrigger className="flex-1">
-                  <SelectValue placeholder="Send a template (for outside the 24h window)" />
-                </SelectTrigger>
-                <SelectContent>
-                  {approvedTemplates.map((t) => (
-                    <SelectItem key={t.name} value={t.name}>
-                      {t.name} ({t.language})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="Send template"
-                onClick={handleSendTemplate}
-                disabled={
-                  !selectedTemplate ||
-                  isSendingTemplate ||
-                  !!templateProblem
-                }
-              >
-                <FileText className="h-5 w-5" />
-              </Button>
-            </div>
-            {selectedTemplateObj && (
-              <TemplateMessagePreview
-                template={selectedTemplateObj}
-                values={previewValues(templateSpecForSend, templateInputs)}
-              />
-            )}
-            {/* Deliberately not softened when the service window is open: that
-                window is free for free-form replies, not for templates. */}
-            {selectedTemplate && (
-              <ConversationChargeNote category={selectedTemplateObj?.category} />
-            )}
-            {selectedTemplateObj && templateSpecForSend.header.kind === "media" && (
-              <TemplateHeaderMediaField
-                format={templateSpecForSend.header.format}
-                value={templateHeaderMedia}
-                onChange={setTemplateHeaderMedia}
-                accountId={context?.accountId}
-                phoneNumberId={context?.phoneNumberId}
-              />
-            )}
-            {selectedTemplateObj && (
-              <TemplateInputsFields
-                spec={templateSpecForSend}
-                values={templateInputs}
-                onChange={setTemplateInputs}
-                // One known recipient: values are typed as they should arrive.
-                allowTokens={false}
-                idPrefix="chat-template"
-              />
-            )}
-          </div>
-        )}
-        {/* AI drafts are free-form text, so only while the window is open. */}
-        {!windowClosed && hasCustomerMessage && (
-          <ReplySuggestions
-            key={chatId}
-            accountId={context.accountId}
-            conversationId={chatId}
-            onPick={(text) => {
-              const draft = toComposerText(text)
-              setMessage(draft)
-              // Select the first [placeholder] so typing replaces it.
-              requestAnimationFrame(() => {
-                const input = messageInputRef.current
-                if (!input) return
-                input.focus()
-                const slot = firstPlaceholder(draft)
-                if (slot) input.setSelectionRange(slot.start, slot.end)
-              })
-            }}
-          />
-        )}
-        <div className="flex items-center gap-1 sm:gap-2">
-          <EmojiPicker onSelect={insertEmoji} disabled={windowClosed} />
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              {/* Media and interactive messages are free-form too — same window rule. */}
-              <Button variant="ghost" size="icon" title="Attach media" disabled={windowClosed}>
-                <Paperclip className="h-5 w-5" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              <DropdownMenuItem onClick={() => setAttachmentType("image")}>
-                <ImageIcon className="mr-2 h-4 w-4" /> Image
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setAttachmentType("video")}>
-                <Film className="mr-2 h-4 w-4" /> Video
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setAttachmentType("document")}>
-                <FileText className="mr-2 h-4 w-4" /> Document
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setAttachmentType("audio")}>
-                <Music className="mr-2 h-4 w-4" /> Audio
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" title="Interactive message" disabled={windowClosed}>
-                <LayoutGrid className="h-5 w-5" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              <DropdownMenuItem onClick={() => setInteractiveKind("buttons")}>
-                <MousePointerClick className="mr-2 h-4 w-4" /> Reply buttons
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setInteractiveKind("list")}>
-                <List className="mr-2 h-4 w-4" /> List message
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          {paymentsReady && (
-            <Button
-              variant="ghost"
-              size="icon"
-              title={
-                windowClosed
-                  ? "Payment links are free-form messages: they need the 24-hour window open"
-                  : "Request payment"
-              }
-              aria-label="Request payment"
-              disabled={windowClosed}
-              onClick={() => setPaymentOpen(true)}
-            >
-              <IndianRupee className="h-5 w-5" />
+          {templatesLoaded && approvedTemplates.length === 0 ? (
+            <NoApprovedTemplates templates={templates} returnTo={`/dashboard/chat/${chatId}`} />
+          ) : (
+            <Button className="h-12 w-full" disabled={!templatesLoaded} onClick={() => setTemplateOpen(true)}>
+              <LayoutTemplate /> Send a template
             </Button>
           )}
-          <Input
-            ref={messageInputRef}
-            placeholder={
-              windowClosed ? "Free-form replies are closed: send a template above" : "Type a message"
-            }
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            disabled={windowClosed}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault()
-                handleSendMessage()
-              }
-            }}
-            className="flex-1"
-          />
-          <Button
-            onClick={handleSendMessage}
-            disabled={!message.trim() || isSending || windowClosed}
-            size="icon"
-            aria-label="Send message"
-            className="shrink-0 bg-whatsapp text-white hover:bg-whatsapp-dark"
-          >
-            {isSending ? (
-              <Loader2 className="h-5 w-5 animate-spin" />
-            ) : (
-              <Send className="h-5 w-5" />
-            )}
-          </Button>
         </div>
-      </div>
+      ) : (
+        <div className="space-y-2 border-t border-border-subtle bg-card p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-3">
+          {/* Out of the way once you start writing your own. Hidden, not
+              removed: drafts already fetched used up a suggestion. */}
+          {hasCustomerMessage && (
+            <div className={message ? "hidden" : "px-1"}>
+              <ReplySuggestions
+                key={chatId}
+                accountId={context.accountId}
+                conversationId={chatId}
+                onPick={(text) => {
+                  const draft = toComposerText(text)
+                  setMessage(draft)
+                  // Select the first [placeholder] so typing replaces it.
+                  requestAnimationFrame(() => {
+                    const input = messageInputRef.current
+                    if (!input) return
+                    input.focus()
+                    const slot = firstPlaceholder(draft)
+                    if (slot) input.setSelectionRange(slot.start, slot.end)
+                  })
+                }}
+              />
+            </div>
+          )}
+          <div className="flex items-center gap-1">
+            <ComposerMenu
+              onAttach={setAttachmentType}
+              onInteractive={setInteractiveKind}
+              onTemplate={() => setTemplateOpen(true)}
+              onPayment={paymentsReady ? () => setPaymentOpen(true) : undefined}
+            />
+            {/* A phone's keyboard has its own emoji key. */}
+            <span className="hidden sm:block">
+              <EmojiPicker onSelect={insertEmoji} />
+            </span>
+            <Input
+              ref={messageInputRef}
+              placeholder="Message"
+              aria-label="Message"
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault()
+                  handleSendMessage()
+                }
+              }}
+              className="h-11 flex-1 rounded-full px-4"
+            />
+            <Button
+              onClick={handleSendMessage}
+              disabled={!message.trim() || isSending}
+              size="icon"
+              aria-label="Send message"
+              className="ml-1 h-11 w-11 shrink-0 rounded-full bg-whatsapp text-white hover:bg-whatsapp-dark"
+            >
+              {isSending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
+            </Button>
+          </div>
+        </div>
+      )}
 
+      {conversation && (
+        <TemplateDialog
+          open={templateOpen}
+          onOpenChange={setTemplateOpen}
+          templates={approvedTemplates}
+          accountId={context.accountId}
+          phoneNumberId={context.phoneNumberId}
+          to={conversation.contactWaId}
+          onSent={refetch}
+        />
+      )}
       {attachmentType && (
         <AttachmentDialog
           open={!!attachmentType}
@@ -982,8 +750,15 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
       )}
       </div>
 
-      {showNotes && conversation && (
-        <NotesPanel conversationId={chatId} accountId={context.accountId} onClose={() => setShowNotes(false)} />
+      {showCustomer && conversation && (
+        <CustomerPanel
+          conversation={conversation}
+          accountId={context.accountId}
+          phoneNumberId={context.phoneNumberId}
+          knownLabels={knownLabels}
+          payments={showsPaymentLinks(razorpay) ? { connected: paymentsReady } : null}
+          onClose={() => setShowCustomer(false)}
+        />
       )}
     </div>
   )

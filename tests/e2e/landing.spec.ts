@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test"
+import { compare, formatInr } from "../../lib/savings"
 
 /**
  * Public landing page (app/page.tsx). Runs against the frontend alone: the
@@ -90,8 +91,8 @@ test("calculator updates the comparison", async ({ page }) => {
   await page.getByRole("button", { name: "1,00,000", exact: true }).click()
   await expect(page.getByLabel("Monthly messages")).toHaveValue("1,00,000")
   await page.getByRole("radio", { name: "Utility" }).click()
-  // 1,00,000 utility messages at ₹0.115 — Converszio's total is Meta's bill alone.
-  await expect(page.getByText("₹11,500").first()).toBeVisible()
+  // Meta's bill plus the flat plan, no markup.
+  await expect(page.getByText(formatInr(compare(100_000, "utility").ours.total)).first()).toBeVisible()
 })
 
 test("hero signup hands the email to the signup form", async ({ page }) => {
@@ -106,8 +107,8 @@ test("hero signup hands the email to the signup form", async ({ page }) => {
 
 test("FAQ answers the markup question", async ({ page }) => {
   await gotoReady(page, "/#faq")
-  await page.getByText("If there's no markup, how does Converszio make money?").click()
-  await expect(page.getByText(/never a cut of your messages/)).toBeVisible()
+  await page.getByRole("button", { name: "If there's no markup, how does Converszio make money?" }).click()
+  await expect(page.getByRole("log").getByText(/We never take a cut of your messages/)).toBeVisible()
 })
 
 test("playground sends a campaign as the visitor's business", async ({ page }) => {

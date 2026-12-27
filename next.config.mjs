@@ -49,7 +49,12 @@ const nextConfig = {
   },
   async redirects() {
     // The pre-launch password page is gone; old links and bookmarks go to login.
-    return [{ source: "/early-access", destination: "/login", permanent: false }]
+    return [
+      { source: "/early-access", destination: "/login", permanent: false },
+      { source: "/admin", destination: "/admin/accounts", permanent: false },
+      // Never had pages of their own; one page covers a number's details and settings.
+      { source: "/dashboard/whatsapp/:id/:page(details|edit)", destination: "/dashboard/whatsapp/:id", permanent: false },
+    ]
   },
   async headers() {
     // Phase S #2 — security headers. CSP is **enforced**: anything a directive
