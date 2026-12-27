@@ -512,6 +512,35 @@ A section may be re-tagged `[Revamped]` only when all of these hold:
 
 ---
 
+## Where things live
+
+The menu has six sections, all read from `lib/nav.ts`: **Home, Inbox, Campaigns,
+AI assistant, Automate, Results**. A section's pages show as tabs on the page
+(`components/layout/section-tabs.tsx`). Setup and help sit behind the profile
+button, and on a phone behind **More** (`/dashboard/more`). Add a page to
+`lib/nav.ts` and it appears in all of these.
+
+- **AI assistant** (`/dashboard/ai`): answering customers, sorting chats with
+  tags, weekly summary. Automate holds only the user's own rules, chatbots,
+  follow-ups and forms.
+- **Chat**: the header has the customer, their reply time and call; the bottom has
+  **+**, the message box and send. Labels, assignee, notes, payments and history
+  open from the customer's name (`components/chat/customer-panel.tsx`). One notice
+  shows at a time. Past 24 hours the only action is **Send a template**.
+- **Who is answering** (`lib/who-answers.ts`): the AI stays out of assigned chats, so
+  **Take over** assigns the chat to you and **Hand back to AI** unassigns it.
+- **Customer thread** (`components/customer/customer-thread.tsx`): messages,
+  campaigns, follow-ups, payments and notes on one line.
+- **Detail pages**: `/dashboard/drips/[id]`, `/dashboard/flows/[id]`, and
+  `/dashboard/whatsapp/[accountId]?number=` for a number's health and settings.
+
+**Known gaps (backend):** a chat row doesn't say whether its last reply came from
+the AI, a person or a campaign, so Home can't split "AI handled / you handled".
+Chat labels and contact tags are still stored apart; they are shown together until
+they are merged.
+
+---
+
 ## 1. Sign up & log in **[Live] [Planned]**
 
 **What it does:** Email + password accounts. The token is stored and attached to
@@ -732,6 +761,13 @@ schedule-for-later. Live delivery tracking: sent / delivered / read / replied /
 failed / skipped, a read-rate and a funnel, plus a per-recipient table. Cancel a
 running or scheduled campaign anytime.
 
+**Page top:** `campaign-stage.tsx` shows the campaign sending now, or the last one
+finished, as threads from sent to replied, with account totals under it. Its ask
+box (`audience-ask.tsx`) hands a plain-words audience to the AI segment builder
+through `lib/audience-ask.ts`, which runs it once on arrival. The goals from
+`lib/campaign-starters.ts` are chips under the box. The list is
+`campaign-list.tsx`: rows, not a table, with sorting in a menu.
+
 **Business example:** For Diwali, Priya schedules a "20% off festive boxes"
 broadcast to her `premium` segment for 9am, then watches 240 of 250 deliver and
 180 get read.
@@ -760,8 +796,17 @@ broadcast to her `premium` segment for 9am, then watches 240 of 250 deliver and
 
 ## 8. Analytics dashboard **[Live] [Planned]**
 
-**What it does:** The landing page after login. Date-range picker drives
-everything. Shows headline stats (sent, delivered, read, replies, failed with
+**What it does:** The landing page after login. Opens with a **daily briefing**
+(`components/home/daily-briefing.tsx`): which customers are waiting for a reply,
+how long is left in WhatsApp's 24-hour window, what the AI noted on chats it
+handed over, and what campaigns and AI replies are doing. Its sentences come from
+fixed rules in `lib/briefing.ts` over live data, not from an AI model.
+
+Waiting customers are cleared one by one right there: reply, or skip. A skip is kept
+in the browser and ends when the customer writes again (`lib/cleared-chats.ts`).
+
+The numbers live on their own page, **Results** (`/dashboard/results`). A
+date-range picker drives them: headline stats (sent, delivered, read, replies, failed with
 rates), a campaign status breakdown, an **engagement funnel** (sent → delivered →
 read → replied), and a **messaging volume chart** (inbound vs outbound over
 time). Per-campaign detail pages add a delivery timeline chart.

@@ -16,6 +16,7 @@ import {
   QUEUED_STALE_MS,
   type MessageFailure,
 } from "@/lib/message-status"
+import { chatInitials } from "@/components/chat/reply-ring"
 import { cn } from "@/lib/utils"
 
 /**
@@ -74,8 +75,8 @@ export function MessageBubble({
       {!isOut &&
         (isLastOfGroup ? (
           <Avatar className="h-7 w-7 shrink-0">
-            <AvatarFallback className="bg-whatsapp/10 text-[10px] text-whatsapp">
-              {contactName.slice(-2).toUpperCase()}
+            <AvatarFallback className="bg-whatsapp/10 text-[10px] font-semibold text-foreground-secondary">
+              {chatInitials(contactName)}
             </AvatarFallback>
           </Avatar>
         ) : (

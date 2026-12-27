@@ -24,8 +24,7 @@ import {
   formatOptTimestamp,
   optedOutViaStop,
 } from "@/lib/contact-consent"
-import { ContactTimeline } from "./contact-timeline"
-import { ContactActivity } from "./contact-activity"
+import { CustomerThread } from "@/components/customer/customer-thread"
 import { ReachabilityCard } from "./reachability-card"
 
 /**
@@ -78,9 +77,9 @@ export default function ContactProfilePage({
       <div className="space-y-6">
         <BackLink />
         <Skeleton className="h-10 w-64" />
-        <div className="grid gap-6 md:grid-cols-3">
-          <Skeleton className="h-64 md:col-span-1" />
-          <Skeleton className="h-64 md:col-span-2" />
+        <div className="grid gap-6 lg:grid-cols-3">
+          <Skeleton className="h-64 lg:col-span-1" />
+          <Skeleton className="h-64 lg:col-span-2" />
         </div>
       </div>
     )
@@ -130,8 +129,8 @@ export default function ContactProfilePage({
         }
       />
 
-      <div className="grid gap-6 md:grid-cols-3">
-        <div className="space-y-6 md:col-span-1">
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="space-y-6 lg:col-span-1">
           <ReachabilityCard contact={person} accountId={accountId} />
 
           <Card>
@@ -242,13 +241,23 @@ export default function ContactProfilePage({
           </Card>
         </div>
 
-        <div className="md:col-span-2 space-y-6">
-          <ContactActivity contactId={contactId} accountId={accountId} />
-          <ContactTimeline
-            accountId={accountId}
-            conversationId={conversation?.id}
-            conversationsLoading={conversations.isLoading}
-          />
+        <div className="order-first space-y-6 lg:order-none lg:col-span-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>So far</CardTitle>
+              <CardDescription>Messages, campaigns, payments and notes, newest first.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {accountId && !conversations.isLoading && (
+                <CustomerThread
+                  accountId={accountId}
+                  contact={person}
+                  conversationId={conversation?.id}
+                  phoneNumberId={conversation?.phoneNumberId}
+                />
+              )}
+            </CardContent>
+          </Card>
         </div>
       </div>
     </div>
@@ -260,7 +269,7 @@ function BackLink() {
     <Button variant="ghost" size="sm" asChild className="-ml-2">
       <Link href="/dashboard/contacts">
         <ArrowLeft className="mr-2 h-4 w-4" />
-        Back to contacts
+        Back to customers
       </Link>
     </Button>
   )

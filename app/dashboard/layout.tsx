@@ -15,7 +15,8 @@ import { PendingInvitesBanner } from "@/components/team/pending-invites-banner"
 import { WabaPermissionBanner } from "@/components/waba-permission-banner"
 import { CommandPaletteProvider } from "@/components/command-palette"
 import { TopBar } from "@/components/layout/top-bar"
-import { MobileTabBar } from "@/components/layout/mobile-tab-bar"
+import { SectionTabs } from "@/components/layout/section-tabs"
+import { MobileTabBar, showsMobileTabBar } from "@/components/layout/mobile-tab-bar"
 import { AppBackground } from "@/components/ui/surface"
 import { AccessGate } from "@/components/access-gate"
 import { useActiveNumber, useNumberEpoch } from "@/hooks/use-active-number"
@@ -85,7 +86,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <UnifiedSidebar />
           <SidebarInset className="min-w-0 bg-transparent">
             <div className="flex h-full flex-col overflow-hidden">
-              <TopBar />
+              {/* An open chat has its own header and way back; a phone has no
+                  room for two. */}
+              <TopBar className={showsMobileTabBar(pathname) ? undefined : "hidden md:block"} />
+              <SectionTabs />
               {/* A flex column so a full-bleed child gets a definite height to
                   fill: a banner like PendingInvitesBanner takes what it needs
                   and the page takes the rest, instead of the page assuming the

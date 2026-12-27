@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState, type ComponentType } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
@@ -8,8 +8,6 @@ import { cn } from "@/lib/utils"
 import { logout, getUserDataFromCookie, type AuthUser } from "@/services/api"
 import { useAccountId } from "@/hooks/use-account-id"
 import { useAccountRole } from "@/hooks/use-account-role"
-import { canOpen } from "@/lib/access"
-import { isPlatformAdminOnlyRoute } from "@/lib/platform-admin"
 import { UserMenu } from "@/components/layout/user-menu"
 import {
   queryKeys,
@@ -17,7 +15,6 @@ import {
   useFacebookAccounts,
   useUnreadTotal,
   useWhatsappPhoneNumbers,
-  useIsPlatformAdmin,
 } from "@/hooks/use-queries"
 import { useNavPrefetch } from "@/hooks/use-nav-prefetch"
 import { useChatSocket } from "@/hooks/use-chat-socket"
@@ -38,106 +35,9 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useActiveNumber } from "@/hooks/use-active-number"
 import { unreadForNumber } from "@/lib/unread-by-number"
-import {
-  BarChart,
-  Bell,
-  BookUser,
-  Bot,
-  FileStack,
-  FileText,
-  Filter,
-  Home,
-  IndianRupee,
-  Plug,
-  Mails,
-  Link2,
-  Megaphone,
-  MessageSquare,
-  Phone,
-  Target,
-  Workflow,
-  ShieldCheck,
-} from "lucide-react"
-
-type BadgeKey = "unread" | "alerts" | "missedCalls"
-
-interface NavItem {
-  href: string
-  label: string
-  icon: ComponentType<{ className?: string }>
-  /** Exact match only — used for the dashboard root, which every route prefixes. */
-  exact?: boolean
-  badge?: BadgeKey
-  /** Shown in the collapsed rail's tooltip, under the label. */
-  hint?: string
-}
-
-interface NavGroup {
-  label: string
-  items: NavItem[]
-}
-
-/**
- * Navigation as data. The old markup repeated the same twenty-line block per
- * link, which made the rail impossible to restyle consistently — every change
- * had to be made seventeen times.
- */
-const NAV: NavGroup[] = [
-  {
-    label: "Workspace",
-    items: [
-      { href: "/dashboard", label: "Dashboard", icon: Home, exact: true, hint: "Delivery and engagement overview" },
-      { href: "/dashboard/chat", label: "Inbox", icon: MessageSquare, badge: "unread", hint: "Conversations with your customers" },
-      { href: "/dashboard/calls", label: "Calls", icon: Phone, badge: "missedCalls", hint: "WhatsApp calls and missed calls" },
-      { href: "/dashboard/contacts", label: "Contacts", icon: BookUser, hint: "Everyone you can message" },
-      { href: "/dashboard/segments", label: "Segments", icon: Filter, hint: "Saved audience filters" },
-      { href: "/dashboard/links", label: "Links", icon: Link2, hint: "Opt-in links and click tracking" },
-    ],
-  },
-  {
-    label: "Messaging",
-    items: [
-      { href: "/dashboard/campaigns", label: "Campaigns", icon: Megaphone, hint: "One-off broadcasts" },
-      { href: "/dashboard/templates", label: "Templates", icon: FileText, hint: "Approved messages you can broadcast" },
-      { href: "/dashboard/drips", label: "Drip sequences", icon: Mails, hint: "Scheduled follow-up journeys" },
-      { href: "/dashboard/automation", label: "Automation", icon: Bot, hint: "Rules that reply for you" },
-      // "Chatbot flows", not "Flows": WhatsApp Forms below are also flows in
-      // Meta's vocabulary, and two identically named items is the confusion
-      // this label exists to prevent.
-      { href: "/dashboard/flows", label: "Chatbot flows", icon: Workflow, hint: "Visual bot builder" },
-      { href: "/dashboard/whatsapp-flows", label: "WhatsApp Forms", icon: FileStack, hint: "Meta's in-chat forms" },
-    ],
-  },
-  {
-    label: "Insight",
-    items: [
-      { href: "/dashboard/revenue", label: "Revenue", icon: IndianRupee, hint: "What WhatsApp cost and what it brought back" },
-      { href: "/dashboard/ads", label: "Ads", icon: Target, hint: "Chats started from Click-to-WhatsApp ads" },
-      { href: "/dashboard/integrations", label: "Integrations", icon: Plug, hint: "Google Sheets and other connections" },
-      { href: "/dashboard/api-usage", label: "API usage", icon: BarChart, hint: "Keys and endpoint metrics" },
-      { href: "/dashboard/notifications", label: "Notifications", icon: Bell, badge: "alerts", hint: "Number health and delivery alerts" },
-    ],
-  },
-  {
-    label: "Account",
-    items: [
-      { href: "/dashboard/whatsapp", label: "WhatsApp setup", icon: MessageSquare, hint: "Numbers, templates, onboarding" },
-      // Platform admins only (role = 'admin'): the admin pages live
-      // outside the dashboard and were reachable only by typing the URL.
-      { href: "/admin/accounts", label: "Admin", icon: ShieldCheck, hint: "Accounts, number recovery, support tickets" },
-    ],
-  },
-  {
-    label: "Help",
-    items: [
-      // Glossary lives inside this page now (Getting started guide card) —
-      // deep links to /dashboard/glossary#term still work, it's just not a
-      // separate nav row. Support, Profile and Settings moved to the avatar
-      // menu in the footer: all three are "about you", not a workflow.
-      { href: "/dashboard/docs", label: "Documentation", icon: FileText, hint: "Guides, FAQ, and the glossary" },
-    ],
-  },
-]
+import { MessageSquare } from "lucide-react"
+import { useNavVisibility } from "@/hooks/use-nav-visibility"
+import { NAV_SECTIONS, sectionFor, type NavBadge, type NavSection } from "@/lib/nav"
 
 function NavCount({ value, collapsed }: { value: number; collapsed: boolean }) {
   if (value <= 0) return null
@@ -172,8 +72,7 @@ export default function UnifiedSidebar() {
   // Unread health alerts, from the same cache entry the notifications page
   // reads — the badge used to be a hardcoded 3 that never moved.
   const { accountId } = useAccountId()
-  const { role, can } = useAccountRole()
-  const { isPlatformAdmin } = useIsPlatformAdmin()
+  const { can } = useAccountRole()
   const { data: alerts } = useAlerts(accountId, can("manager"))
   const alertCount = (alerts ?? []).filter((a) => !a.acknowledged).length
 
@@ -230,7 +129,7 @@ export default function UnifiedSidebar() {
     ),
   )
 
-  const counts: Record<BadgeKey, number> = {
+  const counts: Record<NavBadge, number> = {
     unread: unreadMessages,
     alerts: alertCount,
     missedCalls: missedCalls ?? 0,
@@ -241,16 +140,8 @@ export default function UnifiedSidebar() {
   // waiting on data after the page mounts.
   const prefetchNav = useNavPrefetch(accountId)
 
-  // Hide what this role can't open. Nothing is hidden until the role is
-  // known, so an owner — the usual case — never watches items pop in.
-  // Revenue is additionally platform-admin-only while mid-build
-  // (role = 'admin', via useIsPlatformAdmin) — see lib/platform-admin.ts.
-  const visible = (item: NavItem) =>
-    (!role || canOpen(role, item.href)) &&
-    (!isPlatformAdminOnlyRoute(item.href) || isPlatformAdmin)
-
-  const isActive = (item: NavItem) =>
-    item.exact ? pathname === item.href : pathname === item.href || pathname?.startsWith(`${item.href}/`)
+  const visible = useNavVisibility()
+  const current = sectionFor(pathname ?? "")
 
   const handleSignOut = async () => {
     await logout()
@@ -262,9 +153,14 @@ export default function UnifiedSidebar() {
     setOpenMobile(false)
   }, [pathname, setOpenMobile])
 
-  const renderItem = (item: NavItem) => {
-    const active = isActive(item)
-    const count = item.badge ? counts[item.badge] : 0
+  const renderItem = (section: NavSection) => {
+    // An agent can't open Rules, so Automate starts at the first page they can.
+    const page = section.pages.find((p) => visible(p.href))
+    if (!page) return null
+    const active = current?.id === section.id
+    const badges = section.pages.filter((p) => p.badge && visible(p.href))
+    const count = badges.reduce((n, p) => n + (p.badge ? counts[p.badge] : 0), 0)
+    const item = { href: page.href, label: section.label, icon: section.icon, hint: page.hint, badge: badges.length > 0 }
 
     const link = (
       <Link
@@ -276,7 +172,7 @@ export default function UnifiedSidebar() {
       >
         <item.icon
           className={cn(
-            "h-[18px] w-[18px] shrink-0 transition-colors duration-fast ease-out-soft",
+            "h-5 w-5 shrink-0 transition-colors duration-fast ease-out-soft",
             active ? "text-sidebar-primary" : "text-sidebar-muted-foreground",
           )}
         />
@@ -290,7 +186,7 @@ export default function UnifiedSidebar() {
         asChild
         isActive={active}
         className={cn(
-          "sidebar-item h-9 px-2.5 text-sm font-normal text-sidebar-foreground/90",
+          "sidebar-item h-11 px-2.5 text-[0.9375rem] font-normal text-sidebar-foreground/90",
           "data-[active=true]:bg-transparent",
           active && "active",
           collapsed && "justify-center px-0",
@@ -352,24 +248,13 @@ export default function UnifiedSidebar() {
       <SidebarContent className="px-2">
         <div className="h-full overflow-y-auto custom-scrollbar">
           <div className={cn("space-y-5 pb-4", collapsed && "space-y-3")}>
-            {NAV.filter((group) => group.items.some(visible)).map((group) => (
-              <div key={group.label}>
-                {collapsed ? (
-                  <div className="section-divider" />
-                ) : (
-                  <p className="px-2.5 pb-1.5 text-[11px] font-medium uppercase tracking-label text-sidebar-muted-foreground/80">
-                    {group.label}
-                  </p>
-                )}
-                <SidebarMenu className="gap-0.5">{group.items.filter(visible).map(renderItem)}</SidebarMenu>
-              </div>
-            ))}
+            <SidebarMenu className="gap-1">{NAV_SECTIONS.map(renderItem)}</SidebarMenu>
           </div>
         </div>
       </SidebarContent>
 
       <SidebarFooter className="border-t border-sidebar-border/60 p-2">
-        <UserMenu user={user} onSignOut={handleSignOut} collapsed={collapsed} />
+        <UserMenu user={user} onSignOut={handleSignOut} collapsed={collapsed} alertCount={alertCount} />
       </SidebarFooter>
     </Sidebar>
   )

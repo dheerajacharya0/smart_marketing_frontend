@@ -62,13 +62,11 @@ export function AiTagsCard({ accountId, phoneNumberId, numberLabel }: Props) {
     <CardHeader>
       <CardTitle className="flex items-center gap-2 text-base">
         <Tags className="h-4 w-4 text-primary" aria-hidden />
-        AI tags{numberLabel ? ` · ${numberLabel}` : ""}
+        Sorts chats with tags{numberLabel ? ` · ${numberLabel}` : ""}
       </CardTitle>
       <CardDescription>
-        AI reads what customers write and adds the tags from your list that fit, like{" "}
-        <span className="font-medium">complaint</span> or <span className="font-medium">ready-to-buy</span>. A tag
-        can start an automation rule or a drip with the &ldquo;Tag added&rdquo; trigger. The AI only adds tags,
-        never removes them, and tags every chat, even one a person is handling.
+        Reads what customers write and adds the tags from your list that fit, in every chat. It never removes one.
+        A new tag can start a rule or a follow-up.
       </CardDescription>
     </CardHeader>
   )

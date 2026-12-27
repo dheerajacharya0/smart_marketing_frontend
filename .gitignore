@@ -35,3 +35,6 @@ playwright-report/
 
 # Local-only verification harness (app/dev-phone-check) — never ships
 app/dev-phone-check/
+
+# Claude Code personal settings (machine-specific paths)
+.claude/settings.local.json

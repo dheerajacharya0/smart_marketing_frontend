@@ -31,9 +31,12 @@ export const DEFAULT_RANGE = () => presetRange(30, "Last 30 days")
 export function DateRangePicker({
   range,
   onChange,
+  onStage = false,
 }: {
   range: AnalyticsRange
   onChange: (range: AnalyticsRange) => void
+  /** On a `.stage`, where the ordinary outline would sit as a grey patch. */
+  onStage?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [customDraft, setCustomDraft] = useState<DateRange | undefined>()
@@ -59,7 +62,7 @@ export function DateRangePicker({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm">
+        <Button variant={onStage ? "stage-outline" : "outline"} size="sm" className={onStage ? "h-11 sm:h-10" : undefined}>
           <CalendarIcon className="mr-2 h-4 w-4" />
           {range.label}
           <ChevronDown className="ml-2 h-3.5 w-3.5" />

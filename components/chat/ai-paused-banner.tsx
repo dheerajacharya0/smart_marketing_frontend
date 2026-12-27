@@ -48,12 +48,11 @@ export function AiPausedBanner({
   })
 
   return (
-    <div className="flex flex-wrap items-center gap-3 border-b bg-warning-soft p-3 text-warning">
-      <Bot className="h-5 w-5 shrink-0" />
-      <div className="min-w-0 flex-1 text-sm">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b bg-warning-soft p-3 text-foreground">
+      <Bot className="h-5 w-5 shrink-0 self-start text-warning" />
+      <div className="min-w-0 flex-1 basis-56 text-sm">
         <p>
-          <span className="font-medium">AI auto-reply handed this chat to your team.</span>{" "}
-          It won&apos;t reply here until {until}.
+          <span className="font-medium">AI passed this chat to you.</span> It stays quiet here until {until}.
         </p>
         {summary && (
           <p className="mt-1 break-words text-foreground" data-testid="ai-handoff-summary">
@@ -61,8 +60,8 @@ export function AiPausedBanner({
           </p>
         )}
       </div>
-      <Button size="sm" variant="outline" className="h-8 shrink-0" onClick={resume} disabled={resuming}>
-        {resuming ? "Resuming…" : "Resume AI"}
+      <Button size="sm" variant="outline" className="ml-8 h-11 shrink-0 sm:ml-0 sm:h-10" onClick={resume} disabled={resuming}>
+        {resuming ? "Handing back…" : "Hand back to AI"}
       </Button>
     </div>
   )

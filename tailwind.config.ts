@@ -164,6 +164,11 @@ const config = {
           dark: "hsl(var(--whatsapp-dark))",
         },
         facebook: "hsl(var(--facebook))",
+        // The rich top surface of a main screen: see `.stage` in globals.css
+        stage: {
+          paper: "hsl(var(--stage-paper))",
+          ink: "hsl(var(--stage-ink))",
+        },
         tick: {
           queued: "hsl(var(--tick-queued))",
           sent: "hsl(var(--tick-sent))",

@@ -3,7 +3,7 @@
 import { Suspense } from "react"
 import { useSearchParams } from "next/navigation"
 import { useAccountId } from "@/hooks/use-account-id"
-import { getSegmentStarter } from "@/lib/segment-starters"
+import { getSegmentStarter, readNoReplyStarter } from "@/lib/segment-starters"
 import { SegmentBuilder } from "../segment-builder"
 import { BroadcastLoader } from "@/components/broadcast-loader"
 
@@ -20,7 +20,9 @@ function NewSegmentContent() {
   // `?starter=<id>` pre-fills from the starter library. An unknown id resolves
   // to undefined and falls through to a blank builder rather than erroring —
   // a stale bookmark shouldn't be a dead end.
-  const starter = getSegmentStarter(useSearchParams().get("starter"))
+  const params = useSearchParams()
+  const campaignId = params.get("readNoReply")
+  const starter = campaignId ? readNoReplyStarter(campaignId) : getSegmentStarter(params.get("starter"))
 
   if (!resolved) return <Spinner />
 

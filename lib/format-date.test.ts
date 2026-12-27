@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { NO_DATE, formatDate, formatDateTime, formatTime } from "@/lib/format-date"
+import { NO_DATE, formatDate, formatDateTime, formatTime, formatDateTimeShort } from "@/lib/format-date"
 
 const ISO = "2026-09-17T12:54:59.000Z"
 
@@ -48,5 +48,14 @@ describe("format-date", () => {
       expect(withTime).toContain(part)
     }
     expect(withTime.length).toBeGreaterThan(dateOnly.length)
+  })
+})
+
+describe("formatDateTimeShort", () => {
+  it("shows the year only when it is not this one", () => {
+    const year = new Date().getFullYear()
+    expect(formatDateTimeShort(new Date(year, 5, 9, 12, 54).toISOString())).not.toContain(String(year))
+    expect(formatDateTimeShort(new Date(year - 1, 5, 9, 12, 54).toISOString())).toContain(String(year - 1))
+    expect(formatDateTimeShort(null)).toBe("-")
   })
 })

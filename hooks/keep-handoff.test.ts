@@ -10,6 +10,7 @@ const row = (aiHandoffAt: string | null, aiHandoffSummary: string | null = null)
   name: "91",
   lastMessage: "",
   lastMessageAt: new Date(0),
+  lastMessageDirection: null,
   unreadCount: 0,
   assigneeId: null,
   assigneeName: null,

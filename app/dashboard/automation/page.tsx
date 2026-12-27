@@ -77,9 +77,6 @@ import { forActiveNumber } from "@/lib/active-number-scope"
 import { RuleActionsEditor } from "./rule-actions-editor"
 import { RuleConditionsEditor } from "./rule-conditions-editor"
 import { RuleTriggerEditor } from "./rule-trigger-editor"
-import { AiAutoReplyCard } from "@/components/automation/ai-auto-reply-card"
-import { AiTagsCard } from "@/components/automation/ai-tags-card"
-import { AiWeeklySummaryCard } from "@/components/automation/ai-weekly-summary-card"
 
 interface RuleForm {
   phoneNumberId: string
@@ -122,8 +119,6 @@ export default function AutomationRulesPage() {
     [numbersQuery.data],
   )
   const numbersFailed = numbersQuery.isError && !numbersQuery.data
-  // AI auto-reply is set per number: the one being worked on.
-  const aiNumber = phoneNumbers.find((n) => n.phoneNumberId === activePhoneNumberId) ?? phoneNumbers[0]
   const [templates, setTemplates] = useState<WhatsappTemplate[]>([])
   // Every status, for the "in review / rejected" note; null until loaded.
   const [allTemplates, setAllTemplates] = useState<WhatsappTemplate[] | null>(null)
@@ -473,7 +468,7 @@ export default function AutomationRulesPage() {
     <Dialog open={showForm} onOpenChange={(open) => (open ? openCreateForm() : resetForm())}>
       <div className="space-y-6">
         <PageHeader
-          title="Automation"
+          title="Rules"
           description={
             <>
               When something happens, do something: auto-replies, tags,{" "}
@@ -656,29 +651,9 @@ export default function AutomationRulesPage() {
 
       <AutomationPickerNote current="automation" />
 
-      {accountId && aiNumber && (
-        <AiAutoReplyCard
-          key={aiNumber.phoneNumberId}
-          accountId={accountId}
-          phoneNumberId={aiNumber.phoneNumberId}
-          numberLabel={phoneNumbers.length > 1 ? aiNumber.displayPhoneNumber || aiNumber.verifiedName || undefined : undefined}
-        />
-      )}
-
-      {accountId && aiNumber && (
-        <AiTagsCard
-          key={`tags-${aiNumber.phoneNumberId}`}
-          accountId={accountId}
-          phoneNumberId={aiNumber.phoneNumberId}
-          numberLabel={phoneNumbers.length > 1 ? aiNumber.displayPhoneNumber || aiNumber.verifiedName || undefined : undefined}
-        />
-      )}
-
-      {accountId && aiNumber && <AiWeeklySummaryCard accountId={accountId} />}
-
       <Card>
         <CardHeader>
-          <CardTitle>Rules</CardTitle>
+          <CardTitle>Your rules</CardTitle>
           <CardDescription>Checked in priority order. The first match wins.</CardDescription>
         </CardHeader>
         <CardContent>

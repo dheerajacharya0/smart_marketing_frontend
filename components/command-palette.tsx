@@ -48,12 +48,14 @@ interface PaletteEntry {
 }
 
 const NAVIGATE: PaletteEntry[] = [
-  { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard, keywords: "home overview stats" },
+  { label: "Home", href: "/dashboard", icon: LayoutDashboard, keywords: "dashboard today briefing" },
   { label: "Team inbox", href: "/dashboard/chat", icon: MessageSquare, keywords: "conversations replies chat messages" },
   { label: "Calls", href: "/dashboard/calls", icon: Phone, keywords: "phone voice missed call back ring" },
-  { label: "Contacts", href: "/dashboard/contacts", icon: Users, keywords: "people customers crm list" },
+  { label: "Customers", href: "/dashboard/contacts", icon: Users, keywords: "contacts people crm list" },
   { label: "Segments", href: "/dashboard/segments", icon: Users, keywords: "audience filter group" },
   { label: "Campaigns", href: "/dashboard/campaigns", icon: Megaphone, keywords: "broadcast blast send bulk" },
+  { label: "AI assistant", href: "/dashboard/ai", icon: Bot, keywords: "auto reply knowledge tags weekly summary robot" },
+  { label: "Results", href: "/dashboard/results", icon: BarChart3, keywords: "analytics performance stats cost spend funnel" },
   { label: "Automation", href: "/dashboard/automation", icon: Workflow, keywords: "rules triggers auto reply" },
   { label: "Drip sequences", href: "/dashboard/drips", icon: Timer, keywords: "journey followup nurture" },
   { label: "Chatbot flows", href: "/dashboard/flows", icon: Bot, keywords: "bot builder canvas" },

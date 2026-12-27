@@ -1,12 +1,11 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Skeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/empty-state"
 import { LoadFailed } from "@/components/load-failed"
@@ -18,12 +17,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Search, Plus, UserCircle, MessagesSquare, PlugZap, SearchX, CheckCheck, UserCheck, UserMinus } from "lucide-react"
+import { Search, Plus, MessagesSquare, PlugZap, SearchX, CheckCheck, UserCheck, UserMinus } from "lucide-react"
 import { useQueryClient } from "@tanstack/react-query"
 import toast from "react-hot-toast"
 import {
   publishConversationUpdate,
   useWhatsappConversations,
+  type Conversation,
 } from "@/hooks/use-whatsapp-conversations"
 import { queryKeys } from "@/hooks/use-queries"
 import { SwipeableRow } from "@/components/swipeable-row"
@@ -35,8 +35,10 @@ import {
 import { getErrorMessage } from "@/lib/errors"
 import { useFlowHandoffs } from "@/hooks/use-flow-handoffs"
 import { useTeamMembers } from "@/hooks/use-team-members"
-import { Badge } from "@/components/ui/badge"
-import { displayLabel, initials } from "@/lib/team-display"
+import { ReplyRing } from "@/components/chat/reply-ring"
+import { formatTimeLeft } from "@/lib/briefing"
+import { replyWindow, windowEndOfRow } from "@/lib/reply-window"
+import { displayLabel } from "@/lib/team-display"
 import { cn } from "@/lib/utils"
 import type { ConversationFilters } from "@/services/api"
 
@@ -62,6 +64,12 @@ export function ChatSidebar() {
   const { hasHandoff } = useFlowHandoffs(context?.accountId ?? null)
   const { assignees, currentUserId } = useTeamMembers(context?.accountId ?? null)
   const queryClient = useQueryClient()
+  // The rings run down while the list stays open.
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 60_000)
+    return () => clearInterval(id)
+  }, [])
   const accountId = context?.accountId ?? null
 
   // Swipe actions on a phone: the two things done to a thread from the list
@@ -136,19 +144,26 @@ export function ChatSidebar() {
     <div className="flex h-full w-full flex-col border-r border-border-subtle bg-card lg:w-80 xl:w-96">
       {/* Search + filters */}
       <div className="space-y-2 border-b border-border-subtle p-3">
-        <div className="relative">
+        <div className="flex items-center gap-2">
+        <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder="Search conversations"
-            className="pl-9"
+            className="h-11 pl-9 sm:h-10"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             autoComplete="off"
           />
         </div>
+          <Button size="icon" className="h-11 w-11 shrink-0 sm:h-10 sm:w-10" asChild>
+            <Link href="/dashboard/chat/new" aria-label="New conversation" title="New conversation">
+              <Plus className="h-5 w-5" />
+            </Link>
+          </Button>
+        </div>
         <div className="grid grid-cols-2 gap-2">
           <Select value={assignmentValue} onValueChange={setAssignment}>
-            <SelectTrigger className="h-8 text-xs">
+            <SelectTrigger className="h-11 text-sm sm:h-9" aria-label="Whose chats">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -166,7 +181,7 @@ export function ChatSidebar() {
             </SelectContent>
           </Select>
           <Select value={filters.label ?? ALL} onValueChange={setLabelFilter}>
-            <SelectTrigger className="h-8 text-xs">
+            <SelectTrigger className="h-11 text-sm sm:h-9" aria-label="Label">
               <SelectValue placeholder="Label" />
             </SelectTrigger>
             <SelectContent>
@@ -254,7 +269,7 @@ export function ChatSidebar() {
                     href={`/dashboard/chat/${chat.id}`}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "relative flex items-start gap-3 rounded-lg p-3 transition-colors duration-fast ease-out-soft",
+                      "relative flex items-center gap-3 rounded-lg p-3 transition-colors duration-fast ease-out-soft",
                       active ? "bg-sidebar-accent" : "hover:bg-accent/60",
                     )}
                   >
@@ -266,11 +281,7 @@ export function ChatSidebar() {
                         className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-primary"
                       />
                     )}
-                    <Avatar className="mt-0.5 h-10 w-10 shrink-0 border border-whatsapp/20">
-                      <AvatarFallback className="bg-whatsapp/10 text-xs text-whatsapp">
-                        {chat.name.substring(0, 2).toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
+                    <ReplyRing name={chat.name} left={replyWindow(windowEndOfRow(chat), now)} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline justify-between gap-2">
                         <h3
@@ -281,7 +292,7 @@ export function ChatSidebar() {
                         >
                           {chat.name}
                         </h3>
-                        <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                        <span className="shrink-0 text-xs tabular-nums text-foreground-secondary">
                           {formatLastSeen(chat.lastMessageAt)}
                         </span>
                       </div>
@@ -289,7 +300,7 @@ export function ChatSidebar() {
                         <p
                           className={cn(
                             "truncate text-sm",
-                            chat.unreadCount > 0 ? "text-foreground" : "text-muted-foreground",
+                            chat.unreadCount > 0 ? "text-foreground" : "text-foreground-secondary",
                           )}
                         >
                           {chat.lastMessage}
@@ -300,30 +311,7 @@ export function ChatSidebar() {
                           </span>
                         )}
                       </div>
-                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                        {hasHandoff(chat.id) && (
-                          <Badge className="bg-warning-soft px-1.5 text-[10px] text-warning hover:bg-warning-soft">
-                            needs attention
-                          </Badge>
-                        )}
-                        {chat.assigneeId ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-                            <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-primary/15 text-[9px] font-medium text-primary">
-                              {initials(chat.assigneeName || "?")}
-                            </span>
-                            {chat.assigneeName}
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-                            <UserCircle className="h-3.5 w-3.5" /> Unassigned
-                          </span>
-                        )}
-                        {chat.labels.map((label) => (
-                          <Badge key={label} variant="outline" className="px-1.5 py-0 text-[10px]">
-                            {displayLabel(label)}
-                          </Badge>
-                        ))}
-                      </div>
+                      <RowNote handoff={hasHandoff(chat.id)} chat={chat} currentUserId={currentUserId} now={now} />
                     </div>
                   </Link>
                 </SwipeableRow>
@@ -361,15 +349,32 @@ export function ChatSidebar() {
         </div>
       </ScrollArea>
 
-      {/* Footer */}
-      <div className="border-t border-border-subtle p-3">
-        <Button variant="outline" className="w-full" asChild>
-          <Link href="/dashboard/chat/new">
-            <Plus className="mr-2 h-4 w-4" />
-            New conversation
-          </Link>
-        </Button>
-      </div>
     </div>
   )
+}
+
+/** The one thing worth knowing about a chat before opening it, or nothing. */
+function RowNote({
+  chat,
+  handoff,
+  currentUserId,
+  now,
+}: {
+  chat: Conversation
+  handoff: boolean
+  currentUserId: string | null
+  now: number
+}) {
+  const left = replyWindow(windowEndOfRow(chat), now)
+  if (handoff) return <p className="mt-0.5 truncate text-xs font-medium text-warning">Needs a person</p>
+  if (left?.urgent) {
+    return <p className="mt-0.5 truncate text-xs font-medium text-warning">{formatTimeLeft(left.leftMs)} left to reply</p>
+  }
+  const parts = [
+    chat.assigneeId ? (chat.assigneeId === currentUserId ? "With you" : `With ${chat.assigneeName ?? "a teammate"}`) : null,
+    ...chat.labels.slice(0, 2).map(displayLabel),
+    chat.labels.length > 2 ? `+${chat.labels.length - 2}` : null,
+  ].filter(Boolean)
+  if (parts.length === 0) return null
+  return <p className="mt-0.5 truncate text-xs text-foreground-secondary">{parts.join(", ")}</p>
 }

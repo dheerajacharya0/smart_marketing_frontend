@@ -1,10 +1,11 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Loader2, Sparkles, Undo2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { takeAudienceAsk } from "@/lib/audience-ask"
 import { getErrorMessage } from "@/lib/errors"
 import { draftSegmentWithAi, type SegmentDraft, type SegmentRules } from "@/services/api"
 
@@ -37,12 +38,12 @@ export function AiSegmentPrompt({
   const text = prompt.trim()
   const tooLong = prompt.length > MAX_AI_PROMPT_CHARS
 
-  const run = async () => {
-    if (busy || text.length < 3 || tooLong) return
+  const run = async (ask = text) => {
+    if (busy || ask.length < 3 || ask.length > MAX_AI_PROMPT_CHARS) return
     setBusy(true)
     setError(null)
     try {
-      const draft = await draftSegmentWithAi(accountId, text)
+      const draft = await draftSegmentWithAi(accountId, ask)
       setResult(draft)
       if (draft.rules) onApply(draft.rules, draft.name)
     } catch (err) {
@@ -52,6 +53,16 @@ export function AiSegmentPrompt({
       setBusy(false)
     }
   }
+
+  // Already asked on the campaigns page: answer it on arrival.
+  useEffect(() => {
+    const asked = takeAudienceAsk()
+    if (!asked) return
+    setPrompt(asked)
+    void run(asked)
+    // Once, on arrival: the ask is cleared as it is read.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   return (
     <div className="space-y-2 rounded-lg border border-border-subtle bg-surface-2/60 p-3">
@@ -73,7 +84,7 @@ export function AiSegmentPrompt({
         disabled={busy}
       />
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" size="sm" onClick={run} disabled={busy || text.length < 3 || tooLong}>
+        <Button type="button" size="sm" onClick={() => void run()} disabled={busy || text.length < 3 || tooLong}>
           {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
           Fill the rules
         </Button>

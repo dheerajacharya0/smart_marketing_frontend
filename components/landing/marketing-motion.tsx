@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react"
 import { Megaphone } from "lucide-react"
+import { StreamPicture } from "@/components/stream-picture"
+import { streamStages } from "@/lib/campaign-stage"
 import { cn } from "@/lib/utils"
 import { useInView } from "@/components/landing/effects"
 
@@ -22,9 +24,16 @@ const FUNNEL = [
   { label: "Replied", value: 408 },
 ]
 
+const STAGES = streamStages({
+  sentCount: FUNNEL[0].value,
+  deliveredCount: FUNNEL[1].value,
+  readCount: FUNNEL[2].value,
+  repliedCount: FUNNEL[3].value,
+})
+
 /**
- * Campaign card whose funnel counts up row by row the first time it scrolls
- * into view: Sent → Delivered → Read → Replied.
+ * Campaign card whose threads fall away and numbers count up the first time it
+ * scrolls into view: Sent, Delivered, Read, Replied.
  */
 export function CampaignFunnel({ className }: { className?: string }) {
   const { ref, shown } = useInView<HTMLDivElement>()
@@ -48,13 +57,12 @@ export function CampaignFunnel({ className }: { className?: string }) {
     return () => cancelAnimationFrame(raf)
   }, [shown])
 
-  const total = FUNNEL[0].value
   return (
     <div
       ref={ref}
       aria-hidden="true"
       className={cn(
-        "lp-chip w-56 rounded-2xl border border-lp-line bg-lp-elev p-4 text-xs shadow-[0_18px_40px_-16px_rgba(13,15,20,0.35)]",
+        "lp-chip w-64 rounded-2xl border border-lp-line bg-lp-elev p-4 text-xs shadow-[0_18px_40px_-16px_rgba(13,15,20,0.35)]",
         className,
       )}
     >
@@ -71,27 +79,21 @@ export function CampaignFunnel({ className }: { className?: string }) {
           <span className="relative size-2 rounded-full bg-teal-500" />
         </span>
       </div>
-      <div className="mt-3.5 space-y-2.5">
+      {/* The same threads the product draws from a real campaign. */}
+      {shown && (
+        <div className="-mx-4 mt-2 [--stream-1:theme(colors.teal.500)] [--stream-2:theme(colors.sky.500)] [--stream-3:theme(colors.blue.600)]">
+          <StreamPicture stages={STAGES} className="h-24" />
+        </div>
+      )}
+      <div className="-mx-2 mt-2 grid grid-cols-4 text-center">
         {FUNNEL.map((row, i) => {
-          // Each row starts a beat after the one above it.
+          // Each number starts a beat after the one before it.
           const p = Math.max(0, Math.min(1, (progress - i * 0.18) / 0.46))
           const eased = 1 - Math.pow(1 - p, 3)
-          const share = row.value / total
           return (
             <div key={row.label}>
-              <div className="flex justify-between text-lp-muted">
-                <span>{row.label}</span>
-                <span className="font-lcd font-bold tabular-nums text-lp-fg">{grouped.format(Math.round(row.value * eased))}</span>
-              </div>
-              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-lp-line">
-                <span
-                  className={cn(
-                    "block h-full origin-left rounded-full",
-                    i === FUNNEL.length - 1 ? "bg-gradient-to-r from-teal-500 to-teal-400" : "bg-gradient-to-r from-blue-600 to-blue-400",
-                  )}
-                  style={{ transform: `scaleX(${share * eased})` }}
-                />
-              </div>
+              <p className="font-lcd font-bold tabular-nums text-lp-fg">{grouped.format(Math.round(row.value * eased))}</p>
+              <p className="text-[0.65rem] text-lp-muted">{row.label}</p>
             </div>
           )
         })}

@@ -30,7 +30,7 @@ const show = (onResumed = vi.fn(), summary?: string | null) => {
 describe("AiPausedBanner", () => {
   it("says the AI handed the chat over", () => {
     show()
-    expect(screen.getByText(/AI auto-reply handed this chat to your team/)).toBeTruthy()
+    expect(screen.getByText(/AI passed this chat to you/)).toBeTruthy()
     expect(screen.queryByTestId("ai-handoff-summary")).toBeNull()
   })
 
@@ -45,7 +45,7 @@ describe("AiPausedBanner", () => {
     api.resumeAiAutoReply.mockResolvedValue({ id: "c1", aiHandoffAt: null })
     const onResumed = show()
 
-    fireEvent.click(screen.getByRole("button", { name: "Resume AI" }))
+    fireEvent.click(screen.getByRole("button", { name: "Hand back to AI" }))
 
     await waitFor(() => expect(onResumed).toHaveBeenCalled())
     expect(api.resumeAiAutoReply).toHaveBeenCalledWith("c1", "acc-1")
@@ -56,10 +56,10 @@ describe("AiPausedBanner", () => {
     api.resumeAiAutoReply.mockRejectedValue(new Error("Conversation not found"))
     const onResumed = show()
 
-    fireEvent.click(screen.getByRole("button", { name: "Resume AI" }))
+    fireEvent.click(screen.getByRole("button", { name: "Hand back to AI" }))
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Conversation not found"))
     expect(onResumed).not.toHaveBeenCalled()
-    expect((screen.getByRole("button", { name: "Resume AI" }) as HTMLButtonElement).disabled).toBe(false)
+    expect((screen.getByRole("button", { name: "Hand back to AI" }) as HTMLButtonElement).disabled).toBe(false)
   })
 })

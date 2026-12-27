@@ -8,7 +8,7 @@ import { timeAgo } from "@/lib/ai-tags"
 const SHOWN = 3
 
 /**
- * "AI tagged: complaint · 2 min ago" under the chat header, so the team can
+ * "AI tagged: complaint · 2 min ago" under the customer's tags, so the team can
  * see why a "tag added" automation ran. Nothing when the AI hasn't tagged
  * this chat, and nothing on an error (an older backend has no such route).
  */
@@ -19,7 +19,7 @@ export function AiTagsNote({ conversationId, accountId }: { conversationId: stri
   const more = data.length - shown.length
   return (
     <p
-      className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 border-b px-4 py-1.5 text-xs text-muted-foreground"
+      className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm text-foreground-secondary"
       data-testid="ai-tags-note"
     >
       <Tags className="h-3.5 w-3.5 shrink-0" aria-hidden />

@@ -27,7 +27,7 @@ afterEach(cleanup)
 describe("NotesPanel", () => {
   it("says it couldn't load, not that there are no notes", async () => {
     api.getConversationNotes.mockRejectedValue(new Error("network down"))
-    render(<NotesPanel conversationId="c1" accountId="a1" onClose={() => {}} />)
+    render(<NotesPanel conversationId="c1" accountId="a1" />)
 
     expect(await screen.findByText("network down")).toBeTruthy()
     expect(screen.queryByText(/No notes yet/)).toBeNull()
@@ -35,7 +35,7 @@ describe("NotesPanel", () => {
 
   it("retries into the notes", async () => {
     api.getConversationNotes.mockRejectedValueOnce(new Error("network down")).mockResolvedValue([NOTE])
-    render(<NotesPanel conversationId="c1" accountId="a1" onClose={() => {}} />)
+    render(<NotesPanel conversationId="c1" accountId="a1" />)
 
     fireEvent.click(await screen.findByRole("button", { name: "Try again" }))
     expect(await screen.findByText("Asked for a refund")).toBeTruthy()
@@ -43,18 +43,18 @@ describe("NotesPanel", () => {
 
   it("still says 'No notes yet' when there are none", async () => {
     api.getConversationNotes.mockResolvedValue([])
-    render(<NotesPanel conversationId="c1" accountId="a1" onClose={() => {}} />)
+    render(<NotesPanel conversationId="c1" accountId="a1" />)
 
     expect(await screen.findByText(/No notes yet/)).toBeTruthy()
   })
 
   it("drops the previous conversation's notes when switching, even if the new read fails", async () => {
     api.getConversationNotes.mockResolvedValueOnce([NOTE])
-    const { rerender } = render(<NotesPanel conversationId="c1" accountId="a1" onClose={() => {}} />)
+    const { rerender } = render(<NotesPanel conversationId="c1" accountId="a1" />)
     await screen.findByText("Asked for a refund")
 
     api.getConversationNotes.mockRejectedValueOnce(new Error("network down"))
-    rerender(<NotesPanel conversationId="c2" accountId="a1" onClose={() => {}} />)
+    rerender(<NotesPanel conversationId="c2" accountId="a1" />)
 
     expect(await screen.findByText("network down")).toBeTruthy()
     expect(screen.queryByText("Asked for a refund")).toBeNull()
