@@ -1,4 +1,4 @@
-﻿"use client"
+"use client"
 
 import { useCallback, useState } from "react"
 import { getErrorMessage } from "@/lib/errors"
@@ -6,8 +6,7 @@ import { toastActionError } from "@/lib/plan-limit-toast"
 import { forActiveNumber } from "@/lib/active-number-scope"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { Bot, Loader2, Pencil, Plus, Trash2, Users } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { Bot, Pencil, Plus, Trash2, Users } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/page-header"
 import { Explain } from "@/components/explain"
@@ -16,20 +15,12 @@ import { useActiveNumber } from "@/hooks/use-active-number"
 import { LoadFailed } from "@/components/load-failed"
 import { AutomationPickerNote } from "@/components/automation-picker-note"
 import { FlowStarterLibrary } from "./flow-starter-library"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { EmptyState } from "@/components/empty-state"
+import { BandFigures, ConfirmDelete, RowMenu } from "@/components/open-list"
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
+import { ChatScene } from "./chat-scene"
 import { toast } from "react-hot-toast"
 import {
   updateFlow,
@@ -50,13 +41,14 @@ export default function FlowsPage() {
   } = useActiveNumber()
   const { data, isLoading, error, refetch } = useFlows(context?.accountId)
   const flows: Flow[] = forActiveNumber(Array.isArray(data) ? data : [], context?.phoneNumberId)
-  const loadError = error ? getErrorMessage(error, "Failed to load flows") : null
+  const loadError = error ? getErrorMessage(error, "Couldn't load your chatbots") : null
   // The entitlement cap is account-wide, but the list above is filtered to
   // the selected number — without this, an account that splits active flows
   // across its numbers never sees the real total until a create is blocked.
   const { data: usage } = useEntitlementUsage(context?.accountId)
   const journeyLimit = usage?.limits.chatbotJourneys ?? null
   const journeysUsed = usage?.usage.chatbotJourneys ?? null
+  const [deleting, setDeleting] = useState<Flow | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
 
 
@@ -71,7 +63,7 @@ export default function FlowsPage() {
       await updateFlow(flow.id, { accountId: context.accountId, isActive: next })
       fetchFlows()
     } catch (err) {
-      toastActionError(err, "Failed to update flow")
+      toastActionError(err, "Failed to update this chatbot")
     } finally {
       setBusyId(null)
     }
@@ -82,195 +74,137 @@ export default function FlowsPage() {
     setBusyId(flow.id)
     try {
       await deleteFlow(flow.id, context.accountId)
-      toast.success("Flow deleted")
+      toast.success("Chatbot deleted")
       fetchFlows()
     } catch (err) {
-      toast.error(getErrorMessage(err) || "Failed to delete flow")
+      toast.error(getErrorMessage(err) || "Failed to delete this chatbot")
     } finally {
       setBusyId(null)
     }
   }
 
-  const triggerLabel = (flow: Flow) =>
-    flow.triggerMatchType === "any"
-      ? "Any message"
-      : `${flow.triggerMatchType === "exact" ? "Exact" : "Contains"}: ${(flow.triggerKeywords || []).join(", ")}`
-
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       <PageHeader
         title="Chatbots"
         description={
           <>
-            Keyword-triggered <Explain term="flow">bots</Explain> that walk contacts through
-            messages, buttons and questions.
+            A customer writes, the <Explain term="flow">chatbot</Explain> answers, asks and offers buttons, and passes
+            them to your team when it should.
           </>
         }
         actions={
-          <Button onClick={() => router.push("/dashboard/flows/new")} disabled={!context}>
-            <Plus className="mr-2 h-4 w-4" /> New chatbot
+          <Button className="h-11" onClick={() => router.push("/dashboard/flows/new")} disabled={!context}>
+            <Plus /> New chatbot
           </Button>
         }
-      />
+      >
+        {journeyLimit != null && journeysUsed != null && (
+          <BandFigures figures={[{ value: journeysUsed, label: `switched on across your numbers, of ${journeyLimit} on your plan` }]} />
+        )}
+      </PageHeader>
 
-      <AutomationPickerNote current="flow" />
+      {isLoading || contextPending ? (
+        <div aria-busy aria-label="Loading chatbots" className="grid gap-x-8 gap-y-10 lg:grid-cols-2">
+          <Skeleton className="h-80 w-full rounded-xl" />
+          <Skeleton className="h-80 w-full rounded-xl" />
+        </div>
+      ) : !context && contextError ? (
+        // Not "no number": the lookup failed. Chatbots already running keep
+        // answering either way.
+        <LoadFailed message="Couldn't load your WhatsApp number." onRetry={() => void retryContext()} />
+      ) : loadError ? (
+        // Distinct from the empty state below: a chatbot that failed to load
+        // is still running for the customers already in it.
+        <LoadFailed message={loadError} onRetry={() => void refetch()} />
+      ) : !context ? (
+        <EmptyState
+          plain
+          icon={Bot}
+          title="No registered WhatsApp number yet"
+          description="Finish the WhatsApp setup before building a chatbot."
+          action={
+            <Button asChild>
+              <Link href="/dashboard/whatsapp">Go to WhatsApp setup</Link>
+            </Button>
+          }
+        />
+      ) : flows.length === 0 ? (
+        <EmptyState
+          icon={Bot}
+          title="No chatbots yet"
+          description="A word from the customer starts it. Then it sends messages, shows buttons, asks questions and can hand over to a person, without you touching the inbox."
+          action={
+            <Button onClick={() => router.push("/dashboard/flows/new")}>
+              <Plus /> New chatbot
+            </Button>
+          }
+        />
+      ) : (
+        <section aria-label="Your chatbots">
+          <ul className="grid gap-x-8 gap-y-10 lg:grid-cols-2">
+            {flows.map((flow) => (
+              <li key={flow.id} className="flex min-w-0 flex-col">
+                <div className="mb-3 flex items-start gap-3">
+                  <div className="min-w-0 flex-1 pt-1.5">
+                    <h2 className="break-words text-xl leading-snug">
+                      <Link href={`/dashboard/flows/${flow.id}`} className="focus-ring rounded-sm underline-offset-4 hover:underline">
+                        {flow.name}
+                      </Link>
+                    </h2>
+                    {flow.description && <p className="mt-0.5 text-sm text-foreground-secondary">{flow.description}</p>}
+                    {flows.length > 1 && <p className="mt-0.5 text-xs text-foreground-secondary">Priority {flow.priority}</p>}
+                  </div>
+                  <label className="flex h-11 shrink-0 items-center gap-2.5 text-sm text-foreground-secondary">
+                    <span className="max-sm:sr-only">{flow.isActive ? "On" : "Off"}</span>
+                    <Switch
+                      checked={flow.isActive}
+                      disabled={busyId === flow.id}
+                      aria-label={`${flow.name} is on`}
+                      onCheckedChange={(v) => handleToggleActive(flow, v)}
+                    />
+                  </label>
+                  <RowMenu label={`Actions for ${flow.name}`} busy={busyId === flow.id}>
+                    <DropdownMenuItem asChild>
+                      <Link href={`/dashboard/flows/${flow.id}/sessions`}>
+                        <Users /> See who talked to it
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link href={`/dashboard/flows/${flow.id}/edit`}>
+                        <Pencil /> Edit
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setDeleting(flow)}>
+                      <Trash2 /> Delete
+                    </DropdownMenuItem>
+                  </RowMenu>
+                </div>
+                <div className="flex-1">
+                  <ChatScene flow={flow} />
+                </div>
+              </li>
+            ))}
+          </ul>
+          {flows.length > 1 && (
+            <p className="mt-6 text-sm text-foreground-secondary">
+              If a message could start more than one, the lowest priority number wins. Chatbots go before rules.
+            </p>
+          )}
+        </section>
+      )}
 
       <FlowStarterLibrary disabled={!context} />
 
-      <Card>
-        <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
-          <div>
-            <CardTitle>Your chatbots</CardTitle>
-            <CardDescription>
-              Lower priority number runs first when several chatbots could start; chatbots go
-              before rules.
-            </CardDescription>
-          </div>
-          {journeyLimit != null && journeysUsed != null && (
-            <span className="shrink-0 whitespace-nowrap text-sm text-muted-foreground">
-              {journeysUsed} of {journeyLimit} active account-wide
-            </span>
-          )}
-        </CardHeader>
-        <CardContent>
-          {!isLoading && context && flows.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12">
-              <div className="rounded-full bg-accent p-3 mb-3">
-                <Bot className="h-6 w-6 text-accent-foreground" />
-              </div>
-              <h3 className="text-lg font-medium">No chatbots yet</h3>
-              <p className="text-sm text-muted-foreground mt-1 mb-4 max-w-md text-center">
-                A keyword starts the chatbot, then it sends messages, shows buttons,
-                asks questions and can hand off to a human, all without you touching the inbox.
-              </p>
-              <Button onClick={() => router.push("/dashboard/flows/new")}>
-                <Plus className="mr-2 h-4 w-4" /> New chatbot
-              </Button>
-            </div>
-          ) : (
-            <div className="rounded-md border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Trigger</TableHead>
-                    <TableHead>Active</TableHead>
-                    <TableHead>Priority</TableHead>
-                    <TableHead>Nodes</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {isLoading || contextPending ? (
-                    <TableRow>
-                      <TableCell colSpan={6} className="h-24 text-center">
-                        <Loader2 className="h-6 w-6 animate-spin mx-auto text-primary" />
-                      </TableCell>
-                    </TableRow>
-                  ) : !context && contextError ? (
-                    // Not "no number": the lookup failed. Flows already
-                    // running keep answering either way.
-                    <TableRow>
-                      <TableCell colSpan={6} className="p-0">
-                        <LoadFailed
-                          message="Couldn't load your WhatsApp number."
-                          onRetry={() => void retryContext()}
-                        />
-                      </TableCell>
-                    </TableRow>
-                  ) : loadError ? (
-                    // Distinct from the empty row below: a flow that failed to
-                    // load is still running for the contacts already in it.
-                    <TableRow>
-                      <TableCell colSpan={6} className="h-24 text-center">
-                        <p className="text-sm text-muted-foreground">{loadError}</p>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="mt-2"
-                          onClick={() => refetch()}
-                        >
-                          Try again
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ) : !context ? (
-                    <TableRow>
-                      <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
-                        No registered WhatsApp number yet. Finish the WhatsApp setup flow first.
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    flows.map((flow) => (
-                      <TableRow key={flow.id}>
-                        <TableCell className="font-medium">
-                          <Link href={`/dashboard/flows/${flow.id}`} className="underline-offset-4 hover:underline">
-                            {flow.name}
-                          </Link>
-                          {flow.description && (
-                            <p className="text-xs text-muted-foreground truncate max-w-56">{flow.description}</p>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="outline">{triggerLabel(flow)}</Badge>
-                        </TableCell>
-                        <TableCell>
-                          <Switch
-                            checked={flow.isActive}
-                            disabled={busyId === flow.id}
-                            onCheckedChange={(v) => handleToggleActive(flow, v)}
-                          />
-                        </TableCell>
-                        <TableCell>{flow.priority}</TableCell>
-                        <TableCell>{flow.definition?.nodes?.length ?? 0}</TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex justify-end gap-1">
-                            <Button variant="ghost" size="sm" title="Sessions" asChild>
-                              <Link href={`/dashboard/flows/${flow.id}/sessions`}>
-                                <Users className="h-3.5 w-3.5" />
-                              </Link>
-                            </Button>
-                            <Button variant="ghost" size="sm" title="Edit" asChild>
-                              <Link href={`/dashboard/flows/${flow.id}/edit`}>
-                                <Pencil className="h-3.5 w-3.5" />
-                              </Link>
-                            </Button>
-                            <AlertDialog>
-                              <AlertDialogTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  title="Delete"
-                                  disabled={busyId === flow.id}
-                                  className="text-destructive hover:text-destructive"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </Button>
-                              </AlertDialogTrigger>
-                              <AlertDialogContent>
-                                <AlertDialogHeader>
-                                  <AlertDialogTitle>Delete "{flow.name}"?</AlertDialogTitle>
-                                  <AlertDialogDescription>
-                                    Active sessions stop immediately. This can't be undone.
-                                  </AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                  <AlertDialogAction onClick={() => handleDelete(flow)}>Delete</AlertDialogAction>
-                                </AlertDialogFooter>
-                              </AlertDialogContent>
-                            </AlertDialog>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <AutomationPickerNote current="flow" />
+
+      <ConfirmDelete
+        title={deleting && `Delete "${deleting.name}"?`}
+        description="Anyone talking to it now stops right away. This can't be undone."
+        onConfirm={() => deleting && handleDelete(deleting)}
+        onClose={() => setDeleting(null)}
+      />
     </div>
   )
 }

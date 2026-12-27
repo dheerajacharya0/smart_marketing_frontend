@@ -213,7 +213,9 @@ A quiet pairing: headings have a voice, body copy stays neutral. The landing pag
 
 ## Layout
 
-A sidebar and top bar frame the dashboard; the sidebar becomes a drawer on phones. `/dashboard/chat` is full-bleed with its own scroll regions.
+**The frame.** The sidebar, top bar and page title are one deep surface (`--frame`, taken from the palette). Content sits on a light sheet that rises from it with rounded corners. `PageHeader` draws the title band (`.page-band`); figures or a picture that belong to the title go in its `children`. Anything placed on the deep surface goes inside `.on-stage`, which remaps the ordinary tokens to light on deep.
+
+The sidebar becomes a drawer on phones. `/dashboard/chat` is full-bleed with its own scroll regions.
 
 Page padding steps from 16px to 24px to 32px at `md` and `lg` (`responsive-container`). Sections sit 20 to 24px apart. Card grids fill with a 300px minimum (`card-grid`) or 240px (`card-grid-sm`).
 
@@ -236,7 +238,7 @@ Depth is tone plus a hairline plus a soft shadow, never a heavier fill. Shadows 
 
 **The Glow Means State Rule.** `--glow-primary` marks something live, active or selected. It is never decoration.
 
-**The One Stage Rule.** A main screen may open with one `.stage`: a deep surface in the palette's own main hue with white text and nothing drawn behind it. It holds the page title, the main action and the one thing that matters now, never tables or forms. On screens with wide color (P3) the hue gets richer by itself.
+**The One Stage Rule.** Every screen opens with one title band, and it is the only `.stage` on the screen: a deep surface in the palette's own main hue with white text and nothing drawn behind it. It holds the page title, the main action and the one thing that matters now, never tables or forms. On screens with wide color (P3) the hue gets richer by itself.
 
 **The Blur Is Extra Rule.** Only the glass and float tiers blur, and they fall back to an opaque fill under reduced transparency. No layout may depend on blur.
 
@@ -272,7 +274,7 @@ One family with eight variants; the choice of variant creates hierarchy. `defaul
 
 ### Navigation
 
-The active item is lit, not filled: a light tint, medium weight and a 3px glowing marker on the left edge. A section's pages are always listed under it by name; never hide a feature behind a section title alone. One name per feature everywhere: Rules, Chatbots, Drip follow-ups, Forms.
+The page you are on is a solid pill in the sheet's own color, so the menu reads as joined to it (`.sidebar-item.here`). A section's pages are always listed under it by name; never hide a feature behind a section title alone. One name per feature everywhere: Rules, Chatbots, Drip follow-ups, Forms.
 
 ### Status Pill
 
@@ -306,13 +308,24 @@ The product's own signature: a line per customer, or per equal share of customer
 
 **The Real Thread Rule.** One thread picture per screen. It always has the same numbers beside it as text, is `aria-hidden`, and is never drawn from a figure the backend doesn't send. Strands take their width and light from `strand()` and their shadow from `.stream-fibre`.
 
+### Open Lists
+
+Lists are open rows split by hairlines, with no card and no table (`components/open-list.tsx`: `OpenList`, `RowMenu`, `ConfirmDelete`, `BandFigures`). A row shows what the thing does, not its columns:
+
+- **Rules**: a numbered thread in checking order; each rule is what comes in and what goes out, as chat bubbles.
+- **Chatbots**: the start of the real conversation. **Forms**: the sheet as it opens on a phone. **Templates**: the bubble that will arrive.
+- **Drip follow-ups**: a line across days with the people waiting at each message.
+- **Ads, segments, links, revenue**: `components/bundle.tsx`, a bundle of threads as thick as the number beside it. **Calls**: a line as long as the talk.
+
+`DataTable` is for lists that need selection and paging; pass `listEverywhere` to keep its list look at every width.
+
 ### Campaign Rows
 
-Open rows split by hairlines, with no card and no table: date, name and one plain sentence, ribbon, read rate. The whole row opens the campaign. A status badge appears only when the campaign isn't simply finished.
+The same open rows: date, name and one plain sentence, ribbon, read rate. The whole row opens the campaign. A status badge appears only when the campaign isn't simply finished.
 
 ### Empty States
 
-A soft icon tile, a plain explanation, one clear action and an optional hint. The doodle wallpaper is allowed here and in the inbox only.
+A soft icon tile, a plain explanation, one clear action and an optional hint. The doodle wallpaper is allowed here, in the inbox, and behind anything drawn as a WhatsApp chat.
 
 ## Do's and Don'ts
 

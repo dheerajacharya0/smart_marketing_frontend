@@ -1,35 +1,32 @@
 "use client"
 
-import { useEffect } from "react"
+import { useState } from "react"
 import { getErrorMessage } from "@/lib/errors"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { useSegments, queryKeys } from "@/hooks/use-queries"
-import { Filter, Loader2, Pencil, Plus, Trash2, Users } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { useCampaigns, useSegments, queryKeys } from "@/hooks/use-queries"
+import { Megaphone, Filter, Pencil, Plus, Trash2, Users } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/page-header"
 import { Explain } from "@/components/explain"
-import { StarterLibrary } from "@/components/starter-library"
 import { SEGMENT_STARTERS } from "@/lib/segment-starters"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { DataTable, type Column } from "@/components/data-table"
 import { EmptyState } from "@/components/empty-state"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
+import { Bundle } from "@/components/bundle"
+import { LoadFailed } from "@/components/load-failed"
+import { ConfirmDelete, COVERS_ROW, OpenList, OpenListSkeleton, RowMenu } from "@/components/open-list"
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
+import { describeGroup } from "@/lib/segment-rules"
+import { AudienceAsk } from "../campaigns/audience-ask"
 import { toast } from "react-hot-toast"
 import { deleteSegment, type Segment } from "@/services/api"
 import { useAccountId } from "@/hooks/use-account-id"
+
+const STARTERS = SEGMENT_STARTERS.map((s) => ({
+  href: `/dashboard/segments/new?starter=${encodeURIComponent(s.id)}`,
+  label: s.label,
+  blurb: s.blurb,
+}))
 
 export default function SegmentsPage() {
   const router = useRouter()
@@ -37,11 +34,8 @@ export default function SegmentsPage() {
   const queryClient = useQueryClient()
 
   // Migrated to TanStack Query (Phase A.1): caching + dedup + auto-refetch.
-  const { data: segments = [], isLoading, error } = useSegments(accountId)
-
-  useEffect(() => {
-    if (error) toast.error(getErrorMessage(error) || "Failed to load segments")
-  }, [error])
+  const [deleting, setDeleting] = useState<Segment | null>(null)
+  const { data: segments = [], isLoading, error, refetch } = useSegments(accountId)
 
   const deleteMutation = useMutation({
     mutationFn: (segment: Segment) => deleteSegment(segment.id, accountId as string),
@@ -58,109 +52,9 @@ export default function SegmentsPage() {
     deleteMutation.mutate(segment)
   }
 
-  const formatDate = (iso: string) =>
-    new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })
-
-  // One definition drives the desktop table and the phone card list.
-  const columns: Column<Segment>[] = [
-    {
-      key: "name",
-      header: "Name",
-      card: "title",
-      sortValue: (s) => s.name,
-      cell: (segment) => (
-        <div className="flex items-center gap-2">
-          {segment.name}
-          {/* Which kind it is changes what the count means:
-              a live query vs a list someone curated. */}
-          {segment.type === "static" && (
-            <Badge variant="outline" className="text-xs font-normal">
-              Fixed list
-            </Badge>
-          )}
-        </div>
-      ),
-    },
-    {
-      key: "description",
-      header: "Description",
-      className: "max-w-64 truncate hide-on-lg",
-      cell: (segment) => (
-        <span className="text-sm text-muted-foreground">{segment.description || "-"}</span>
-      ),
-    },
-    {
-      key: "members",
-      header: "Members",
-      cardLabel: "Members",
-      sortValue: (s) => s.memberCount ?? null,
-      cell: (segment) => (
-        <span className="inline-flex items-center gap-1 text-sm">
-          <Users className="h-3.5 w-3.5 text-muted-foreground" />
-          {segment.memberCount ?? "-"}
-        </span>
-      ),
-    },
-    {
-      key: "created",
-      header: "Created",
-      className: "whitespace-nowrap hide-on-md",
-      sortValue: (s) => s.createdAt,
-      cell: (segment) => (
-        <span className="text-sm text-muted-foreground">{formatDate(segment.createdAt)}</span>
-      ),
-    },
-    {
-      key: "actions",
-      header: "Actions",
-      align: "right",
-      card: "actions",
-      cell: (segment) => (
-        <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-          <Button variant="ghost" size="sm" title="View members" asChild>
-            <Link href={`/dashboard/segments/${segment.id}`}>
-              <Users className="h-3.5 w-3.5" />
-            </Link>
-          </Button>
-          <Button variant="ghost" size="sm" title="Edit" asChild>
-            <Link href={`/dashboard/segments/${segment.id}/edit`}>
-              <Pencil className="h-3.5 w-3.5" />
-            </Link>
-          </Button>
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button
-                variant="ghost"
-                size="sm"
-                title="Delete"
-                disabled={deletingId === segment.id}
-                className="text-destructive hover:text-destructive"
-              >
-                {deletingId === segment.id ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Trash2 className="h-3.5 w-3.5" />
-                )}
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Delete &quot;{segment.name}&quot;?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  Contacts are not affected. Only the saved filter is removed. This can&apos;t be
-                  undone.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={() => handleDelete(segment)}>Delete</AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        </div>
-      ),
-    },
-  ]
+  const { data: campaigns } = useCampaigns(accountId)
+  const campaignName = (id: string) => campaigns?.find((c) => c.id === id)?.name
+  const biggest = Math.max(0, ...segments.map((s) => s.memberCount ?? 0))
 
   // Without an account there is nothing to create a segment against, so the
   // button and the starter cards go inert. Say which flavour of inert: a
@@ -174,101 +68,140 @@ export default function SegmentsPage() {
         : "Link a WhatsApp Business or Facebook account first."
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
         title="Segments"
         description={
           <>
-            Saved <Explain term="segment">audience filters</Explain>, evaluated live whenever
-            they&apos;re used.
+            <Explain term="segment">Groups of customers</Explain> that keep themselves up to date. Describe who you want,
+            or start from a common one.
           </>
         }
         actions={
           <Button
+            variant="outline"
+            className="h-11"
             onClick={() => router.push("/dashboard/segments/new")}
             disabled={!accountId}
             title={blockedReason}
           >
-            <Plus className="mr-2 h-4 w-4" /> New Segment
+            <Plus /> New segment
           </Button>
         }
-      />
+      >
+        <div className="mt-5 sm:mt-7">
+          <AudienceAsk disabledReason={blockedReason} starters={STARTERS} />
+        </div>
+      </PageHeader>
 
-      <StarterLibrary
-        title="Start from a template"
-        description="Common audiences, pre-built. Preview against your contacts before saving."
-        basePath="/dashboard/segments/new"
-        options={SEGMENT_STARTERS}
-        disabled={!accountId}
-        disabledReason={blockedReason}
-      />
+      {accountResolved && !accountId ? (
+        <EmptyState
+          icon={Filter}
+          title={accountError ? "Couldn't check your linked accounts" : "No connected account yet"}
+          description={
+            accountError
+              ? "A segment belongs to an account, and that lookup failed, so creating one is switched off. This is a connection problem, not a missing account."
+              : "A segment filters the customers of a connected account. Link one and your segments live here."
+          }
+          action={
+            accountError ? (
+              <Button variant="outline" onClick={() => window.location.reload()}>
+                Reload
+              </Button>
+            ) : (
+              <Button asChild>
+                <Link href="/dashboard/whatsapp/new">Connect an account</Link>
+              </Button>
+            )
+          }
+        />
+      ) : isLoading || !accountResolved ? (
+        <OpenListSkeleton className="h-10" />
+      ) : error ? (
+        <LoadFailed message={getErrorMessage(error, "Couldn't load your segments.")} onRetry={() => void refetch()} />
+      ) : segments.length === 0 ? (
+        <EmptyState
+          icon={Filter}
+          title="No segments yet"
+          description={
+            <>
+              A segment is a saved group: by tags, <Explain term="attribute">attributes</Explain>, how lately they wrote,
+              or what they did with a campaign.
+            </>
+          }
+          action={
+            <Button onClick={() => router.push("/dashboard/segments/new")}>
+              <Plus /> New segment
+            </Button>
+          }
+        />
+      ) : (
+        <OpenList label="Your segments">
+          {segments.map((segment) => {
+            const size = segment.memberCount ?? null
+            return (
+              <li
+                key={segment.id}
+                className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 py-6 transition-colors duration-fast ease-out-soft hover:bg-surface-2 md:grid-cols-[7rem_10rem_minmax(0,1fr)_auto] md:gap-x-6 md:px-2"
+              >
+                <p className="order-2 col-span-2 flex items-baseline gap-2 md:order-none md:col-span-1 md:block md:text-right">
+                  <span className="font-display text-3xl font-semibold leading-none">{size === null ? "-" : size.toLocaleString()}</span>
+                  <span className="text-sm text-foreground-secondary md:mt-1 md:block">{size === 1 ? "person" : "people"}</span>
+                </p>
+                <Bundle value={size ?? 0} max={biggest} className="hidden md:block" />
+                <div className="min-w-0 md:col-start-3">
+                  <h2 className="break-words text-lg leading-snug">
+                    <Link href={`/dashboard/segments/${segment.id}`} className={COVERS_ROW}>
+                      {segment.name}
+                    </Link>
+                  </h2>
+                  <p className="mt-0.5 line-clamp-2 text-sm text-foreground-secondary">
+                    {segment.description ||
+                      (segment.type === "static" || !segment.rules
+                        ? "A fixed list. It changes only when you add or remove someone."
+                        : `Everyone who: ${describeGroup(segment.rules, campaignName)}`)}
+                  </p>
+                </div>
+                <div className="relative z-10 flex items-center gap-1 self-start md:self-center">
+                  <Button asChild variant="soft" className="hidden h-11 lg:inline-flex">
+                    <Link href={`/dashboard/campaigns?segment=${segment.id}`}>
+                      <Megaphone /> Message them
+                    </Link>
+                  </Button>
+                  <RowMenu label={`Actions for ${segment.name}`} busy={deletingId === segment.id}>
+                    <DropdownMenuItem asChild>
+                      <Link href={`/dashboard/campaigns?segment=${segment.id}`}>
+                        <Megaphone /> Message them
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link href={`/dashboard/segments/${segment.id}`}>
+                        <Users /> See who is in it
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link href={`/dashboard/segments/${segment.id}/edit`}>
+                        <Pencil /> Edit
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setDeleting(segment)}>
+                      <Trash2 /> Delete
+                    </DropdownMenuItem>
+                  </RowMenu>
+                </div>
+              </li>
+            )
+          })}
+        </OpenList>
+      )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>All segments</CardTitle>
-          <CardDescription>Member counts are computed live per request.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {accountResolved && !accountId ? (
-            <EmptyState
-              icon={Filter}
-              title={
-                accountError ? "Couldn't check your linked accounts" : "No connected account yet"
-              }
-              description={
-                accountError
-                  ? "A segment belongs to an account, and that lookup failed, so creating one is switched off. This is a connection problem, not a missing account."
-                  : "A segment filters the contacts of a connected account. Link one and your segments live here."
-              }
-              action={
-                accountError ? (
-                  <Button variant="outline" onClick={() => window.location.reload()}>
-                    Reload
-                  </Button>
-                ) : (
-                  <Button asChild>
-                    <Link href="/dashboard/whatsapp/new">Connect an account</Link>
-                  </Button>
-                )
-              }
-            />
-          ) : !isLoading && accountId && segments.length === 0 ? (
-            <EmptyState
-              icon={Filter}
-              title="No segments yet"
-              description={
-                <>
-                  A segment is a saved filter over your contacts: by tags,{" "}
-                  <Explain term="attribute">attributes</Explain>, activity or campaign behavior.
-                </>
-              }
-              action={
-                <Button onClick={() => router.push("/dashboard/segments/new")}>
-                  <Plus className="mr-2 h-4 w-4" /> New Segment
-                </Button>
-              }
-              hint="Members are recomputed live, so a segment never goes stale. Use one as a campaign audience."
-            />
-          ) : (
-            <DataTable
-              columns={columns}
-              rows={segments}
-              getRowKey={(segment) => segment.id}
-              isLoading={isLoading}
-              skeletonRows={3}
-              onRowClick={(segment) => router.push(`/dashboard/segments/${segment.id}`)}
-              empty={
-                <EmptyState
-                  plain
-                  icon={Filter}
-                  title="No connected account yet"
-                  description="Link a Facebook or WhatsApp Business account before building segments."
-                />
-              }
-            />
-          )}
-        </CardContent>
-      </Card>
+      <ConfirmDelete
+        title={deleting && `Delete "${deleting.name}"?`}
+        description="Your customers are not affected. Only the saved group goes. This can't be undone."
+        onConfirm={() => deleting && handleDelete(deleting)}
+        onClose={() => setDeleting(null)}
+      />
     </div>
   )
 }

@@ -3,26 +3,21 @@
 import { swallow } from "@/lib/observability"
 import { useQuery } from "@tanstack/react-query"
 import { getErrorMessage } from "@/lib/errors"
-import { useState, useCallback } from "react"
+import { useState, useCallback, type ReactNode } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { ConnectWhatsAppButton } from "@/components/connect-whatsapp-button"
 import { TokenHealthBanners } from "@/components/token-health-banner"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { EmptyState } from "@/components/empty-state"
+import { LoadFailed } from "@/components/load-failed"
+import { BandFigures, OpenList, OpenListSkeleton, RowMenu } from "@/components/open-list"
+import { PageHeader } from "@/components/page-header"
 import { Input } from "@/components/ui/input"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Search, MoreHorizontal, MessageSquare } from "lucide-react"
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
+import { Search, MessageSquare } from "lucide-react"
 import { QualityBadge, messagingTierLabel } from "@/components/quality-badge"
 import { Explain } from "@/components/explain"
 import { disconnectedNumbers, pickAccountNumbers } from "@/lib/account-numbers"
@@ -248,23 +243,9 @@ export default function WhatsAppBusinessPage() {
       case "in_progress":
         return <Badge variant="secondary">In Progress</Badge>
       default:
-        return <Badge variant="outline">{row.account.status || "N/A"}</Badge>
+        return row.account.status ? <Badge variant="outline">{row.account.status}</Badge> : null
     }
   }
-
-  const tierBadge = (row: NumberRow) =>
-    messagingTierLabel(row.messagingTier) ? (
-      <Badge variant="outline">{messagingTierLabel(row.messagingTier)}</Badge>
-    ) : (
-      <span className="text-muted-foreground">-</span>
-    )
-
-  const qualityBadge = (row: NumberRow) =>
-    row.hasNumber ? (
-      <QualityBadge rating={row.qualityRating} updatedAt={row.qualityUpdatedAt} />
-    ) : (
-      <span className="text-muted-foreground">-</span>
-    )
 
   const addedBy = (row: NumberRow) =>
     row.addedBy ? (
@@ -275,23 +256,7 @@ export default function WhatsAppBusinessPage() {
       <span className="text-muted-foreground">{row.hasNumber ? "Not recorded" : "-"}</span>
     )
 
-  const businessAppBadge = (row: NumberRow) =>
-    row.coexistence ? (
-      <Badge variant="outline" className="ml-2 whitespace-nowrap font-normal" title="Also used on the WhatsApp Business app">
-        Business app
-      </Badge>
-    ) : null
-
   const numberPage = (row: NumberRow) => `/dashboard/whatsapp/${row.account.id}?number=${row.phoneNumberId}`
-
-  const numberName = (row: NumberRow, className?: string) =>
-    row.phoneNumberId ? (
-      <Link href={numberPage(row)} className={cn("underline-offset-4 hover:underline", className)}>
-        {row.name}
-      </Link>
-    ) : (
-      <span className={className}>{row.name}</span>
-    )
 
   const addedOn = (row: NumberRow) =>
     row.createdAt ? new Date(row.createdAt).toLocaleDateString() : "-"
@@ -302,34 +267,15 @@ export default function WhatsAppBusinessPage() {
     const canManage = account.role !== "agent"
     if (row.disconnected) {
       return (
-        <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="h-8 w-8 p-0">
-              <span className="sr-only">Open menu</span>
-              <MoreHorizontal className="h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel>Actions</DropdownMenuLabel>
+        <RowMenu label={`Actions for ${row.name}`} busy={reconnecting === row.key}>
             <DropdownMenuItem disabled={!canManage || reconnecting === row.key} onSelect={() => reconnect(row)}>
               Reconnect number
             </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        </RowMenu>
       )
     }
     return (
-      // Non-modal: a modal menu that opens a dialog leaves the page ignoring
-      // the next click once that dialog closes (Radix).
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="h-8 w-8 p-0">
-            <span className="sr-only">Open menu</span>
-            <MoreHorizontal className="h-4 w-4" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuLabel>Actions</DropdownMenuLabel>
+      <RowMenu label={`Actions for ${row.name}`}>
           <DropdownMenuItem
             onClick={() => {
               if (account.status === "verified") {
@@ -349,7 +295,7 @@ export default function WhatsAppBusinessPage() {
               }
             }}
           >
-            {account.status === "verified" ? "View Setup" : "Continue Setup"}
+            {account.status === "verified" ? "View setup" : "Continue setup"}
           </DropdownMenuItem>
           {account.facebookBusinessDetails?.businessId && (
             <DropdownMenuItem onClick={() => router.push(`/dashboard/whatsapp/${account.id}/step-2`)}>
@@ -370,7 +316,7 @@ export default function WhatsAppBusinessPage() {
                   router.push(`/dashboard/whatsapp/${account.id}/templates?${query.toString()}`)
                 }}
               >
-                Manage Templates
+                Manage templates
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => router.push(numberPage(row))}>Health and settings</DropdownMenuItem>
             </>
@@ -387,47 +333,22 @@ export default function WhatsAppBusinessPage() {
               </DropdownMenuItem>
             </>
           ) : null}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      </RowMenu>
     )
   }
 
-  // Shared by the phone list and the desktop table.
-  const listStatus = isLoading ? (
-    <div className="flex flex-col items-center justify-center">
-      <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin mb-2"></div>
-      <span className="text-sm text-muted-foreground">Loading accounts...</span>
-    </div>
-  ) : loadError ? (
-    // Was a swallowed `console.log` and an empty table, on the screen that
-    // answers whether WhatsApp is connected at all — a connected number
-    // reading as "no accounts" is the one wrong answer this page must not give.
-    <>
-      <p className="text-sm text-muted-foreground">{loadError}. Any connected number is unaffected.</p>
-      <Button variant="outline" size="sm" className="mt-2" onClick={() => refetch()}>
-        Try again
-      </Button>
-    </>
-  ) : rows.length === 0 ? null : filteredRows.length === 0 ? (
-    // Only a search that matched nothing. With no numbers at all, the empty
-    // state below says so, with the way to connect one.
-    <p className="text-sm text-muted-foreground">No numbers match “{searchTerm.trim()}”.</p>
-  ) : null
+  const connected = rows.filter((row) => row.hasNumber && !row.disconnected).length
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">WhatsApp Business</h2>
-        {/* The one way in. Its dialog links the step-by-step setup, and with
-            Embedded Signup unconfigured the button itself leads there — a
-            second "New Integration" button only made people pick between two
-            names for the same thing. */}
-        <ConnectWhatsAppButton
-          label="Connect WhatsApp"
-          className="w-full sm:w-auto"
-          onSuccess={() => refetch()}
-        />
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        title="WhatsApp numbers"
+        description="The numbers your customers write to, and how Meta rates each one."
+        // The one way in. Its dialog links the step-by-step setup.
+        actions={!isEmpty && <ConnectWhatsAppButton label="Connect a number" className="h-11" onSuccess={() => refetch()} />}
+      >
+        {connected > 1 && <BandFigures figures={[{ value: connected, label: "numbers connected" }]} />}
+      </PageHeader>
 
       {/* Feature 2 — token-health re-link prompts */}
       <TokenHealthBanners accounts={accounts} onReconnected={() => refetch()} />
@@ -445,154 +366,88 @@ export default function WhatsAppBusinessPage() {
         onRetried={() => refetch()}
       />
 
-      <Card className="whatsapp-card">
-        <CardHeader>
-          <CardTitle>WhatsApp Business Accounts</CardTitle>
-          <CardDescription>Every connected number, with who added it.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {!isEmpty && (
-            <div className="relative mb-6 w-full md:w-2/3">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+      {isLoading ? (
+        <OpenListSkeleton rows={2} />
+      ) : loadError ? (
+        // Never an empty list here: a connected number reading as "none" is
+        // the one wrong answer this page must not give.
+        <LoadFailed message={`${loadError}. Any connected number is unaffected.`} onRetry={() => void refetch()} />
+      ) : isEmpty ? (
+        <EmptyState
+          icon={MessageSquare}
+          title="No WhatsApp number connected yet"
+          description="Connect a number to start messaging your customers. It takes about 3 minutes."
+          action={<ConnectWhatsAppButton label="Connect WhatsApp" onSuccess={() => refetch()} />}
+        />
+      ) : (
+        <section aria-label="Your numbers" className="space-y-4">
+          {(rows.length > 3 || searchTerm) && (
+            <div className="relative w-full md:max-w-md">
+              <Search aria-hidden className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground-secondary" />
               <Input
                 type="search"
-                placeholder="Search name, number or person…"
-                className="pl-8"
+                placeholder="Search name, number or person"
+                aria-label="Search numbers"
+                className="h-11 pl-10"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 autoComplete="off"
               />
             </div>
           )}
-
-          {isEmpty ? null : listStatus ? (
-            <div className="flex min-h-24 flex-col items-center justify-center rounded-md border p-4 text-center">
-              {listStatus}
-            </div>
+          {filteredRows.length === 0 ? (
+            <p className="py-12 text-center text-sm text-foreground-secondary">No numbers match “{searchTerm.trim()}”.</p>
           ) : (
-            <>
-              {/* Phones get cards: seven columns squeezed the number onto
-                  three lines and pushed everything else off-screen. */}
-              <ul className="space-y-3 md:hidden">
-                {filteredRows.map((row) => (
-                  <li key={row.key} className="rounded-lg border p-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="flex min-w-0 items-center font-medium">
-                          {numberName(row, "truncate")}
-                          {businessAppBadge(row)}
-                        </p>
-                        <p className="whitespace-nowrap text-sm text-muted-foreground">
-                          {row.phoneNumber || (row.hasNumber ? "Number not available" : "No number yet")}
-                        </p>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1">
+            <OpenList label="Your numbers">
+              {filteredRows.map((row) => (
+                <li key={row.key} className="py-7">
+                  <div className="flex items-start gap-3">
+                    <div className={cn("min-w-0 flex-1", row.disconnected && "text-foreground-secondary")}>
+                      <h2 className="font-display text-2xl leading-tight tracking-display sm:text-4xl">
+                        {row.phoneNumberId ? (
+                          <Link href={numberPage(row)} className="focus-ring rounded-sm underline-offset-8 hover:underline">
+                            {row.phoneNumber || "Number not available"}
+                          </Link>
+                        ) : (
+                          "No number yet"
+                        )}
+                      </h2>
+                      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                        <span className="text-lg">{row.name}</span>
                         {getStatusBadge(row)}
-                        {actionsMenu(row)}
+                        {row.coexistence && <Badge variant="outline">Also on the Business app</Badge>}
                       </div>
+                      {!row.hasNumber && !row.disconnected && row.account.role !== "agent" ? (
+                        <Button variant="link" className="mt-1 h-11 whitespace-normal p-0 text-left" onClick={() => setRecoverRow(row)}>
+                          Already set up on WhatsApp? Check your number
+                        </Button>
+                      ) : null}
                     </div>
-                    {!row.hasNumber && !row.disconnected && row.account.role !== "agent" ? (
-                      <Button
-                        variant="link"
-                        size="sm"
-                        className="mt-1 h-auto p-0 text-sm"
-                        onClick={() => setRecoverRow(row)}
-                      >
-                        Already set up on WhatsApp? Check your number
-                      </Button>
-                    ) : null}
-                    <dl className="mt-3 grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-sm">
-                      <dt className="text-muted-foreground">Quality</dt>
-                      <dd>{qualityBadge(row)}</dd>
-                      <dt className="text-muted-foreground">Daily limit</dt>
-                      <dd>{tierBadge(row)}</dd>
-                      <dt className="text-muted-foreground">Added by</dt>
-                      <dd className="min-w-0 truncate">{addedBy(row)}</dd>
-                      <dt className="text-muted-foreground">Added on</dt>
-                      <dd>{addedOn(row)}</dd>
+                    {actionsMenu(row)}
+                  </div>
+
+                  {row.hasNumber && (
+                    <dl className="mt-5 flex flex-wrap gap-x-12 gap-y-4 text-sm">
+                      {!row.disconnected && (
+                        <>
+                          <Fact label={<>Quality <Explain term="quality-rating" /></>}>
+                            <QualityBadge rating={row.qualityRating} updatedAt={row.qualityUpdatedAt} />
+                          </Fact>
+                          <Fact label={<>Daily limit <Explain term="messaging-tier" /></>}>
+                            {messagingTierLabel(row.messagingTier) ?? "Not known yet"}
+                          </Fact>
+                        </>
+                      )}
+                      <Fact label="Added by">{addedBy(row)}</Fact>
+                      <Fact label="Added on">{addedOn(row)}</Fact>
                     </dl>
-                  </li>
-                ))}
-              </ul>
-
-              <div className="hidden rounded-md border md:block">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>
-                        Business Name
-                        <Explain term="display-name" />
-                      </TableHead>
-                      <TableHead>Phone Number</TableHead>
-                      <TableHead>
-                        Status
-                        <Explain term="business-verification" />
-                      </TableHead>
-                      <TableHead>
-                        Quality
-                        <Explain term="quality-rating" />
-                      </TableHead>
-                      <TableHead>
-                        Daily Limit
-                        <Explain term="messaging-tier" />
-                      </TableHead>
-                      <TableHead>Added by</TableHead>
-                      <TableHead>Added on</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredRows.map((row) => (
-                      <TableRow key={row.key}>
-                        <TableCell className="font-medium">
-                          {numberName(row)}
-                          {businessAppBadge(row)}
-                        </TableCell>
-                        <TableCell className="whitespace-nowrap">
-                          {row.phoneNumber || "N/A"}
-                          {!row.hasNumber && !row.disconnected && row.account.role !== "agent" ? (
-                            <Button
-                              variant="link"
-                              size="sm"
-                              className="block h-auto p-0 text-sm font-normal"
-                              onClick={() => setRecoverRow(row)}
-                            >
-                              Check your number
-                            </Button>
-                          ) : null}
-                        </TableCell>
-                        <TableCell>{getStatusBadge(row)}</TableCell>
-                        <TableCell>{qualityBadge(row)}</TableCell>
-                        <TableCell>{tierBadge(row)}</TableCell>
-                        <TableCell>{addedBy(row)}</TableCell>
-                        <TableCell className="whitespace-nowrap">{addedOn(row)}</TableCell>
-                        <TableCell className="text-right">{actionsMenu(row)}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </>
+                  )}
+                </li>
+              ))}
+            </OpenList>
           )}
-
-          {isEmpty && (
-            <div className="flex flex-col items-center justify-center py-8">
-              <div className="rounded-full bg-accent p-3 mb-3">
-                <MessageSquare className="h-6 w-6 text-accent-foreground" />
-              </div>
-              <h3 className="text-lg font-medium">No WhatsApp number connected yet</h3>
-              <p className="text-sm text-muted-foreground mt-1">
-                Connect a number to start messaging your customers. It takes about 3 minutes.
-              </p>
-              <ConnectWhatsAppButton
-                label="Connect WhatsApp"
-                className="mt-4"
-                onSuccess={() => refetch()}
-              />
-            </div>
-          )}
-        </CardContent>
-      </Card>
+        </section>
+      )}
 
       {disconnectRow?.phoneNumberId ? (
         <DisconnectNumberDialog
@@ -621,6 +476,15 @@ export default function WhatsAppBusinessPage() {
           }}
         />
       ) : null}
+    </div>
+  )
+}
+
+function Fact({ label, children }: { label: ReactNode; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-foreground-secondary">{label}</dt>
+      <dd className="mt-1 text-base font-medium">{children}</dd>
     </div>
   )
 }

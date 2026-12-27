@@ -36,7 +36,7 @@ export function SectionTabs() {
   if (!section || pages.length < 2) return null
 
   return (
-    <nav aria-label={section.label} className={cn("shrink-0 border-b border-border-subtle bg-background/70", state === "expanded" && "md:hidden")}>
+    <nav aria-label={section.label} className={cn("on-stage relative z-20 shrink-0", state === "expanded" && "md:hidden")}>
       <ul className="mx-auto flex max-w-[1400px] gap-1 overflow-x-auto px-3 [scrollbar-width:none] sm:px-5 lg:px-7">
         {pages.map((page) => {
           const active = isPageActive(pathname, page)
@@ -52,7 +52,7 @@ export function SectionTabs() {
                 className={cn(
                   "focus-ring relative flex h-12 items-center gap-1.5 rounded-sm px-3 text-sm transition-colors duration-fast ease-out-soft",
                   active
-                    ? "font-semibold text-foreground after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary"
+                    ? "font-semibold text-foreground after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-whatsapp"
                     : "text-foreground-secondary hover:text-foreground",
                 )}
               >

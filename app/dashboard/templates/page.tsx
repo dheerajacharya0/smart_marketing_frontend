@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { ChevronRight, FileText, Loader2, TriangleAlert } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { COVERS_ROW, OpenList } from "@/components/open-list"
 import { EmptyState } from "@/components/empty-state"
 import { Explain } from "@/components/explain"
 import { PageHeader } from "@/components/page-header"
@@ -150,12 +150,9 @@ function TemplatesEntry() {
     return (
       <div className="space-y-6">
         <PageHeader title="Templates" description={description} />
-        <Card>
-          <CardContent className="flex items-center gap-3 py-10">
-            <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-            <span className="text-sm text-muted-foreground">Opening your templates…</span>
-          </CardContent>
-        </Card>
+        <p className="flex items-center gap-3 py-10 text-sm text-foreground-secondary">
+          <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> Opening your templates…
+        </p>
       </div>
     )
   }
@@ -165,89 +162,71 @@ function TemplatesEntry() {
       <PageHeader title="Templates" description={description} />
 
       {loadError ? (
-        <Card>
-          <CardContent className="py-10">
-            <EmptyState
-              plain
-              icon={TriangleAlert}
-              title="Couldn't load your WhatsApp Business Accounts"
-              description={`${loadError}. Your templates are unaffected. This is a problem reading the account list.`}
-              action={
-                <Button variant="outline" onClick={() => window.location.reload()}>
-                  Try again
-                </Button>
-              }
-            />
-          </CardContent>
-        </Card>
+        <EmptyState
+          plain
+          icon={TriangleAlert}
+          title="Couldn't load your WhatsApp Business Accounts"
+          description={`${loadError}. Your templates are unaffected. This is a problem reading the account list.`}
+          action={
+            <Button variant="outline" onClick={() => window.location.reload()}>
+              Try again
+            </Button>
+          }
+        />
       ) : !accountId ? (
-        <Card>
-          <CardContent className="py-10">
-            <EmptyState
-              plain
-              icon={FileText}
-              title={
-                accountError ? "Couldn't check your linked accounts" : "No connected account yet"
-              }
-              description={
-                accountError
-                  ? "Templates belong to a WhatsApp Business Account, and that lookup failed. This is a connection problem, not a missing account."
-                  : "Templates live on a WhatsApp Business Account. Connect one and they show up here."
-              }
-              action={
-                <Button asChild>
-                  <Link href="/dashboard/whatsapp/new">Connect an account</Link>
-                </Button>
-              }
-            />
-          </CardContent>
-        </Card>
+        <EmptyState
+          plain
+          icon={FileText}
+          title={
+            accountError ? "Couldn't check your linked accounts" : "No connected account yet"
+          }
+          description={
+            accountError
+              ? "Templates belong to a WhatsApp Business Account, and that lookup failed. This is a connection problem, not a missing account."
+              : "Templates live on a WhatsApp Business Account. Connect one and they show up here."
+          }
+          action={
+            <Button asChild>
+              <Link href="/dashboard/whatsapp/new">Connect an account</Link>
+            </Button>
+          }
+        />
       ) : wabas.length === 0 ? (
-        <Card>
-          <CardContent className="py-10">
-            <EmptyState
-              plain
-              icon={FileText}
-              title="No WhatsApp Business Account yet"
-              description="Templates are approved per WhatsApp Business Account. Finish setup and this fills in."
-              action={
-                <Button asChild>
-                  <Link href="/dashboard/whatsapp">Go to WhatsApp setup</Link>
-                </Button>
-              }
-            />
-          </CardContent>
-        </Card>
+        <EmptyState
+          plain
+          icon={FileText}
+          title="No WhatsApp Business Account yet"
+          description="Templates are approved per WhatsApp Business Account. Finish setup and this fills in."
+          action={
+            <Button asChild>
+              <Link href="/dashboard/whatsapp">Go to WhatsApp setup</Link>
+            </Button>
+          }
+        />
       ) : (
-        <Card>
-          <CardHeader>
-            <CardTitle>Choose an account</CardTitle>
-            <CardDescription>
-              Templates are approved separately for each WhatsApp Business Account.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-2">
-              {wabas.map((waba) => (
-                <Link
-                  key={waba.id}
-                  href={templatesHref(waba.id)}
-                  className="flex items-center justify-between gap-3 rounded-md border border-border-subtle p-3 transition-colors hover:border-foreground/20 hover:bg-accent/40"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">
+        <section aria-labelledby="choose-title">
+          <h2 id="choose-title" className="text-xl">
+            Choose an account
+          </h2>
+          <p className="mb-2 mt-1 text-sm text-foreground-secondary">
+            Meta approves templates separately for each WhatsApp Business Account.
+          </p>
+          <OpenList label="WhatsApp Business Accounts">
+            {wabas.map((waba) => (
+              <li key={waba.id} className="relative flex items-center justify-between gap-3 py-5 transition-colors duration-fast ease-out-soft hover:bg-surface-2">
+                <div className="min-w-0">
+                  <h3 className="truncate text-lg">
+                    <Link href={templatesHref(waba.id)} className={COVERS_ROW}>
                       {waba.name || waba.details?.verified_name || "WhatsApp Business Account"}
-                    </p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {waba.details?.display_phone_number || waba.id}
-                    </p>
-                  </div>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-                </Link>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+                    </Link>
+                  </h3>
+                  <p className="truncate text-sm text-foreground-secondary">{waba.details?.display_phone_number || waba.id}</p>
+                </div>
+                <ChevronRight aria-hidden className="h-5 w-5 shrink-0 text-foreground-secondary" />
+              </li>
+            ))}
+          </OpenList>
+        </section>
       )}
     </div>
   )

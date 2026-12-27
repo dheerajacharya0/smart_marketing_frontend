@@ -42,6 +42,7 @@ import type { TemplateComponent, TemplateButton } from "@/lib/whatsapp-template"
 import { AITemplateGeneratorDialog } from "@/components/ai-template-generator-dialog"
 import { useTemplatesBackOverride } from "./back-context"
 import { TemplatesSkeleton } from "./loading"
+import { PageHeader } from "@/components/page-header"
 import { Explain } from "@/components/explain"
 import { useWhatsappTemplates } from "@/hooks/use-queries"
 import { TemplateCard, TEMPLATE_STATUS_CLASS } from "@/components/templates/template-card"
@@ -551,26 +552,32 @@ function TemplatesContent({ params }: { params: Promise<{ wabaId: string }> }) {
   }, [templates, statusFilter, search])
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="max-w-2xl text-sm text-muted-foreground">
-          Every conversation you start goes out as an approved{" "}
-          <Explain term="template">message template</Explain>. Meta reviews each one, usually in
-          minutes, <Explain term="template-status">the status</Explain> tells you where it is.
-        </p>
-        {wabaId && (
-          <div className="flex flex-wrap items-center gap-2">
-            <AITemplateGeneratorDialog
-              accountId={unwrappedParams.wabaId}
-              wabaId={wabaId}
-              onUseTemplate={applyGeneratedTemplate}
-            />
-            <Button onClick={openCreateForm}>
-              <Plus className="mr-2 h-4 w-4" /> New Template
-            </Button>
-          </div>
-        )}
-      </div>
+    // Straight into the layout's column, so the title band sits beside the back link above it.
+    <>
+      <PageHeader
+        title="Templates"
+        description={
+          <>
+            Every conversation you start goes out as an approved <Explain term="template">message template</Explain>.
+            Meta reviews each one, usually in minutes. <Explain term="template-status">Its status</Explain> says where it
+            is.
+          </>
+        }
+        actions={
+          wabaId ? (
+            <>
+              <Button className="h-11" onClick={openCreateForm}>
+                <Plus /> New template
+              </Button>
+              <AITemplateGeneratorDialog
+                accountId={unwrappedParams.wabaId}
+                wabaId={wabaId}
+                onUseTemplate={applyGeneratedTemplate}
+              />
+            </>
+          ) : undefined
+        }
+      />
 
       {/* Kept beside the open editor when sent here to create one: a starter
           is the quickest way to something Meta will approve. */}
@@ -596,11 +603,8 @@ function TemplatesContent({ params }: { params: Promise<{ wabaId: string }> }) {
         <div className="space-y-5 rounded-xl border border-border-subtle bg-card p-5 shadow-sm sm:p-6">
           <div className="flex items-start justify-between gap-3 border-b border-border-subtle pb-4">
             <div className="min-w-0 space-y-1.5">
-              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                {editingTemplate ? "Editing template" : "New template"}
-              </p>
               <h2 ref={formTitleRef} tabIndex={-1} className="truncate text-xl font-bold tracking-tight outline-none">
-                {editingTemplate ? editingTemplate.name : "Create a template"}
+                {editingTemplate ? `Edit ${editingTemplate.name}` : "New template"}
               </h2>
               {editingTemplate?.status && (
                 <Badge variant="outline" className={cn("text-[0.6875rem]", TEMPLATE_STATUS_CLASS[editingTemplate.status])}>
@@ -857,7 +861,7 @@ function TemplatesContent({ params }: { params: Promise<{ wabaId: string }> }) {
                       aria-pressed={active}
                       onClick={() => setStatusFilter(status)}
                       className={cn(
-                        "focus-ring inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium capitalize transition-colors duration-fast ease-out-soft",
+                        "focus-ring inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 min-h-11 sm:min-h-9 text-sm font-medium capitalize transition-colors duration-fast ease-out-soft",
                         active
                           ? "border-primary/40 bg-primary-soft text-primary-emphasis"
                           : "border-border-subtle text-muted-foreground hover:text-foreground",
@@ -873,11 +877,7 @@ function TemplatesContent({ params }: { params: Promise<{ wabaId: string }> }) {
           </div>
 
           {isLoadingTemplates ? (
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <Skeleton key={i} className="h-64 w-full rounded-xl" />
-              ))}
-            </div>
+            <Skeleton className="h-96 w-full rounded-xl" />
           ) : templatesLoadError ? (
             <EmptyState
               icon={FileText}
@@ -897,7 +897,7 @@ function TemplatesContent({ params }: { params: Promise<{ wabaId: string }> }) {
               hint="Review usually takes minutes. Utility templates are approved more often than marketing ones."
               action={
                 <Button onClick={openCreateForm}>
-                  <Plus className="mr-2 h-4 w-4" /> New Template
+                  <Plus className="mr-2 h-4 w-4" /> New template
                 </Button>
               }
             />
@@ -920,7 +920,9 @@ function TemplatesContent({ params }: { params: Promise<{ wabaId: string }> }) {
               }
             />
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="relative overflow-hidden rounded-xl bg-muted px-4 pt-5 sm:px-6 sm:pt-7">
+              <span aria-hidden className="doodle-wallpaper pointer-events-none absolute inset-0" />
+              <div className="relative columns-1 gap-8 sm:columns-2 xl:columns-3">
               {visibleTemplates.map((t, i) => (
                 <TemplateCard
                   key={t.id || t.name}
@@ -933,6 +935,7 @@ function TemplatesContent({ params }: { params: Promise<{ wabaId: string }> }) {
                   onFix={canSuggestFix(t) ? () => setFixTarget(t) : undefined}
                 />
               ))}
+              </div>
             </div>
           )}
         </div>
@@ -987,6 +990,6 @@ function TemplatesContent({ params }: { params: Promise<{ wabaId: string }> }) {
           retry?.()
         }}
       />
-    </div>
+    </>
   )
 }

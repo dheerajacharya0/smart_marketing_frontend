@@ -17,6 +17,8 @@ interface PageHeaderProps {
   eyebrow?: ReactNode
   /** Right-aligned actions (buttons, etc.). */
   actions?: ReactNode
+  /** A picture or figures belonging to the title, on the same deep surface. */
+  children?: ReactNode
   /** Optional leading element (icon, avatar, active-number badge). */
   icon?: ReactNode
   className?: string
@@ -34,10 +36,12 @@ export function PageHeader({
   eyebrow,
   actions,
   icon,
+  children,
   className,
 }: PageHeaderProps) {
   return (
-    <div className={cn("mb-6 space-y-3", className)}>
+    <header className={cn("page-band stage", className)}>
+      <div className="on-stage space-y-3">
       {breadcrumbs && breadcrumbs.length > 0 && (
         <nav aria-label="Breadcrumb">
           <ol className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
@@ -63,20 +67,20 @@ export function PageHeader({
         </nav>
       )}
 
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="flex min-w-0 items-start gap-3">
           {icon && <div className="mt-1 shrink-0">{icon}</div>}
           <div className="min-w-0">
             {eyebrow && (
-              <p className="mb-1.5 text-[11px] font-medium uppercase tracking-label text-primary">
+              <p className="mb-1.5 text-[11px] font-medium uppercase tracking-label">
                 {eyebrow}
               </p>
             )}
-            <h1 className="font-display text-2xl font-semibold leading-tight tracking-display text-foreground sm:text-3xl vivid-headline">
+            <h1 className="font-display text-2xl font-semibold leading-tight tracking-display sm:text-4xl">
               {title}
             </h1>
             {description && (
-              <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+              <p className="stage-muted mt-2 max-w-[60ch] text-sm sm:text-base">
                 {description}
               </p>
             )}
@@ -84,6 +88,8 @@ export function PageHeader({
         </div>
         {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
       </div>
-    </div>
+      </div>
+      {children}
+    </header>
   )
 }

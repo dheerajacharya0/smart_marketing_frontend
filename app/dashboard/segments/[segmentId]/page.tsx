@@ -16,6 +16,7 @@ import {
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { ConsentBadge } from "@/components/contacts/consent-badge"
+import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -266,12 +267,11 @@ export default function SegmentDetailPage() {
         <Button variant="ghost" size="sm" onClick={() => router.push("/dashboard/segments")}>
           <ArrowLeft className="mr-2 h-4 w-4" /> Back to segments
         </Button>
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="min-w-0">
-            <h2 className="text-2xl font-bold tracking-tight break-words sm:text-3xl">{segment.name}</h2>
-            {segment.description && <p className="text-muted-foreground">{segment.description}</p>}
-          </div>
-          <div className="flex shrink-0 gap-2">
+        <PageHeader
+          title={segment.name}
+          description={segment.description || undefined}
+          actions={
+          <>
             <Button variant="outline" onClick={() => router.push(`/dashboard/segments/${segment.id}/edit`)}>
               <Pencil className="mr-2 h-4 w-4" /> Edit
             </Button>
@@ -283,8 +283,9 @@ export default function SegmentDetailPage() {
               <span className="lg:hidden">Create campaign</span>
               <span className="hidden lg:inline">Create campaign from this segment</span>
             </Button>
-          </div>
-        </div>
+          </>
+          }
+        />
       </div>
 
       <Card>

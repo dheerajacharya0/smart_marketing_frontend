@@ -28,8 +28,8 @@ export function AiStage({ accountId, phoneNumberId }: { accountId: string | null
         : "Tell it about your business below, try it as a customer, then switch it on."
 
   return (
-    <section className="stage overflow-hidden rounded-xl p-5 shadow-lg sm:p-7 lg:px-8">
-      <h1 className="text-3xl">{headline}</h1>
+    <section className="page-band stage">
+      <h1 className="text-3xl sm:text-4xl">{headline}</h1>
       <p className="stage-muted mt-2 max-w-[60ch] text-base">{line}</p>
 
       {usage && total > 0 && (

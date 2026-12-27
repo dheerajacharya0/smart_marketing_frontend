@@ -15,7 +15,8 @@ import { PageHeader } from "@/components/page-header"
 import { EmptyState } from "@/components/empty-state"
 import { LoadFailed } from "@/components/load-failed"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
+import { Bundle } from "@/components/bundle"
+import { OpenList } from "@/components/open-list"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { CallButton } from "@/components/calls/call-button"
@@ -25,7 +26,6 @@ import { useChatSocket } from "@/hooks/use-chat-socket"
 import { missedCallsKey, useMarkCallsSeen } from "@/hooks/use-missed-calls"
 import { callOutcome, callerLabel } from "@/lib/calls"
 import { getErrorStatus } from "@/lib/errors"
-import { formatDateTime } from "@/lib/format-date"
 import { cn } from "@/lib/utils"
 import { listCalls, type CallListFilters, type WhatsappCall } from "@/services/api"
 
@@ -40,73 +40,100 @@ const FILTERS: Record<Filter, CallListFilters> = {
   outbound: { direction: "outbound" },
 }
 
+const DAY = new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long" })
+const TIME = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" })
+
+/** "Today", "Yesterday", or the date in full. */
+function dayName(date: Date): string {
+  const yesterday = new Date()
+  yesterday.setDate(yesterday.getDate() - 1)
+  if (date.toDateString() === new Date().toDateString()) return "Today"
+  return date.toDateString() === yesterday.toDateString() ? "Yesterday" : DAY.format(date)
+}
+
+/** Calls in the order they came, split where the day changes. */
+function byDay(calls: readonly WhatsappCall[]): { day: string; calls: WhatsappCall[] }[] {
+  const days: { day: string; calls: WhatsappCall[] }[] = []
+  for (const call of calls) {
+    const day = dayName(new Date(call.createdAt))
+    const last = days[days.length - 1]
+    if (last?.day === day) last.calls.push(call)
+    else days.push({ day, calls: [call] })
+  }
+  return days
+}
+
 function CallIcon({ call }: { call: WhatsappCall }) {
   const { tone } = callOutcome(call)
   const outbound = call.direction === "outbound"
   const Icon = outbound ? PhoneOutgoing : tone === "missed" ? PhoneMissed : PhoneIncoming
-  // The direction word used to live as visible text next to the name, which
-  // is exactly what was squeezing the phone number off the row. The icon
-  // already says it (arrow in/out, red when missed) — carried for screen
-  // readers via this label instead of a second, competing line of text.
-  const label = outbound ? "Outgoing call" : tone === "missed" ? "Missed call" : "Incoming call"
   return (
     <span
       className={cn(
-        "flex h-10 w-10 shrink-0 items-center justify-center rounded-full",
-        tone === "missed" ? "bg-destructive/10 text-destructive" : "bg-whatsapp/10 text-whatsapp",
+        "flex h-11 w-11 shrink-0 items-center justify-center rounded-full",
+        tone === "missed" ? "bg-destructive-soft text-destructive" : "bg-success-soft text-success",
       )}
-      role="img"
-      aria-label={label}
     >
-      <Icon className="h-4 w-4" />
+      <Icon aria-hidden className="h-5 w-5" />
     </span>
   )
 }
 
-function CallRow({ call, accountId }: { call: WhatsappCall; accountId: string }) {
-  const outcome = callOutcome(call)
+/** The call as a line as long as the talk was. One nobody answered never gets going. */
+function TalkLine({ call, longest }: { call: WhatsappCall; longest: number }) {
+  const seconds = call.durationSeconds ?? 0
+  const { tone, label } = callOutcome(call)
+  const direction = call.direction === "outbound" ? "Outgoing" : "Incoming"
   return (
-    <li className="flex items-start gap-3 px-4 py-3.5">
+    <div className="min-w-0">
+      <p className={cn("text-sm", tone === "missed" ? "font-medium text-destructive" : "text-foreground-secondary")}>
+        {tone === "missed" && call.direction === "inbound" ? label : `${direction}, ${label.toLowerCase()}`}
+      </p>
+      {seconds > 0 ? (
+        <div style={{ width: `${Math.max(6, (seconds / longest) * 100)}%` }}>
+          <Bundle value={1} max={3} className="h-4" />
+        </div>
+      ) : (
+        <div aria-hidden className={cn("mt-2 w-10 border-t-2 border-dashed", tone === "missed" ? "border-destructive" : "border-border-strong")} />
+      )}
+    </div>
+  )
+}
+
+function CallRow({ call, accountId, longest }: { call: WhatsappCall; accountId: string; longest: number }) {
+  const outcome = callOutcome(call)
+  const who = callerLabel(call)
+  return (
+    <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-4 md:grid-cols-[auto_15rem_minmax(0,1fr)_auto]">
       <CallIcon call={call} />
-      <div className="min-w-0 flex-1 space-y-0.5">
-        <p className={cn("truncate font-medium", outcome.tone === "missed" && "text-destructive")}>
-          {callerLabel(call)}
-        </p>
-        {/* Its own line, not folded into the outcome text: that's what made
-            the number vanish on a phone-width screen in the first place.
-            Trimmed, matching callerLabel's own check — a whitespace-only
-            name falls back to the number as the name line above, and this
-            would otherwise repeat it right underneath. */}
-        {call.customerName?.trim() ? (
-          <p className="truncate font-mono text-xs text-muted-foreground">+{call.customerWaId}</p>
-        ) : null}
-        <p className={cn("truncate text-xs text-muted-foreground", outcome.tone === "missed" && "text-destructive")}>
-          {outcome.label}
+      <div className="min-w-0">
+        <p className="truncate text-base font-medium">{who}</p>
+        <p className="truncate text-sm text-foreground-secondary">
+          {TIME.format(new Date(call.createdAt))}
+          {/* An unnamed caller's title is already the number. */}
+          {call.customerName?.trim() ? `, +${call.customerWaId}` : ""}
         </p>
       </div>
-      {/* Stacked, not inline with the name: a fixed-width row here (date +
-          two buttons) is wide enough on its own to squeeze the name down to
-          an unreadable sliver once the viewport isn't generous. */}
-      <div className="flex shrink-0 flex-col items-end gap-1.5">
-        <p className="text-xs tabular-nums text-muted-foreground">{formatDateTime(call.createdAt)}</p>
-        <div className="flex items-center gap-1">
-          {call.conversationId ? (
-            <Button variant="ghost" size="icon-sm" asChild title="Open the chat">
-              <Link href={`/dashboard/chat/${call.conversationId}`} aria-label={`Open the chat with ${callerLabel(call)}`}>
-                <MessageSquare className="h-4 w-4" />
-              </Link>
-            </Button>
-          ) : null}
-          <CallButton
-            variant="label"
-            label={outcome.tone === "missed" ? "Call back" : "Call"}
-            accountId={accountId}
-            phoneNumberId={call.phoneNumberId}
-            customerWaId={call.customerWaId}
-            customerName={call.customerName}
-            conversationId={call.conversationId}
-          />
-        </div>
+      <div className="col-span-2 col-start-2 row-start-2 md:col-span-1 md:col-start-3 md:row-start-1">
+        <TalkLine call={call} longest={longest} />
+      </div>
+      <div className="flex shrink-0 items-center gap-1">
+        {call.conversationId ? (
+          <Button variant="ghost" size="icon" className="h-11 w-11 rounded-full" asChild>
+            <Link href={`/dashboard/chat/${call.conversationId}`} aria-label={`Open the chat with ${who}`}>
+              <MessageSquare />
+            </Link>
+          </Button>
+        ) : null}
+        <CallButton
+          variant="label"
+          label={outcome.tone === "missed" ? "Call back" : "Call"}
+          accountId={accountId}
+          phoneNumberId={call.phoneNumberId}
+          customerWaId={call.customerWaId}
+          customerName={call.customerName}
+          conversationId={call.conversationId}
+        />
       </div>
     </li>
   )
@@ -158,13 +185,14 @@ export default function CallsPage() {
 
   const items = data?.items ?? []
   const total = data?.total ?? 0
+  const longest = Math.max(1, ...items.map((c) => c.durationSeconds ?? 0))
   const forbidden = getErrorStatus(error) === 403
 
   return (
-    <div className="space-y-6 p-4 sm:p-6">
+    <div className="space-y-8">
       <PageHeader
         title="Calls"
-        description="WhatsApp calls with your customers. Incoming calls ring every teammate who can see all conversations; the first to answer takes it."
+        description="A call rings every teammate who can see all conversations. The first to answer takes it."
       />
 
       <Tabs
@@ -182,8 +210,7 @@ export default function CallsPage() {
         </TabsList>
       </Tabs>
 
-      <Card>
-        <CardContent className="p-0">
+      <section aria-label="Calls">
           {forbidden ? (
             <EmptyState
               plain
@@ -221,14 +248,20 @@ export default function CallsPage() {
               }
             />
           ) : (
-            <ul className="divide-y">
-              {items.map((call) => (
-                <CallRow key={call.id} call={call} accountId={accountId as string} />
+            <div className="space-y-8">
+              {byDay(items).map(({ day, calls }) => (
+                <div key={day}>
+                  <h2 className="text-lg">{day}</h2>
+                  <OpenList label={`Calls, ${day}`}>
+                    {calls.map((call) => (
+                      <CallRow key={call.id} call={call} accountId={accountId as string} longest={longest} />
+                    ))}
+                  </OpenList>
+                </div>
               ))}
-            </ul>
+            </div>
           )}
-        </CardContent>
-      </Card>
+      </section>
 
       {items.length < total ? (
         <div className="flex justify-center">

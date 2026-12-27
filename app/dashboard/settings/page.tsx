@@ -1,5 +1,6 @@
 "use client"
 
+import { PageHeader } from "@/components/page-header"
 import Link from "next/link"
 import { ChevronRight, CreditCard, Lock, Rocket, User, Users } from "lucide-react"
 import { InboxNotificationSettings } from "@/components/inbox-notification-settings"
@@ -50,7 +51,7 @@ const DOORS = [
 export default function SettingsPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-10">
-      <h1 className="text-3xl">Settings</h1>
+      <PageHeader title="Settings" />
 
       <ul className="divide-y divide-border-subtle border-y border-border-subtle">
         {DOORS.map((d) => (

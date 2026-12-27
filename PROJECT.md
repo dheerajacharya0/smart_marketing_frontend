@@ -535,6 +535,8 @@ button, and on a phone behind **More** (`/dashboard/more`). Add a page to
 - **Detail pages**: `/dashboard/drips/[id]`, `/dashboard/flows/[id]`, and
   `/dashboard/whatsapp/[accountId]?number=` for a number's health and settings.
 
+- **Frame**: menu, top bar and page title are one deep surface, with content on a sheet below it. See `DESIGN.md`, "Layout" and "Open Lists".
+
 **Known gaps (backend):** a chat row doesn't say whether its last reply came from
 the AI, a person or a campaign, so Home can't split "AI handled / you handled".
 Chat labels and contact tags are still stored apart; they are shown together until

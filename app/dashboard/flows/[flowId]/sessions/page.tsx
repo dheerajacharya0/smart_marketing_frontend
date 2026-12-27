@@ -6,6 +6,7 @@ import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
 import { ArrowLeft, Clock, Inbox } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
+import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { DataTable, type Column } from "@/components/data-table"
@@ -225,9 +226,7 @@ export default function FlowSessionsPage() {
         <Button variant="ghost" size="sm" onClick={() => router.push("/dashboard/flows")}>
           <ArrowLeft className="mr-2 h-4 w-4" /> Back to flows
         </Button>
-        <h2 className="text-3xl font-bold tracking-tight">
-          Sessions{flow ? `: ${flow.name}` : ""}
-        </h2>
+        <PageHeader title={flow ? flow.name : "Chatbot"} description="Everyone who has talked to this chatbot, and what they answered." />
       </div>
 
       <Card>

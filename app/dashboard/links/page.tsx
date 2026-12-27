@@ -2,13 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
-import { Copy, Link2, Loader2, MousePointerClick, Plus, TriangleAlert } from "lucide-react"
+import { Copy, Link2, Loader2, Plus, SendHorizontal } from "lucide-react"
 import toast from "react-hot-toast"
 import { copyToClipboard as copy } from "@/lib/copy-to-clipboard"
 
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -18,7 +16,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { DataTable, type Column } from "@/components/data-table"
+import { Bundle } from "@/components/bundle"
+import { LoadFailed } from "@/components/load-failed"
+import { OpenList, OpenListSkeleton } from "@/components/open-list"
+import { useCampaigns } from "@/hooks/use-queries"
+import { groupLinks } from "@/lib/link-groups"
 import { EmptyState } from "@/components/empty-state"
 import { Explain } from "@/components/explain"
 import { PageHeader } from "@/components/page-header"
@@ -52,6 +54,8 @@ export default function LinksPage() {
   const [numbersResolved, setNumbersResolved] = useState(false)
 
   const [links, setLinks] = useState<TrackedLink[]>([])
+  const [total, setTotal] = useState(0)
+  const { data: campaigns } = useCampaigns(accountId)
   const [isLoading, setIsLoading] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
 
@@ -66,6 +70,7 @@ export default function LinksPage() {
     listTrackedLinks(accountId, 100, 0)
       .then((res) => {
         setLinks(Array.isArray(res.links) ? res.links : [])
+        setTotal(res.total ?? 0)
         setLoadError(null)
       })
       // A failure here is not an empty list — say which, or the page claims you
@@ -121,71 +126,9 @@ export default function LinksPage() {
     }
   }
 
-  const columns: Column<TrackedLink>[] = [
-    {
-      key: "url",
-      header: "Short link",
-      card: "title",
-      cell: (link) => (
-        <button
-          type="button"
-          onClick={() => copy(link.url, "Link")}
-          // `flex` + `min-w-0` on both the button and the text span, not
-          // `inline-flex`: a long URL used to wrap to two lines inside an
-          // inline-flex row, and flexbox centers the icon against the whole
-          // wrapped block's height rather than flowing it after the last
-          // line — it visually floated away from the text instead of
-          // sitting next to it. Truncating to one line keeps the icon
-          // where it belongs; the full URL still copies either way.
-          className="flex w-full min-w-0 items-center gap-1.5 text-left font-mono text-xs underline-offset-4 hover:underline"
-          title={link.url}
-        >
-          <span className="min-w-0 flex-1 truncate">{link.url}</span>
-          <Copy className="h-3 w-3 shrink-0 opacity-60" />
-        </button>
-      ),
-    },
-    {
-      key: "destination",
-      header: "Goes to",
-      card: "meta",
-      className: "max-w-72 truncate hide-on-lg",
-      cell: (link) => (
-        <span className="text-sm text-muted-foreground">
-          {/* A per-recipient campaign link and a hand-made one look identical
-              in a list of URLs; the origin is what makes the row readable. */}
-          {link.campaignId ? (
-            <Badge variant="outline" className="mr-1.5 text-xs font-normal">
-              Campaign
-            </Badge>
-          ) : null}
-          {link.destination}
-        </span>
-      ),
-    },
-    {
-      key: "clicks",
-      header: "Clicks",
-      cardLabel: "Clicks",
-      sortValue: (l) => l.clickCount,
-      cell: (link) => (
-        <span className="inline-flex items-center gap-1 text-sm tabular-nums">
-          <MousePointerClick className="h-3.5 w-3.5 text-muted-foreground" />
-          {link.clickCount}
-        </span>
-      ),
-    },
-    {
-      key: "last",
-      header: "Last click",
-      cardLabel: "Last click",
-      className: "whitespace-nowrap hide-on-md",
-      sortValue: (l) => l.lastClickedAt ?? "",
-      cell: (link) => (
-        <span className="text-sm text-muted-foreground">{formatDate(link.lastClickedAt)}</span>
-      ),
-    },
-  ]
+  const groups = groupLinks(links)
+  const mostClicks = Math.max(0, ...groups.map((g) => g.clicks))
+  const campaignName = (id: string) => campaigns?.find((c) => c.id === id)?.name
 
   const blockedReason = accountId
     ? undefined
@@ -196,52 +139,42 @@ export default function LinksPage() {
         : "Link a WhatsApp Business or Facebook account first."
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Links"
-        description="Short links you can measure, and the one that grows your list."
-      />
+    <div className="space-y-12">
+      <PageHeader title="Links" description="Short links you can measure, and the one that grows your list." />
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Link2 className="h-4 w-4" />
-            Opt-in link
-          </CardTitle>
-          <CardDescription>
-            Share this anywhere: a bio, a poster, a receipt. Tapping it opens WhatsApp with one
-            word ready to send, and sending it is what records their{" "}
-            <Explain term="opt-in">consent</Explain>.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <section aria-labelledby="optin-title" className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-14">
+        <div className="space-y-5">
+          <div>
+            <h2 id="optin-title" className="text-2xl">
+              Let people say yes themselves
+            </h2>
+            <p className="mt-2 max-w-[60ch] text-foreground-secondary">
+              Put this link in a bio, on a poster, on a receipt. Tapping it opens WhatsApp with one word ready to send.
+              Sending it records their <Explain term="opt-in">consent</Explain>.
+            </p>
+          </div>
+
           {usableNumbers.length === 0 ? (
-            <div className="flex gap-2.5 rounded-md border border-border-subtle p-3">
-              {accountId && !numbersResolved ? (
-                <>
-                  <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-muted-foreground" />
-                  <p className="text-sm text-muted-foreground">Finding your WhatsApp number…</p>
-                </>
-              ) : (
-                <>
-                  <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                  <p className="text-sm text-muted-foreground">
-                    {blockedReason ?? "No registered WhatsApp number on this account yet."}{" "}
-                    <Link href="/dashboard/whatsapp" className="underline underline-offset-4">
-                      Set up a number
-                    </Link>{" "}
-                    and the link builds itself.
-                  </p>
-                </>
-              )}
-            </div>
+            accountId && !numbersResolved ? (
+              <p className="flex items-center gap-2 text-sm text-foreground-secondary">
+                <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> Finding your WhatsApp number…
+              </p>
+            ) : (
+              <p className="text-sm text-foreground-secondary">
+                {blockedReason ?? "No registered WhatsApp number on this account yet."}{" "}
+                <Link href="/dashboard/whatsapp" className="font-medium text-primary underline underline-offset-4">
+                  Set up a number
+                </Link>{" "}
+                and the link builds itself.
+              </p>
+            )
           ) : (
             <>
               <div className="grid items-start gap-4 sm:grid-cols-2">
                 <div className="grid gap-2">
                   <Label htmlFor="optin-number">Your number</Label>
                   <Select value={numberId} onValueChange={setNumberId}>
-                    <SelectTrigger id="optin-number">
+                    <SelectTrigger id="optin-number" className="h-11">
                       <span className="min-w-0 flex-1 truncate text-left">
                         <SelectValue />
                       </span>
@@ -259,7 +192,7 @@ export default function LinksPage() {
                 <div className="grid gap-2">
                   <Label htmlFor="optin-keyword">Word they send</Label>
                   <Select value={keyword} onValueChange={setKeyword}>
-                    <SelectTrigger id="optin-keyword">
+                    <SelectTrigger id="optin-keyword" className="h-11">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -271,127 +204,179 @@ export default function LinksPage() {
                     </SelectContent>
                   </Select>
                   {/* The backend only counts a keyword when it is the entire
-                      message, so this is a fixed list rather than a text box —
-                      "START — saw your poster" would record nothing. */}
-                  <p className="text-xs text-muted-foreground">
-                    Has to be sent on its own, so it isn&apos;t editable.
-                  </p>
+                      message, so this is a fixed list rather than a text box:
+                      "START, saw your poster" would record nothing. */}
+                  <p className="text-xs text-foreground-secondary">It only counts when sent on its own.</p>
                 </div>
               </div>
-
-              {optInDestination && (
-                <div className="rounded-md border border-border-subtle bg-muted/40 p-3">
-                  <p className="mb-1.5 text-xs font-medium text-muted-foreground">
-                    Opens WhatsApp to
-                  </p>
-                  <p className="break-all font-mono text-xs">{optInDestination}</p>
-                </div>
-              )}
 
               <div className="flex flex-wrap gap-2">
                 <Button
+                  className="h-11"
                   onClick={() => optInDestination && create(optInDestination, "optin")}
                   disabled={!optInDestination || creating !== null}
                 >
-                  {creating === "optin" ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  ) : (
-                    <Plus className="mr-2 h-4 w-4" />
-                  )}
-                  Create &amp; copy tracked link
+                  {creating === "optin" ? <Loader2 className="animate-spin" /> : <Copy />}
+                  Create and copy the link
                 </Button>
                 {optInDestination && (
-                  <Button variant="outline" onClick={() => copy(optInDestination, "WhatsApp link")}>
-                    <Copy className="mr-2 h-4 w-4" /> Copy without tracking
+                  <Button variant="outline" className="h-11" onClick={() => copy(optInDestination, "WhatsApp link")}>
+                    Copy without counting
                   </Button>
                 )}
               </div>
-              <p className="text-xs text-muted-foreground">
-                The tracked version counts how many people opened it, so you can tell a poster that
-                got looked at from one that got used.
+              <p className="max-w-[60ch] text-sm text-foreground-secondary">
+                The first one counts how many times it was opened, so you can tell which poster works.
               </p>
             </>
           )}
-        </CardContent>
-      </Card>
+        </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Track any link</CardTitle>
-          <CardDescription>
-            Wrap a page of your own to count clicks from WhatsApp. This measures traffic. It
-            doesn&apos;t collect consent.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form
-            className="flex flex-col gap-2 sm:flex-row"
-            onSubmit={(e) => {
-              e.preventDefault()
-              const dest = destination.trim()
-              if (dest) create(dest, "custom")
-            }}
-          >
-            <Input
-              value={destination}
-              onChange={(e) => setDestination(e.target.value)}
-              placeholder="https://your-shop.example/offer"
-              type="url"
-              className="flex-1"
-              disabled={!accountId}
-            />
-            <Button type="submit" variant="outline" disabled={!destination.trim() || creating !== null}>
-              {creating === "custom" ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <Plus className="mr-2 h-4 w-4" />
-              )}
-              Create link
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+        <OptInScene number={selectedNumber} keyword={keyword} />
+      </section>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>All links</CardTitle>
-          <CardDescription>
-            Campaign sends mint one link per recipient, so a campaign with 500 people adds 500 rows.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <DataTable
-            columns={columns}
-            rows={links}
-            getRowKey={(link) => link.id}
-            isLoading={isLoading}
-            skeletonRows={4}
-            error={
-              loadError ? (
-                <EmptyState
-                  plain
-                  icon={TriangleAlert}
-                  title="Couldn't load your links"
-                  description={`${loadError}. Nothing has been deleted. This is a problem reading the list.`}
-                  action={
-                    <Button variant="outline" onClick={fetchLinks}>
-                      Try again
-                    </Button>
-                  }
-                />
-              ) : undefined
-            }
-            empty={
-              <EmptyState
-                plain
-                icon={Link2}
-                title="No links yet"
-                description="Create an opt-in link above, or turn on link tracking when you send a campaign."
-              />
-            }
+      <section aria-labelledby="track-title" className="border-t border-border-subtle pt-8">
+        <h2 id="track-title" className="text-xl">
+          Count clicks on any page
+        </h2>
+        <p className="mt-1 max-w-[60ch] text-sm text-foreground-secondary">
+          Paste a page of your own and share the short link instead. This counts visits. It doesn&apos;t collect consent.
+        </p>
+        <form
+          className="mt-4 flex max-w-3xl flex-col gap-2 sm:flex-row"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const dest = destination.trim()
+            if (dest) create(dest, "custom")
+          }}
+        >
+          <Input
+            value={destination}
+            onChange={(e) => setDestination(e.target.value)}
+            placeholder="https://your-shop.example/offer"
+            aria-label="Page address"
+            type="url"
+            className="h-11 flex-1"
+            disabled={!accountId}
           />
-        </CardContent>
-      </Card>
+          <Button type="submit" variant="outline" className="h-11" disabled={!destination.trim() || creating !== null}>
+            {creating === "custom" ? <Loader2 className="animate-spin" /> : <Plus />}
+            Create link
+          </Button>
+        </form>
+      </section>
+
+      <section aria-labelledby="links-title">
+        <h2 id="links-title" className="text-xl">
+          Your links
+        </h2>
+        {links.length > 0 && (
+          <p className="mb-2 mt-1 text-sm text-foreground-secondary">
+            {total > links.length ? `Your latest ${links.length} of ${total.toLocaleString()} short links. ` : ""}A campaign
+            makes one link per person, so each campaign is one line here.
+          </p>
+        )}
+        {!accountResolved || isLoading ? (
+          <OpenListSkeleton rows={3} className="h-4" />
+        ) : loadError ? (
+          <LoadFailed message={`${loadError}. Nothing has been deleted.`} onRetry={fetchLinks} />
+        ) : groups.length === 0 ? (
+          <EmptyState
+            plain
+            icon={Link2}
+            title="No links yet"
+            description="Create an opt-in link above, or turn on link tracking when you send a campaign."
+          />
+        ) : (
+          <OpenList label="Your links">
+            {groups.map((group) => (
+              <li
+                key={group.key}
+                className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-5 md:grid-cols-[5rem_9rem_minmax(0,1fr)_auto] md:gap-x-6"
+              >
+                <p className="min-w-12 text-right">
+                  <span className="block font-display text-3xl font-semibold leading-none">{group.clicks.toLocaleString()}</span>
+                  <span className="text-sm text-foreground-secondary">{group.clicks === 1 ? "click" : "clicks"}</span>
+                </p>
+                <Bundle value={group.clicks} max={mostClicks} className="hidden md:block" />
+                <div className="min-w-0 md:col-start-3">
+                  <h3 className="truncate text-base font-medium" title={group.destination}>
+                    {readable(group.destination)}
+                  </h3>
+                  <p className="break-words text-sm text-foreground-secondary">
+                    {group.campaignId ? (
+                      <>
+                        <Link
+                          href={`/dashboard/campaigns/${group.campaignId}`}
+                          className="font-medium text-primary underline-offset-4 hover:underline"
+                        >
+                          {campaignName(group.campaignId) ?? "Campaign"}
+                        </Link>
+                        {`, opened by ${group.opened} of ${group.links}`}
+                      </>
+                    ) : (
+                      <span className="font-mono text-xs">{group.url?.replace(/^https?:\/\//, "")}</span>
+                    )}
+                  </p>
+                  <p className="text-sm text-foreground-secondary">
+                    {group.lastClickedAt ? `Last click ${formatDate(group.lastClickedAt)}` : "Not clicked yet"}
+                  </p>
+                </div>
+                {group.url && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-11 w-11 rounded-full"
+                    aria-label={`Copy the short link to ${readable(group.destination)}`}
+                    onClick={() => copy(group.url as string, "Link")}
+                  >
+                    <Copy />
+                  </Button>
+                )}
+              </li>
+            ))}
+          </OpenList>
+        )}
+      </section>
+    </div>
+  )
+}
+
+/** An address without the parts nobody reads. An opt-in link says what it does instead. */
+function readable(destination: string): string {
+  const optIn = destination.match(/^https:\/\/wa\.me\/(\d+)\?text=(.+)$/)
+  if (optIn) {
+    try {
+      return `Opens a chat with +${optIn[1]}, ready to send "${decodeURIComponent(optIn[2].replace(/\+/g, " "))}"`
+    } catch {
+      // A malformed address still reads fine as it is.
+    }
+  }
+  return destination.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")
+}
+
+/** What a person sees after tapping the opt-in link: your chat, the word typed, one tap to go. */
+function OptInScene({ number, keyword }: { number: SenderNumber | undefined; keyword: string }) {
+  return (
+    <div aria-hidden className="relative mx-auto flex h-80 w-full max-w-md flex-col overflow-hidden rounded-xl bg-muted shadow-lg">
+      <div className="flex items-center gap-3 bg-whatsapp-dark px-4 py-3 text-stage-paper">
+        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-stage-paper/20 font-semibold">
+          {(number?.verifiedName ?? "Y").charAt(0).toUpperCase()}
+        </span>
+        <span className="min-w-0">
+          <span className="block truncate font-medium">{number?.verifiedName || "Your business"}</span>
+          <span className="block truncate text-sm opacity-90">{number?.displayPhoneNumber ?? "Your WhatsApp number"}</span>
+        </span>
+      </div>
+      <div className="relative flex-1">
+        <span className="doodle-wallpaper absolute inset-0" />
+      </div>
+      <div className="relative flex items-center gap-2 p-3">
+        <span className="flex h-12 min-w-0 flex-1 items-center rounded-full bg-surface-2 px-5 font-medium shadow-sm">{keyword}</span>
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-whatsapp-dark text-stage-paper shadow-sm">
+          <SendHorizontal className="h-5 w-5" />
+        </span>
+      </div>
     </div>
   )
 }

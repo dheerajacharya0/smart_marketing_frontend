@@ -2,7 +2,6 @@
 
 import Link from "next/link"
 import { Sparkles } from "lucide-react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 
 /**
  * "Start from a template" picker, shared by the segments and flows lists.
@@ -45,15 +44,14 @@ export function StarterLibrary({
   toolbar?: React.ReactNode
 }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          <Sparkles className="h-4 w-4" />
+    <section className="space-y-3">
+      <div>
+        <h2 className="flex items-center gap-2 text-lg">
+          <Sparkles aria-hidden className="h-5 w-5 text-primary" />
           {title}
-        </CardTitle>
-        <CardDescription>{description}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
+        </h2>
+        <p className="mt-1 text-sm text-foreground-secondary">{description}</p>
+      </div>
         {toolbar}
         {/* One scrolling row rather than a grid. Stacked in a narrow column the
             cards turned into a tall wall of paragraphs that pushed the actual
@@ -69,10 +67,10 @@ export function StarterLibrary({
             const body = (
               <>
                 <p className="text-sm font-medium">{option.label}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{option.blurb}</p>
+                <p className="mt-1 text-sm text-foreground-secondary">{option.blurb}</p>
               </>
             )
-            const shape = "w-60 shrink-0 snap-start rounded-sm border bg-background p-3"
+            const shape = "focus-ring w-64 shrink-0 snap-start rounded-lg bg-primary-soft/60 p-4"
             return disabled ? (
               <div
                 key={option.id}
@@ -86,14 +84,13 @@ export function StarterLibrary({
               <Link
                 key={option.id}
                 href={`${basePath}?starter=${encodeURIComponent(option.id)}`}
-                className={`${shape} transition-colors hover:border-foreground/20 hover:bg-accent/40`}
+                className={`${shape} transition-colors duration-fast ease-out-soft hover:bg-primary-soft`}
               >
                 {body}
               </Link>
             )
           })}
         </div>
-      </CardContent>
-    </Card>
+    </section>
   )
 }

@@ -10,7 +10,7 @@ const PHONE = { width: 360, height: 740 }
 
 const PAGES = [
   "/dashboard", "/dashboard/chat", "/dashboard/chat/c1", "/dashboard/contacts", "/dashboard/contacts/k1",
-  "/dashboard/segments", "/dashboard/calls", "/dashboard/campaigns", "/dashboard/links", "/dashboard/ai",
+  "/dashboard/segments", "/dashboard/calls", "/dashboard/campaigns", "/dashboard/whatsapp/a1/templates?wabaId=w1", "/dashboard/links", "/dashboard/ai",
   "/dashboard/automation", "/dashboard/flows", "/dashboard/flows/f1", "/dashboard/drips", "/dashboard/drips/d1", "/dashboard/whatsapp-flows",
   "/dashboard/results", "/dashboard/ads", "/dashboard/more", "/dashboard/whatsapp", "/dashboard/whatsapp/a1", "/dashboard/settings",
   "/dashboard/notifications", "/dashboard/integrations", "/dashboard/api-usage", "/dashboard/docs",
@@ -56,6 +56,14 @@ test.describe("on a phone", () => {
       expect(errors).toEqual([])
     })
   }
+
+  test("Revenue fits, for the staff who can see it", async ({ page }) => {
+    await useSampleApi(page, { platformAdmin: true })
+    await page.goto("/dashboard/revenue")
+    await expect(page.getByRole("heading", { name: "Day by day" })).toBeVisible({ timeout: 20_000 })
+    await page.waitForLoadState("networkidle")
+    expect((await overflowing(page)).wide).toBe(false)
+  })
 
   test("More lists every section and setup page", async ({ page }) => {
     await useSampleApi(page)

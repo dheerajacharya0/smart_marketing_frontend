@@ -1,5 +1,6 @@
 "use client"
 
+import { PageHeader } from "@/components/page-header"
 import Link from "next/link"
 import { ChevronRight, LogOut } from "lucide-react"
 
@@ -31,7 +32,7 @@ export default function MorePage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-8 pb-4">
-      <h1 className="text-3xl">More</h1>
+      <PageHeader title="More" />
 
       {sections.map((s) => (
         <section key={s.id} aria-labelledby={`more-${s.id}`}>

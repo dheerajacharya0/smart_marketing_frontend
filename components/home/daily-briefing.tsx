@@ -165,11 +165,11 @@ export function BriefingView({
   return (
     <section
       aria-label="Today"
-      className="overflow-hidden rounded-xl bg-surface-2 shadow-lg"
+      className="page-band stage"
     >
-      <div className="grid lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-        <div className="stage p-5 sm:p-7 lg:p-8">
-          <h1 className="max-w-[22ch] text-balance text-3xl">
+      <div className="grid gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+        <div className="min-w-0">
+          <h1 className="max-w-[22ch] text-balance text-3xl sm:text-4xl">
             <span className="stage-muted block">{greeting}.</span>
             {headline?.title ??
               (conversationsFailed ? "We couldn't check your inbox." : <span className="stage-muted">Checking your inbox…</span>)}
@@ -218,7 +218,7 @@ export function BriefingView({
           )}
         </div>
 
-        <div className="p-5 sm:p-7">
+        <div className="on-stage min-w-0 lg:border-l lg:border-stage-paper/15 lg:pl-10">
           <h2 className="text-lg">Also going on</h2>
           {campaignsFailed && (
             <LoadFailed className={FAILED} message="Couldn't load your campaigns." onRetry={onRetryCampaigns} />
