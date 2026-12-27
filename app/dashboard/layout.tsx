@@ -93,8 +93,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <main
                 ref={mainRef}
                 className={cn(
-                  // The light sheet, in front of the frame. Its width is what a page's title band measures itself against.
-                  "flex min-h-0 flex-1 flex-col bg-background [container-type:inline-size] [&:not(:has(.page-band))]:rounded-t-xl",
+                  // The light sheet, in front of the frame.
+                  "flex min-h-0 flex-1 flex-col bg-background [&:not(:has(.page-band))]:rounded-t-xl",
                   isFullBleed ? "overflow-hidden" : "overflow-auto",
                 )}
               >
@@ -105,8 +105,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     <AccessGate key={numberEpoch}>{children}</AccessGate>
                   </div>
                 ) : (
-                  <div className={cn("isolate mx-auto w-full max-w-[1400px] px-4 pb-8 pt-3 sm:px-6 lg:px-8 lg:pb-12 lg:pt-5")}>
-                    <AccessGate key={numberEpoch}>{children}</AccessGate>
+                  // What a title band measures its width against. Inside the scroller, not on it: a scroller's own
+                  // width counts its scrollbar, which made every tall page scroll sideways.
+                  <div className="[container-type:inline-size]">
+                    <div className="isolate mx-auto w-full max-w-[1400px] px-4 pb-8 pt-3 sm:px-6 lg:px-8 lg:pb-12 lg:pt-5">
+                      <AccessGate key={numberEpoch}>{children}</AccessGate>
+                    </div>
                   </div>
                 )}
               </main>

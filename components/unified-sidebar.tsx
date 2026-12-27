@@ -192,7 +192,7 @@ export default function UnifiedSidebar() {
         isActive={active}
         className={cn(
           "sidebar-item h-10 px-2.5 text-[0.9375rem] font-medium text-sidebar-foreground",
-          here ? "here" : "data-[active=true]:bg-transparent",
+          here ? "here data-[active=true]:bg-background data-[active=true]:text-foreground" : "data-[active=true]:bg-transparent",
           collapsed && "justify-center px-0",
         )}
       >
