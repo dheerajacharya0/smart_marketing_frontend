@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 
+import { useSidebar } from "@/components/ui/sidebar"
 import { useAccountId } from "@/hooks/use-account-id"
 import { useMissedCallCount } from "@/hooks/use-missed-calls"
 import { useNavPrefetch } from "@/hooks/use-nav-prefetch"
@@ -11,12 +12,16 @@ import { useNavVisibility } from "@/hooks/use-nav-visibility"
 import { isPageActive, sectionFor, showsSectionTabs } from "@/lib/nav"
 import { cn } from "@/lib/utils"
 
-/** The pages of the current section, side by side. Scrolls sideways on a phone. */
+/**
+ * The pages of the current section, side by side. Scrolls sideways on a phone.
+ * An open sidebar lists the same pages, so the tabs step aside for it.
+ */
 export function SectionTabs() {
   const pathname = usePathname() ?? ""
   const { accountId } = useAccountId()
   const { data: missedCalls } = useMissedCallCount(accountId)
   const visible = useNavVisibility()
+  const { state } = useSidebar()
   const prefetch = useNavPrefetch(accountId)
   const activeRef = useRef<HTMLAnchorElement>(null)
 
@@ -31,7 +36,7 @@ export function SectionTabs() {
   if (!section || pages.length < 2) return null
 
   return (
-    <nav aria-label={section.label} className="shrink-0 border-b border-border-subtle bg-background/70">
+    <nav aria-label={section.label} className={cn("shrink-0 border-b border-border-subtle bg-background/70", state === "expanded" && "md:hidden")}>
       <ul className="mx-auto flex max-w-[1400px] gap-1 overflow-x-auto px-3 [scrollbar-width:none] sm:px-5 lg:px-7">
         {pages.map((page) => {
           const active = isPageActive(pathname, page)

@@ -13,6 +13,7 @@ import { mapChatEvents } from "@/hooks/use-chat-messages"
 import { useChatPaymentLinks } from "@/hooks/use-queries"
 import { customerKnots, type Knot } from "@/lib/customer-thread"
 import { formatDateTimeShort } from "@/lib/format-date"
+import { readablePreview } from "@/lib/message-preview"
 import { cn } from "@/lib/utils"
 import { getChatMessages, getContactActivity, getConversationNotes, type Contact } from "@/services/api"
 
@@ -182,7 +183,7 @@ function KnotRow({ knot, last }: { knot: Knot; last: boolean }) {
                   m.sender === "me" ? "chat-bubble-out self-end" : "chat-bubble-in self-start",
                 )}
               >
-                {m.content}
+                {readablePreview(m.content)}
               </li>
             ))}
           </ul>

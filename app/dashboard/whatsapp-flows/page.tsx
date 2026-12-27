@@ -120,7 +120,7 @@ export default function WhatsappFlowsPage() {
         <p>
           Not the same as{" "}
           <Link href="/dashboard/flows" className="underline underline-offset-4">
-            Chatbot flows
+            Chatbots
           </Link>
           . A chatbot flow is a back-and-forth in ordinary messages; this is a form Meta renders
           inside the WhatsApp app, with fields the contact fills in and submits in one go.

@@ -76,10 +76,10 @@ const PATH = [
  * click; nothing in between.
  */
 export function FirstRunWelcome({
-  firstName,
+  name,
   onConnected,
 }: {
-  firstName?: string
+  name?: string
   /** Fired once the user closes the success screen — the page swaps to the connected dashboard. */
   onConnected?: () => void
 }) {
@@ -93,7 +93,7 @@ export function FirstRunWelcome({
           <PageHeader
             className="mb-0"
             eyebrow="Getting started"
-            title={firstName ? `Welcome, ${firstName}` : "Welcome aboard"}
+            title={name ? `Welcome, ${name}` : "Welcome aboard"}
             description="You're a few minutes from your first WhatsApp message. Start by connecting your number."
           />
         </div>

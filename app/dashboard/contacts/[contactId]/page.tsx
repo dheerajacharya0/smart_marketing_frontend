@@ -24,6 +24,7 @@ import {
   formatOptTimestamp,
   optedOutViaStop,
 } from "@/lib/contact-consent"
+import { contactLabel } from "@/lib/contact-name"
 import { CustomerThread } from "@/components/customer/customer-thread"
 import { ReachabilityCard } from "./reachability-card"
 
@@ -106,7 +107,7 @@ export default function ContactProfilePage({
   }
 
   const person = contact.data
-  const displayName = person.name || `+${person.waId}`
+  const displayName = contactLabel(person.name, person.waId)
   const attributes = Object.entries(person.attributes ?? {})
   const viaStop = optedOutViaStop(person)
 

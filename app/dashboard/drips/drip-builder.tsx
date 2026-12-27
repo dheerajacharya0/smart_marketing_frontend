@@ -247,7 +247,7 @@ export function DripBuilder({ context, drip }: { context: WhatsappContext; drip?
           <ArrowLeft className="mr-2 h-4 w-4" /> Back to sequences
         </Button>
         <div className="flex items-center justify-between">
-          <h2 className="text-3xl font-bold tracking-tight">{isEdit ? "Edit Sequence" : "New Sequence"}</h2>
+          <h2 className="text-3xl font-bold tracking-tight">{isEdit ? "Edit follow-up" : "New follow-up"}</h2>
           <Button onClick={handleSave} disabled={!canSave || isSaving}>
             {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
             {isEdit ? "Save Changes" : "Create Sequence"}

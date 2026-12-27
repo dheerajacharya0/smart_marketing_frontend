@@ -279,11 +279,11 @@ export default function DripsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Follow-ups"
+        title="Drip follow-ups"
         description="Automated message series sent to contacts on a schedule after they join."
         actions={
           <Button onClick={() => router.push("/dashboard/drips/new")} disabled={!context}>
-            <Plus className="mr-2 h-4 w-4" /> New Sequence
+            <Plus className="mr-2 h-4 w-4" /> New follow-up
           </Button>
         }
       />
@@ -295,7 +295,7 @@ export default function DripsPage() {
       <Card>
         <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
           <div>
-            <CardTitle>All sequences</CardTitle>
+            <CardTitle>Your follow-ups</CardTitle>
             <CardDescription>
               A <Explain term="drip">drip</Explain> runs per-contact, timed from each contact&apos;s
               own enrollment moment. Only <Explain term="opt-in">opted-in</Explain> contacts receive
@@ -312,11 +312,11 @@ export default function DripsPage() {
           {!isLoading && context && drips.length === 0 ? (
             <EmptyState
               icon={Mails}
-              title="No sequences yet"
-              description="A drip sequence is an automated message series sent to contacts on a schedule after they join, e.g. Welcome now, a tip after a day, an offer after a week."
+              title="No follow-ups yet"
+              description="A drip follow-up is a series of messages sent to contacts on a schedule after they join, e.g. Welcome now, a tip after a day, an offer after a week."
               action={
                 <Button onClick={() => router.push("/dashboard/drips/new")}>
-                  <Plus className="mr-2 h-4 w-4" /> New Sequence
+                  <Plus className="mr-2 h-4 w-4" /> New follow-up
                 </Button>
               }
               hint="Each contact moves through the steps on their own clock, starting the moment they enroll."

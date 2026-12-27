@@ -56,9 +56,9 @@ const NAVIGATE: PaletteEntry[] = [
   { label: "Campaigns", href: "/dashboard/campaigns", icon: Megaphone, keywords: "broadcast blast send bulk" },
   { label: "AI assistant", href: "/dashboard/ai", icon: Bot, keywords: "auto reply knowledge tags weekly summary robot" },
   { label: "Results", href: "/dashboard/results", icon: BarChart3, keywords: "analytics performance stats cost spend funnel" },
-  { label: "Automation", href: "/dashboard/automation", icon: Workflow, keywords: "rules triggers auto reply" },
-  { label: "Drip sequences", href: "/dashboard/drips", icon: Timer, keywords: "journey followup nurture" },
-  { label: "Chatbot flows", href: "/dashboard/flows", icon: Bot, keywords: "bot builder canvas" },
+  { label: "Rules", href: "/dashboard/automation", icon: Workflow, keywords: "automation triggers auto reply" },
+  { label: "Drip follow-ups", href: "/dashboard/drips", icon: Timer, keywords: "sequence journey followup nurture" },
+  { label: "Chatbots", href: "/dashboard/flows", icon: Bot, keywords: "flow bot builder canvas" },
   { label: "WhatsApp forms", href: "/dashboard/whatsapp-flows", icon: FileText, keywords: "meta forms flow" },
   { label: "WhatsApp setup", href: "/dashboard/whatsapp", icon: Phone, keywords: "waba number connect onboarding meta" },
   { label: "Revenue", href: "/dashboard/revenue", icon: BarChart3, keywords: "sales roas conversions" },
@@ -78,7 +78,7 @@ const ACTIONS: PaletteEntry[] = [
   { label: "Add a contact", href: "/dashboard/contacts?new=1", icon: Users, keywords: "new person create" },
   { label: "Import contacts", href: "/dashboard/contacts?import=1", icon: Upload, keywords: "csv upload bulk" },
   { label: "New segment", href: "/dashboard/segments/new", icon: Users, keywords: "audience filter create" },
-  { label: "New chatbot flow", href: "/dashboard/flows/new", icon: Bot, keywords: "bot builder create" },
+  { label: "New chatbot", href: "/dashboard/flows/new", icon: Bot, keywords: "flow bot builder create" },
   { label: "Manage plan", href: "/dashboard/settings/plan", icon: CreditCard, keywords: "subscription upgrade starter growth pro" },
 ]
 

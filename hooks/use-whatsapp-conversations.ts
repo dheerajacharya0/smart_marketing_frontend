@@ -11,6 +11,8 @@ import {
   type ConversationFilters,
 } from "@/services/api"
 import { useActiveNumber } from "@/hooks/use-active-number"
+import { contactLabel } from "@/lib/contact-name"
+import { readablePreview } from "@/lib/message-preview"
 import { reportSilent, swallow } from "@/lib/observability"
 import { useChatSocket, type ChatSocketMessage } from "@/hooks/use-chat-socket"
 
@@ -77,8 +79,8 @@ function mapConversation(raw: RawConversation): Conversation {
     wabaId: raw.wabaId,
     phoneNumberId: raw.phoneNumberId,
     contactWaId: raw.contactWaId,
-    name: raw.contactName || raw.contactWaId,
-    lastMessage: raw.lastMessagePreview || "",
+    name: contactLabel(raw.contactName, raw.contactWaId),
+    lastMessage: readablePreview(raw.lastMessagePreview),
     // A row with no timestamp sorts to the bottom rather than becoming an
     // Invalid Date that breaks every comparison it touches.
     lastMessageAt: raw.lastMessageAt ? new Date(raw.lastMessageAt) : new Date(0),

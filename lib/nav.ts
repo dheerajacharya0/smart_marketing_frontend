@@ -90,7 +90,7 @@ export const NAV_SECTIONS: NavSection[] = [
     pages: [
       { href: "/dashboard/automation", label: "Rules", hint: "When something happens, do something" },
       { href: "/dashboard/flows", label: "Chatbots", hint: "Step-by-step conversations you draw" },
-      { href: "/dashboard/drips", label: "Follow-ups", hint: "Messages sent over days or weeks" },
+      { href: "/dashboard/drips", label: "Drip follow-ups", hint: "Messages sent over days or weeks" },
       { href: "/dashboard/whatsapp-flows", label: "Forms", hint: "Forms people fill in inside WhatsApp" },
     ],
   },

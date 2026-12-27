@@ -108,7 +108,7 @@ export default function FlowsPage() {
         }
         actions={
           <Button onClick={() => router.push("/dashboard/flows/new")} disabled={!context}>
-            <Plus className="mr-2 h-4 w-4" /> New Flow
+            <Plus className="mr-2 h-4 w-4" /> New chatbot
           </Button>
         }
       />
@@ -120,10 +120,10 @@ export default function FlowsPage() {
       <Card>
         <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
           <div>
-            <CardTitle>All Flows</CardTitle>
+            <CardTitle>Your chatbots</CardTitle>
             <CardDescription>
-              Lower priority number runs first when several flows could trigger; flows take priority
-              over automation rules.
+              Lower priority number runs first when several chatbots could start; chatbots go
+              before rules.
             </CardDescription>
           </div>
           {journeyLimit != null && journeysUsed != null && (
@@ -138,13 +138,13 @@ export default function FlowsPage() {
               <div className="rounded-full bg-accent p-3 mb-3">
                 <Bot className="h-6 w-6 text-accent-foreground" />
               </div>
-              <h3 className="text-lg font-medium">No flows yet</h3>
+              <h3 className="text-lg font-medium">No chatbots yet</h3>
               <p className="text-sm text-muted-foreground mt-1 mb-4 max-w-md text-center">
-                A flow is a stateful chatbot: a keyword starts it, then it sends messages, shows buttons,
+                A keyword starts the chatbot, then it sends messages, shows buttons,
                 asks questions and can hand off to a human, all without you touching the inbox.
               </p>
               <Button onClick={() => router.push("/dashboard/flows/new")}>
-                <Plus className="mr-2 h-4 w-4" /> New Flow
+                <Plus className="mr-2 h-4 w-4" /> New chatbot
               </Button>
             </div>
           ) : (

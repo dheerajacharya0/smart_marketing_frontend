@@ -68,6 +68,7 @@ import { SavedGroups } from "@/components/customer/saved-groups"
 import { InsightBanner } from "@/components/insight-banner"
 import { BulkConsentDialog } from "@/components/contacts/bulk-consent-dialog"
 import { CONTACTS_PAGE_SIZE, useContacts } from "@/hooks/use-queries"
+import { contactLabel, realName } from "@/lib/contact-name"
 import { contactsInsight, type ContactsInsightInput } from "@/lib/insights"
 import { CONSENT_STATE_LABELS, consentState, optStatusTooltip, optedOutViaStop } from "@/lib/contact-consent"
 import { ConsentBadge } from "@/components/contacts/consent-badge"
@@ -372,7 +373,7 @@ export default function ContactsPage() {
       key: "name",
       header: "Name",
       card: "title",
-      sortValue: (c) => c.name || formatPhone(c.waId),
+      sortValue: (c) => contactLabel(c.name, c.waId),
       cell: (contact) => (
         // The row and the phone card both open the profile now; this stays a
         // real link so it keeps middle-click, "open in new tab" and a visible
@@ -382,7 +383,7 @@ export default function ContactsPage() {
           href={`/dashboard/contacts/${contact.id}`}
           className="font-medium underline-offset-4 hover:underline"
         >
-          {contact.name || (
+          {realName(contact.name) ?? (
             <span className="text-muted-foreground">{formatPhone(contact.waId)}</span>
           )}
         </Link>
@@ -397,9 +398,9 @@ export default function ContactsPage() {
       cell: (contact) => <span className="font-mono text-sm">{formatPhone(contact.waId)}</span>,
       // An unnamed contact's title is already the number; don't say it twice.
       cardCell: (contact) =>
-        contact.name || isUnreachable(contact) ? (
+        realName(contact.name) || isUnreachable(contact) ? (
           <span className="inline-flex flex-wrap items-center gap-2">
-            {contact.name && <span className="font-mono">{formatPhone(contact.waId)}</span>}
+            {realName(contact.name) && <span className="font-mono">{formatPhone(contact.waId)}</span>}
             <UnreachableBadge contact={contact} />
           </span>
         ) : null,

@@ -43,7 +43,7 @@ export default function DashboardPage() {
   const [phoneNumberId, setPhoneNumberId] = useState<string | undefined>(undefined)
   const [accountResolved, setAccountResolved] = useState(false)
   const [accountLookupFailed, setAccountLookupFailed] = useState(false)
-  const [firstName, setFirstName] = useState<string>("")
+  const [userName, setUserName] = useState<string>("")
 
   // Re-run after a first connect from the welcome screen, so the dashboard
   // swaps to the connected view without a reload.
@@ -53,7 +53,8 @@ export default function DashboardPage() {
       setAccountResolved(true)
       return
     }
-    setFirstName((user.name || "").split(" ")[0] || "")
+    // Whole: the name is often the business, not a person.
+    setUserName((user.name || "").trim())
     setAccountLookupFailed(false)
     try {
       const ctx = await getActiveWhatsappContext()
@@ -120,7 +121,7 @@ export default function DashboardPage() {
     // Nothing to chart yet, and six of the checklist's seven steps would be
     // locked — a brand-new account gets one focused screen whose job is the
     // connect. The checklist takes over once a number is linked.
-    return <FirstRunWelcome firstName={firstName} onConnected={handleConnected} />
+    return <FirstRunWelcome name={userName} onConnected={handleConnected} />
   }
 
   return (
@@ -135,7 +136,7 @@ export default function DashboardPage() {
         accountId={accountId}
         phoneNumberId={phoneNumberId}
         canManage={can("manager")}
-        greeting={firstName ? `${greeting()}, ${firstName}` : greeting()}
+        greeting={userName ? `${greeting()}, ${userName}` : greeting()}
         campaigns={campaigns}
         campaignsLoading={!accountResolved || campaignsQuery.isLoading}
         campaignsFailed={campaignsQuery.isError && !campaignsQuery.data}
