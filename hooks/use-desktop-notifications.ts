@@ -12,6 +12,8 @@ import {
   showMessageNotification,
   type PermissionState,
 } from "@/lib/desktop-notification"
+import { contactLabel } from "@/lib/contact-name"
+import { readablePreview } from "@/lib/message-preview"
 import { isPushActive } from "@/lib/push-state"
 
 const ENABLED_CHANGED = "desktop-notifications-enabled-changed"
@@ -107,8 +109,10 @@ export function useDesktopNotifications() {
       const id = conversation?.id
       if (!id) return
       showMessageNotification({
-        title: conversation?.contactName || conversation?.contactWaId || "New message",
-        body: previewOf(conversation?.lastMessagePreview),
+        title: conversation?.contactWaId
+          ? contactLabel(conversation.contactName, conversation.contactWaId)
+          : conversation?.contactName || "New message",
+        body: previewOf(readablePreview(conversation?.lastMessagePreview)),
         tag: id,
         url: `/dashboard/chat/${id}`,
       })

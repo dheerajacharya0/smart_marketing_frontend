@@ -203,7 +203,7 @@ export function FlowBuilder({
           <ArrowLeft className="mr-2 h-4 w-4" /> Back to flows
         </Button>
         <div className="flex items-center justify-between">
-          <h2 className="text-3xl font-bold tracking-tight">{isEdit ? "Edit Flow" : "New Flow"}</h2>
+          <h2 className="text-3xl font-bold tracking-tight">{isEdit ? "Edit chatbot" : "New chatbot"}</h2>
           <Button onClick={handleSave} disabled={!canSave || isSaving}>
             {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
             {isEdit ? "Save Changes" : "Create Flow"}

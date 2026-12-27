@@ -63,17 +63,24 @@ test.describe("on a phone", () => {
     await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "More" }).click()
     await expect(page.getByRole("heading", { name: "More", level: 1 })).toBeVisible({ timeout: 20_000 })
     const main = page.locator("main").last()
-    for (const name of [/^AI assistant/, /^Automate/, /^Results/, /^WhatsApp numbers/, /^Settings/]) {
+    for (const name of [/^Customers/, /^Templates/, /^AI assistant/, /^Chatbots/, /^Drip follow-ups/, /^WhatsApp numbers/, /^Settings/]) {
       await expect(main.getByRole("link", { name })).toBeVisible()
     }
     await expect(main.getByRole("link", { name: /^Admin/ })).toHaveCount(0)
   })
 })
 
-test("the menu has six sections and tabs lead to their pages", async ({ page }) => {
+test("the menu lists every page by name, and tabs take over when it is closed", async ({ page }) => {
   await useSampleApi(page)
   await page.goto("/dashboard/contacts")
+  const menu = page.locator('[data-sidebar="menu"]')
+  for (const name of ["Customers", "Templates", "Rules", "Chatbots", "Drip follow-ups", "Forms", "Ads"]) {
+    await expect(menu.getByRole("link", { name, exact: true })).toBeVisible({ timeout: 20_000 })
+  }
+  await expect(menu.getByRole("link", { name: "Customers" })).toHaveAttribute("aria-current", "page")
   const tabs = page.getByRole("navigation", { name: "Inbox" })
+  await expect(tabs).toBeHidden()
+  await page.keyboard.press("Control+b")
   await expect(tabs.getByRole("link")).toHaveCount(4)
   await expect(tabs.getByRole("link", { name: "Customers" })).toHaveAttribute("aria-current", "page")
   await expect(page.locator('[data-sidebar="menu"] [data-sidebar="menu-item"]')).toHaveCount(6)
@@ -82,9 +89,9 @@ test("the menu has six sections and tabs lead to their pages", async ({ page }) 
 test("an agent isn't offered pages they can't open", async ({ page }) => {
   await useSampleApi(page, { role: "agent" })
   await page.goto("/dashboard/flows")
-  const tabs = page.getByRole("navigation", { name: "Automate" })
-  await expect(tabs.getByRole("link", { name: "Chatbots" })).toBeVisible()
-  await expect(tabs.getByRole("link", { name: "Rules" })).toHaveCount(0)
+  const menu = page.locator('[data-sidebar="menu"]')
+  await expect(menu.getByRole("link", { name: "Chatbots" })).toBeVisible({ timeout: 20_000 })
+  await expect(menu.getByRole("link", { name: "Rules" })).toHaveCount(0)
   await expect(page.locator('[data-sidebar="menu"]').getByRole("link", { name: /AI assistant/ })).toHaveCount(0)
 })
 

@@ -10,8 +10,8 @@ import { useNavVisibility } from "@/hooks/use-nav-visibility"
 import { NAV_SECTIONS, SETUP_LINKS } from "@/lib/nav"
 import { logout } from "@/services/api"
 
-/** Sections the phone's bottom bar already shows. */
-const ON_TAB_BAR = ["home", "inbox", "campaigns"]
+/** Pages the phone's bottom bar already opens. */
+const ON_TAB_BAR = ["/dashboard", "/dashboard/chat", "/dashboard/campaigns"]
 
 const ROW =
   "focus-ring flex min-h-14 w-full items-center gap-4 rounded-md px-1 py-2 text-left transition-colors duration-fast ease-out-soft hover:bg-surface-2 active:bg-surface-2"
@@ -24,26 +24,36 @@ export default function MorePage() {
   const { data: alerts } = useAlerts(accountId, can("manager"))
   const alertCount = (alerts ?? []).filter((a) => !a.acknowledged).length
 
-  const sections = NAV_SECTIONS.filter((s) => !ON_TAB_BAR.includes(s.id))
-    .map((s) => ({ ...s, pages: s.pages.filter((p) => visible(p.href)) }))
-    .filter((s) => s.pages.length > 0)
+  const sections = NAV_SECTIONS.map((s) => ({
+    ...s,
+    pages: s.pages.filter((p) => !ON_TAB_BAR.includes(p.href) && visible(p.href)),
+  })).filter((s) => s.pages.length > 0)
 
   return (
     <div className="mx-auto max-w-2xl space-y-8 pb-4">
       <h1 className="text-3xl">More</h1>
 
-      <ul className="space-y-1">
-        <MoreRow href="/dashboard/contacts" label="Customers" hint="Everyone you can message" icon={NAV_SECTIONS[1].icon} />
-        {sections.map((s) => (
-          <MoreRow
-            key={s.id}
-            href={s.pages[0].href}
-            label={s.label}
-            hint={s.pages.length > 1 ? s.pages.map((p) => p.label).join(", ") : s.pages[0].hint}
-            icon={s.icon}
-          />
-        ))}
-      </ul>
+      {sections.map((s) => (
+        <section key={s.id} aria-labelledby={`more-${s.id}`}>
+          <h2 id={`more-${s.id}`} className="flex items-center gap-2.5 text-lg">
+            <s.icon aria-hidden className="h-5 w-5 shrink-0 text-primary-emphasis" />
+            {s.label}
+          </h2>
+          <ul className="mt-2 divide-y divide-border-subtle border-y border-border-subtle">
+            {s.pages.map((p) => (
+              <li key={p.href}>
+                <Link href={p.href} className={ROW}>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-medium">{p.label}</span>
+                    <span className="block text-sm text-foreground-secondary">{p.hint}</span>
+                  </span>
+                  <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-foreground-secondary" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
 
       <section aria-labelledby="more-setup">
         <h2 id="more-setup" className="text-lg">
@@ -80,32 +90,5 @@ export default function MorePage() {
         </ul>
       </section>
     </div>
-  )
-}
-
-function MoreRow({
-  href,
-  label,
-  hint,
-  icon: Icon,
-}: {
-  href: string
-  label: string
-  hint: string
-  icon: React.ComponentType<{ className?: string }>
-}) {
-  return (
-    <li>
-      <Link href={href} className={ROW}>
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary-emphasis">
-          <Icon className="h-5 w-5" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-medium">{label}</span>
-          <span className="block truncate text-sm text-foreground-secondary">{hint}</span>
-        </span>
-        <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-foreground-secondary" />
-      </Link>
-    </li>
   )
 }

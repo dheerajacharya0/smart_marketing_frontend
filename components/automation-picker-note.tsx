@@ -22,7 +22,7 @@ const OPTIONS = [
   {
     id: "automation" as const,
     icon: Zap,
-    title: "Automation",
+    title: "Rules",
     href: "/dashboard/automation",
     when: "Something happens, you react. No back-and-forth.",
     example: "Someone texts \"hours\": send your opening times and tag them.",
@@ -30,7 +30,7 @@ const OPTIONS = [
   {
     id: "flow" as const,
     icon: Bot,
-    title: "Chatbot flow",
+    title: "Chatbots",
     href: "/dashboard/flows",
     when: "A back-and-forth where the next message depends on their answer.",
     example: "Ask what they need, then branch to sales or support.",
@@ -38,7 +38,7 @@ const OPTIONS = [
   {
     id: "drip" as const,
     icon: Mails,
-    title: "Drip sequence",
+    title: "Drip follow-ups",
     href: "/dashboard/drips",
     when: "Messages on a schedule after someone joins. No reply needed.",
     example: "Welcome now, tips on day 2, an offer on day 7.",

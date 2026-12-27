@@ -5,6 +5,8 @@
  * guesses at a cause: if a fact isn't in the data, the briefing doesn't say it.
  */
 
+import { contactLabel } from "@/lib/contact-name"
+import { readablePreview } from "@/lib/message-preview"
 import type { AiAutoReplySettings, Campaign, Conversation } from "@/services/api"
 
 const HOUR_MS = 60 * 60 * 1000
@@ -76,8 +78,8 @@ export function waitingChats(conversations: readonly Conversation[], now: number
         phoneNumberId: c.phoneNumberId,
         contactWaId: c.contactWaId,
         lastAt,
-        name: c.contactName?.trim() || `+${c.contactWaId.replace(/^\+/, "")}`,
-        message: customerWroteLast ? c.lastMessagePreview?.trim() || null : null,
+        name: contactLabel(c.contactName, c.contactWaId),
+        message: customerWroteLast ? readablePreview(c.lastMessagePreview) || null : null,
         wants: recentHandoff || onlyHandoffSince ? c.aiHandoffSummary?.trim() || null : null,
         handedOver: recentHandoff || onlyHandoffSince,
         timeLeft: customerWroteLast && !templateOnly ? endsAt - now : null,

@@ -1,4 +1,5 @@
 import type { ConversationMessage } from "@/hooks/use-chat-messages"
+import { readablePreview } from "@/lib/message-preview"
 import { PAYMENT_STATUS_LABEL, effectiveStatus } from "@/lib/payment-links"
 import type { ContactActivityItem, ConversationNote, PaymentLink } from "@/services/api"
 
@@ -67,7 +68,7 @@ export function customerKnots({
           : theirs === sorted.length
             ? `They sent ${plural(theirs, "message")}`
             : plural(sorted.length, "message"),
-      detail: last.content || null,
+      detail: readablePreview(last.content) || null,
       messages: sorted,
     })
   }

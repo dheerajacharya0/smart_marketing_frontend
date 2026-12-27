@@ -35,7 +35,7 @@ const chats = [
   }),
   chat("c3", "Sample Kabir", 1, "Thanks, that works for me", { unreadCount: 1 }),
   chat("c4", "Sample Zoya", 50, "Any update?"),
-  chat("c5", "Sample Ravi", 6, "Your order is packed.", {
+  chat("c5", "Sample Ravi", 6, "[image]", {
     lastMessageDirection: "outbound",
     assigneeId: "u1",
     assigneeName: "Sample Owner",

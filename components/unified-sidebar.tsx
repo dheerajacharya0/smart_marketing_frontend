@@ -30,6 +30,8 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubItem,
   useSidebar,
 } from "@/components/ui/sidebar"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -37,7 +39,7 @@ import { useActiveNumber } from "@/hooks/use-active-number"
 import { unreadForNumber } from "@/lib/unread-by-number"
 import { MessageSquare } from "lucide-react"
 import { useNavVisibility } from "@/hooks/use-nav-visibility"
-import { NAV_SECTIONS, sectionFor, type NavBadge, type NavSection } from "@/lib/nav"
+import { NAV_SECTIONS, isPageActive, sectionFor, type NavBadge, type NavSection } from "@/lib/nav"
 
 function NavCount({ value, collapsed }: { value: number; collapsed: boolean }) {
   if (value <= 0) return null
@@ -155,7 +157,8 @@ export default function UnifiedSidebar() {
 
   const renderItem = (section: NavSection) => {
     // An agent can't open Rules, so Automate starts at the first page they can.
-    const page = section.pages.find((p) => visible(p.href))
+    const pages = section.pages.filter((p) => visible(p.href))
+    const page = pages[0]
     if (!page) return null
     const active = current?.id === section.id
     const badges = section.pages.filter((p) => p.badge && visible(p.href))
@@ -208,6 +211,34 @@ export default function UnifiedSidebar() {
           </Tooltip>
         ) : (
           button
+        )}
+        {/* Every page by name, so nothing has to be guessed from its section. */}
+        {!collapsed && pages.length > 1 && (
+          <SidebarMenuSub className="ml-5 mr-0 gap-0 pr-0">
+            {pages.map((p) => {
+              const here = isPageActive(pathname ?? "", p)
+              return (
+                <SidebarMenuSubItem key={p.href}>
+                  <Link
+                    href={p.href}
+                    aria-current={here ? "page" : undefined}
+                    onMouseEnter={() => prefetchNav(p.href)}
+                    onFocus={() => prefetchNav(p.href)}
+                    onTouchStart={() => prefetchNav(p.href)}
+                    className={cn(
+                      "focus-ring flex h-11 items-center rounded-sm px-2.5 text-sm transition-colors duration-fast ease-out-soft md:h-8",
+                      here
+                        ? "font-medium text-sidebar-primary"
+                        : "text-sidebar-foreground/80 hover:text-sidebar-foreground",
+                    )}
+                  >
+                    <span className="truncate">{p.label}</span>
+                    {p.badge === "missedCalls" && <NavCount value={counts.missedCalls} collapsed={false} />}
+                  </Link>
+                </SidebarMenuSubItem>
+              )
+            })}
+          </SidebarMenuSub>
         )}
       </SidebarMenuItem>
     )

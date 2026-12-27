@@ -515,8 +515,9 @@ A section may be re-tagged `[Revamped]` only when all of these hold:
 ## Where things live
 
 The menu has six sections, all read from `lib/nav.ts`: **Home, Inbox, Campaigns,
-AI assistant, Automate, Results**. A section's pages show as tabs on the page
-(`components/layout/section-tabs.tsx`). Setup and help sit behind the profile
+AI assistant, Automate, Results**. The sidebar lists
+every section's pages by name under it; with the sidebar closed, and on phones,
+they show as tabs on the page (`components/layout/section-tabs.tsx`). Setup and help sit behind the profile
 button, and on a phone behind **More** (`/dashboard/more`). Add a page to
 `lib/nav.ts` and it appears in all of these.
 

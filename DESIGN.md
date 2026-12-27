@@ -272,7 +272,7 @@ One family with eight variants; the choice of variant creates hierarchy. `defaul
 
 ### Navigation
 
-The active item is lit, not filled: a light tint, medium weight and a 3px glowing marker on the left edge.
+The active item is lit, not filled: a light tint, medium weight and a 3px glowing marker on the left edge. A section's pages are always listed under it by name; never hide a feature behind a section title alone. One name per feature everywhere: Rules, Chatbots, Drip follow-ups, Forms.
 
 ### Status Pill
 
