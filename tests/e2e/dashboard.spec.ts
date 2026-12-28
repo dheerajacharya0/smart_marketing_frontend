@@ -132,7 +132,8 @@ test("waiting customers are cleared one by one on Home", async ({ page }) => {
 test("a chat shows who is answering and hides the rest behind the customer's name", async ({ page }) => {
   await useSampleApi(page)
   await page.goto("/dashboard/chat/c1")
-  await expect(page.getByText("AI is answering")).toBeVisible({ timeout: 20_000 })
+  // During the sample shop's hours the AI lets the team go first, so the words depend on the time.
+  await expect(page.getByText(/^AI (is answering|answers if nobody replies in 5 min)$/)).toBeVisible({ timeout: 20_000 })
   await expect(page.getByRole("button", { name: "Take over" })).toBeVisible()
   await expect(page.getByRole("button", { name: "Suggest replies" })).toBeVisible()
 

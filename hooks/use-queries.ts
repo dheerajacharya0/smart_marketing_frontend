@@ -9,7 +9,7 @@
  * `queryClient.invalidateQueries` to refresh affected lists.
  */
 import { useEffect, useState } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, type QueryClient } from "@tanstack/react-query"
 import {
   listSegments,
   listContacts,
@@ -176,6 +176,18 @@ export const queryKeys = {
   automationRules: (accountId: string) => ["automation-rules", accountId] as const,
   sessionWindow: (accountId: string, phoneNumberId: string, to: string) =>
     ["session-window", accountId, phoneNumberId, to] as const,
+}
+
+/**
+ * Refetch the plan for every account, not only the selected one: an owner's
+ * accounts share one plan, so a change made from one number shows on the others.
+ */
+export function refreshOwnerPlan(queryClient: QueryClient) {
+  return Promise.all(
+    [queryKeys.entitlementUsage(""), queryKeys.subscription(""), queryKeys.numberAddon("")].map(
+      ([resource]) => queryClient.invalidateQueries({ queryKey: [resource] })
+    )
+  )
 }
 
 /** Live segment list for an account. Disabled until an accountId is known. */
