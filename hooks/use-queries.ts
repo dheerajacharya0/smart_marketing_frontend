@@ -28,6 +28,7 @@ import {
   getMetaPaymentStatus,
   getWabaHealth,
   getUnreadTotal,
+  searchChatMessages,
   listAlerts,
   listSupportTickets,
   listAdminSupportTickets,
@@ -98,6 +99,8 @@ export const queryKeys = {
   contactTags: (accountId: string) => ["contact-tags", accountId] as const,
   conversations: (accountId: string) => ["conversations", accountId] as const,
   unreadTotal: (accountId: string) => ["unread-total", accountId] as const,
+  messageSearch: (accountId: string, phoneNumberId: string, text: string) =>
+    ["message-search", accountId, phoneNumberId, text] as const,
   phoneNumbers: (accountId: string) => ["phone-numbers", accountId] as const,
   partnerAccessStatus: (accountId: string) => ["partner-access-status", accountId] as const,
   templates: (accountId: string, wabaId: string) => ["templates", accountId, wabaId] as const,
@@ -1131,5 +1134,15 @@ export function useConversationAiTags(accountId: string | null | undefined, conv
     // asked again every minute for as long as the chat is open.
     refetchInterval: (q) => (q.state.status === "error" ? false : 60_000),
     retry: false,
+  })
+}
+
+/** Messages on this number containing the text. Idle under two letters, like the server. */
+export function useMessageSearch(accountId: string | undefined, phoneNumberId: string | undefined, text: string) {
+  return useQuery({
+    queryKey: queryKeys.messageSearch(accountId ?? "", phoneNumberId ?? "", text),
+    queryFn: () => searchChatMessages(accountId as string, text, phoneNumberId as string),
+    enabled: Boolean(accountId && phoneNumberId) && text.length >= 2,
+    staleTime: 30 * 1000,
   })
 }

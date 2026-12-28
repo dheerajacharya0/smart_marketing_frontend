@@ -91,6 +91,8 @@ export function MessageBubble({
           isLastOfGroup && "chat-bubble-tail",
           isPending && "chat-bubble-pending",
           hasFailed && "chat-bubble-failed",
+          // Room for the reaction hanging off the bottom edge.
+          message.reactions && "mb-5",
         )}
       >
         {message.media ? (
@@ -143,6 +145,23 @@ export function MessageBubble({
           <span className="tabular-nums">{formatTime(message.timestamp)}</span>
           {isOut && <DeliveryState message={message} />}
         </div>
+
+        {message.reactions && (
+          <span
+            role="img"
+            aria-label={message.reactions
+              .map((r) => `${r.sender === "me" ? "You" : contactName} reacted ${r.emoji}`)
+              .join(", ")}
+            className={cn(
+              "absolute -bottom-4 flex h-6 items-center gap-0.5 rounded-full border border-border bg-surface-2 px-1.5 text-sm leading-none shadow-xs",
+              isOut ? "right-2" : "left-2",
+            )}
+          >
+            {message.reactions.map((r) => (
+              <span key={r.sender}>{r.emoji}</span>
+            ))}
+          </span>
+        )}
       </div>
     </div>
   )
