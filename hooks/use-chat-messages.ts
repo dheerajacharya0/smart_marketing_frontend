@@ -11,6 +11,7 @@ import { getErrorMessage } from "@/lib/errors"
 import { failureFromPayload, mergeStatus } from "@/lib/message-status"
 import { toast } from "react-hot-toast"
 import { useChatSocket, type ChatSocketMessage } from "@/hooks/use-chat-socket"
+import { useLooking } from "@/hooks/use-looking"
 import { queryKeys } from "@/hooks/use-queries"
 import { swallow } from "@/lib/observability"
 
@@ -421,6 +422,8 @@ export function useChatMessages(conversationId: string | null, accountId: string
   const [loading, setLoading] = useState(true)
   const [loadingOlder, setLoadingOlder] = useState(false)
   const [hasMore, setHasMore] = useState(true)
+  // How far this person had read before opening (or coming back to) the thread.
+  const [readBefore, setReadBefore] = useState<{ at: Date | null } | null>(null)
   const oldestLoadedRef = useRef<string | null>(null)
   const queryClient = useQueryClient()
   // A failed first load of the thread. Kept apart from `messages`, which is
@@ -493,6 +496,7 @@ export function useChatMessages(conversationId: string | null, accountId: string
     // Another thread's messages must not stay on screen while (or if) this
     // one's fail to load.
     setMessages([])
+    setReadBefore(null)
     oldestLoadedRef.current = null
     firstLoad()
   }, [firstLoad])
@@ -506,29 +510,50 @@ export function useChatMessages(conversationId: string | null, accountId: string
       .catch(swallow("hooks/use-chat-messages.ts"))
   }, [loadLatest])
 
-  // Advance this user's read cursor as soon as the thread is opened. The cursor
-  // is per (conversation, user), so this clears the badge for the person reading
-  // and nobody else — then invalidate the sidebar total, which the server
-  // computes and can't know to recount on its own.
-  useEffect(() => {
-    if (!conversationId || !accountId) return
+  const looking = useLooking()
+  const lookingRef = useRef(looking)
+  lookingRef.current = looking
+  // The thread everything so far was read in; null once something new arrives
+  // with nobody at the page.
+  const readKeyRef = useRef<string | null>(null)
 
-    // Clear the badge immediately. The thread is open; for this reader it is
-    // read, whatever the request does next. This also registers the open
-    // thread so a later socket event or refetch can't put the badge back.
-    setOpenConversation(conversationId)
-
-    markChatConversationRead(conversationId, accountId)
-      .then((conversation) => {
+  // Advances this user's read cursor, which is per (conversation, user), so it
+  // clears the badge for the person reading and nobody else — then invalidates
+  // the sidebar total, which the server computes and can't know to recount.
+  const markRead = useCallback(
+    async (opening: boolean) => {
+      if (!conversationId || !accountId) return
+      const key = `${conversationId}:${accountId}`
+      readKeyRef.current = key
+      try {
+        const conversation = await markChatConversationRead(conversationId, accountId)
         // If the response carries the updated row, fold it in for the rest
-        // of its fields — but the badge above does not depend on it.
+        // of its fields — but the badge does not depend on it.
         if (conversation?.id) publishConversationUpdate(conversation)
         queryClient.invalidateQueries({ queryKey: queryKeys.unreadTotal(accountId) })
-      })
-      .catch(reportReadFailure)
+        const before = conversation?.previousReadAt
+        if (opening && before !== undefined && currentKeyRef.current === key) {
+          setReadBefore({ at: before ? new Date(before) : null })
+        }
+      } catch (err) {
+        reportReadFailure(err)
+      }
+    },
+    [conversationId, accountId, queryClient],
+  )
 
+  // Read when someone opens the thread, and again when they come back to it
+  // after something arrived. Not while it sits open with nobody there: the
+  // customer would see blue ticks for a message no one has read.
+  useEffect(() => {
+    if (!conversationId || !accountId || !looking) return
+    // Clear the badge immediately, whatever the request does next. This also
+    // registers the open thread so a later socket event or refetch can't put
+    // the badge back.
+    setOpenConversation(conversationId)
+    if (readKeyRef.current !== `${conversationId}:${accountId}`) void markRead(true)
     return () => setOpenConversation(null)
-  }, [conversationId, accountId, queryClient])
+  }, [conversationId, accountId, looking, markRead])
 
   // Merges the latest page into whatever's already loaded (incl. older pages
   // pulled in via loadOlder) instead of blowing them away, unlike loadLatest.
@@ -599,25 +624,23 @@ export function useChatMessages(conversationId: string | null, accountId: string
         if (prev.some((m) => m.id === event.id)) return prev
         return [...prev, mapSingleEvent(event)].sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime())
       })
-      // A message arriving on the thread you're looking at is already read, so
-      // advance the cursor rather than letting the badge tick up and back down.
-      if (event.direction === "inbound" && conversationId && accountId) {
-        setOpenConversation(conversationId)
-        markChatConversationRead(conversationId, accountId)
-          .then((conversation) => {
-            if (conversation?.id) publishConversationUpdate(conversation)
-            queryClient.invalidateQueries({ queryKey: queryKeys.unreadTotal(accountId) })
-          })
-          .catch(reportReadFailure)
+      if (event.direction === "inbound") {
+        // A message arriving on the thread you're looking at is already read, so
+        // advance the cursor rather than letting the badge tick up and back down.
+        if (lookingRef.current) void markRead(false)
+        else readKeyRef.current = null
       }
     },
-    [conversationId, accountId, queryClient]
+    [conversationId, markRead]
   )
 
   // Events during a disconnect aren't replayed server-side — re-fetch on reconnect.
   const errorRef = useRef<unknown>(null)
   errorRef.current = error
   const handleReconnect = useCallback(() => {
+    // Something may have arrived in between.
+    if (lookingRef.current) void markRead(false)
+    else readKeyRef.current = null
     // The first load failed: a reconnect is a good moment to try it again.
     // A full reload (merging into an empty thread would skip paging setup),
     // but quietly — no skeleton swapping the composer out mid-typing for
@@ -628,10 +651,10 @@ export function useChatMessages(conversationId: string | null, accountId: string
     }
     // Otherwise best effort; the thread stays if it fails (was unhandled).
     mergeLatest().catch(swallow("hooks/use-chat-messages.ts"))
-  }, [mergeLatest, refresh])
+  }, [mergeLatest, refresh, markRead])
 
   useChatSocket(accountId, handleSocketMessage, handleReconnect)
 
   const folded = useMemo(() => foldReactions(messages), [messages])
-  return { messages: folded, loading, error, retry: firstLoad, loadingOlder, hasMore, loadOlder, refetch: refresh }
+  return { messages: folded, readBefore, loading, error, retry: firstLoad, loadingOlder, hasMore, loadOlder, refetch: refresh }
 }

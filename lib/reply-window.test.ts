@@ -6,8 +6,8 @@ const now = 1_800_000_000_000
 
 describe("replyWindow", () => {
   it("runs down from full to nothing", () => {
-    expect(replyWindow(now + 24 * HOUR, now)).toEqual({ leftMs: 24 * HOUR, share: 1, urgent: false })
-    expect(replyWindow(now + 3 * HOUR, now)).toEqual({ leftMs: 3 * HOUR, share: 0.125, urgent: true })
+    expect(replyWindow(now + 24 * HOUR, now)).toEqual({ leftMs: 24 * HOUR, urgent: false })
+    expect(replyWindow(now + 3 * HOUR, now)).toEqual({ leftMs: 3 * HOUR, urgent: true })
     expect(replyWindow(now, now)).toBeNull()
   })
   it("is unknown without an end", () => {

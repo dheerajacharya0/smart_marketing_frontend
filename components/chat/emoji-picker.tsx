@@ -130,9 +130,11 @@ const GROUPS: EmojiGroup[] = [
 interface EmojiPickerProps {
   onSelect: (emoji: string) => void
   disabled?: boolean
+  /** Where the keyboard goes next, instead of back to the button. */
+  onClosed?: () => void
 }
 
-export function EmojiPicker({ onSelect, disabled }: EmojiPickerProps) {
+export function EmojiPicker({ onSelect, disabled, onClosed }: EmojiPickerProps) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
 
@@ -168,12 +170,21 @@ export function EmojiPicker({ onSelect, disabled }: EmojiPickerProps) {
           title="Emoji"
           aria-label="Insert emoji"
           disabled={disabled}
-          className={cn(open && "bg-accent text-accent-foreground")}
+          className={cn("h-11 w-11 rounded-full", open && "bg-accent text-accent-foreground")}
         >
           <Smile className="h-5 w-5" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" side="top" className="w-80 p-0">
+      <PopoverContent
+        align="start"
+        side="top"
+        className="w-80 p-0"
+        onCloseAutoFocus={(e) => {
+          if (!onClosed) return
+          e.preventDefault()
+          onClosed()
+        }}
+      >
         <div className="border-b border-border-subtle p-2">
           <Input
             autoFocus

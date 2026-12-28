@@ -1,13 +1,13 @@
 "use client"
 
-import { FileText, Film, Image as ImageIcon, IndianRupee, LayoutTemplate, List, MousePointerClick, Music, Plus } from "lucide-react"
+import { FileText, Film, Image as ImageIcon, IndianRupee, LayoutTemplate, List, MousePointerClick, Music, Paperclip } from "lucide-react"
 
 import type { AttachmentType } from "@/components/chat/attachment-dialog"
 import type { InteractiveKind } from "@/components/chat/interactive-dialog"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
-/** Everything that can be sent besides plain text, behind one plus. */
+/** Everything that can be sent besides plain text, behind the paperclip. */
 export function ComposerMenu({
   onAttach,
   onInteractive,
@@ -34,10 +34,10 @@ export function ComposerMenu({
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0 rounded-full" aria-label="Add to your message">
-          <Plus className="h-6 w-6" />
+          <Paperclip className="h-5 w-5" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" side="top" className="w-60">
+      <DropdownMenuContent align="end" side="top" className="w-60">
         {items.map((item) => (
           <DropdownMenuItem key={item.label} onClick={item.run} className="min-h-11 gap-3">
             <item.icon className="h-5 w-5 text-foreground-secondary" /> {item.label}

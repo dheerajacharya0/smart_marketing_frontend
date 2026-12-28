@@ -335,6 +335,9 @@ export const CHAT_ENDPOINTS = {
     `${API_BASE_URL}/chat/conversations/unread?accountId=${accountId}`,
   MARK_READ: (conversationId: string, accountId: string) =>
     `${API_BASE_URL}/chat/conversations/${conversationId}/read?accountId=${accountId}`,
+  /** Shows the customer "typing…". */
+  TYPING: (conversationId: string, accountId: string) =>
+    `${API_BASE_URL}/chat/conversations/${conversationId}/typing?accountId=${accountId}`,
   ASSIGN: (conversationId: string) => `${API_BASE_URL}/chat/conversations/${conversationId}/assign`,
   UNASSIGN: (conversationId: string) => `${API_BASE_URL}/chat/conversations/${conversationId}/unassign`,
   RESUME_AI: (conversationId: string) => `${API_BASE_URL}/chat/conversations/${conversationId}/resume-ai`,

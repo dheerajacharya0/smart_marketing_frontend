@@ -313,3 +313,138 @@ test.describe("the chat list on a phone", () => {
     await expect(page).toHaveURL(/\/chat\/c3$/)
   })
 })
+
+test("an open chat: unread line, blue ticks, typing, and a draft kept until it is sent", async ({ page }) => {
+  await useSampleApi(page)
+  const asked: string[] = []
+  const sent: string[] = []
+  page.on("request", (r) => {
+    if (r.method() !== "POST") return
+    const path = new URL(r.url()).pathname
+    if (/\/(read|typing)$/.test(path)) asked.push(path.split("/").slice(-2).join("/"))
+    if (path.endsWith("/whatsapp/send")) sent.push(r.postDataJSON().message)
+  })
+  await page.goto("/dashboard/chat/c1")
+  await expect(page.getByText("2 unread messages")).toBeVisible({ timeout: 20_000 })
+  expect(asked).toEqual(["c1/read"])
+
+  const box = page.getByRole("textbox", { name: "Message" })
+  await expect(box).toBeFocused()
+  const oneLine = (await box.boundingBox())!.height
+  await page.keyboard.type("Yes, it is")
+  await page.keyboard.press("Shift+Enter")
+  await page.keyboard.type("in stock.")
+  expect((await box.boundingBox())!.height).toBeGreaterThan(oneLine)
+  expect(asked).toEqual(["c1/read", "c1/typing"])
+
+  // Leaving keeps what was typed, here and after a reload.
+  await page.locator('[data-chat-id="c3"]').click()
+  await expect(page).toHaveURL(/\/chat\/c3$/)
+  await expect(page.locator('[data-chat-id="c1"]')).toContainText("Draft: Yes, it is in stock.")
+  await expect(page.getByRole("textbox", { name: "Message" })).toHaveValue("")
+  await page.reload()
+  await page.locator('[data-chat-id="c1"]').click({ timeout: 20_000 })
+  await expect(box).toHaveValue("Yes, it is\nin stock.")
+
+  await box.press("Enter")
+  await expect(box).toHaveValue("")
+  await expect.poll(() => sent).toEqual(["Yes, it is\nin stock."])
+  await expect(page.getByText("2 unread messages")).toHaveCount(0)
+  await page.locator('[data-chat-id="c3"]').click()
+  await expect(page.locator('[data-chat-id="c1"]')).not.toContainText("Draft:")
+})
+
+/** A chat of `count` messages, the last `unread` of them from the customer since the last visit. */
+async function longChat(page: Page, count: number, unread: number) {
+  await useSampleApi(page)
+  const at = (i: number) => new Date(Date.now() - (count - i) * 60_000).toISOString()
+  const list = Array.from({ length: count }, (_, i) => {
+    const theirs = i >= count - unread || i % 2 === 0
+    return { id: `l${i}`, waMessageId: `wl${i}`, direction: theirs ? "inbound" : "outbound", status: theirs ? undefined : "read", receivedAt: at(i), payload: { text: { body: `Line ${i}` } } }
+  }).reverse()
+  await page.route(/\/conversations\/c1\/messages/, (r) => r.fulfill({ json: r.request().url().includes("before=") ? [] : list }))
+  await page.route(/\/conversations\/c1\/read/, (r) => r.fulfill({ json: { previousReadAt: at(count - unread - 0.5) } }))
+}
+
+test("a long chat opens at the first unread message, one tap from the newest", async ({ page }) => {
+  await longChat(page, 45, 30)
+  await page.goto("/dashboard/chat/c1")
+  await expect(page.getByText("30 unread messages")).toBeInViewport({ timeout: 20_000 })
+  await expect(page.getByText("Line 15", { exact: true })).toBeInViewport()
+  const jump = page.getByRole("button", { name: "Go to the newest message" })
+  await jump.click()
+  await expect(page.getByText("Line 44", { exact: true })).toBeInViewport()
+  await expect(jump).toHaveCount(0)
+})
+
+test("messages sent quickly go out one at a time, in order", async ({ page }) => {
+  await useSampleApi(page)
+  const sent: string[] = []
+  let busy = 0
+  await page.route("**/whatsapp/send", async (r) => {
+    expect(++busy).toBe(1)
+    sent.push(r.request().postDataJSON().message)
+    await new Promise((done) => setTimeout(done, 200))
+    busy--
+    await r.fulfill({ json: { messageId: `wq${sent.length}`, deliveryStatus: "accepted" } })
+  })
+  await page.goto("/dashboard/chat/c1")
+  const box = page.getByRole("textbox", { name: "Message" })
+  await expect(box).toBeVisible({ timeout: 20_000 })
+  for (const text of ["one", "two", "three"]) {
+    await box.fill(text)
+    await box.press("Enter")
+  }
+  await expect.poll(() => sent).toEqual(["one", "two", "three"])
+})
+
+test.describe("an open chat on a phone", () => {
+  test.use({ viewport: PHONE, hasTouch: true, isMobile: true })
+  test("Enter starts a new line, and sending keeps the keyboard up", async ({ page }) => {
+    await useSampleApi(page)
+    await page.goto("/dashboard/chat/c1")
+    const box = page.getByRole("textbox", { name: "Message" })
+    await expect(box).toBeVisible({ timeout: 20_000 })
+    // Opening a chat must not throw the keyboard up.
+    await expect(box).not.toBeFocused()
+    await box.tap()
+    await page.keyboard.type("one")
+    await page.keyboard.press("Enter")
+    await page.keyboard.type("two")
+    await expect(box).toHaveValue("one\ntwo")
+    await page.getByRole("button", { name: "Send message" }).tap()
+    await expect(box).toHaveValue("")
+    await expect(box).toBeFocused()
+    expect(await page.locator('meta[name="viewport"]').getAttribute("content")).toContain("interactive-widget=resizes-content")
+  })
+})
+
+test("after picking an emoji the keyboard is back in the message", async ({ page }) => {
+  await useSampleApi(page)
+  await page.goto("/dashboard/chat/c1")
+  const box = page.getByRole("textbox", { name: "Message" })
+  await expect(box).toBeFocused({ timeout: 20_000 })
+  await page.keyboard.type("Thanks")
+  await page.getByRole("button", { name: "Insert emoji" }).click()
+  await page.locator("[data-radix-popper-content-wrapper] .grid button").first().click()
+  await page.keyboard.press("Escape")
+  await expect(box).toBeFocused()
+  await expect(box).toHaveValue(/^Thanks.+/)
+  await page.keyboard.press("Enter")
+  await expect(box).toHaveValue("")
+})
+
+test("the message box refits when the screen turns or narrows", async ({ page }) => {
+  await useSampleApi(page)
+  await page.goto("/dashboard/chat/c1")
+  const box = page.getByRole("textbox", { name: "Message" })
+  await expect(box).toBeVisible({ timeout: 20_000 })
+  await box.fill("word ".repeat(24))
+  const height = async () => (await box.boundingBox())!.height
+  const wide = await height()
+  await page.setViewportSize(PHONE)
+  await expect.poll(height).toBeGreaterThan(wide)
+  expect(await box.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect.poll(height).toBe(wide)
+})

@@ -5,7 +5,7 @@ import Link from "next/link"
 import { ArrowRight, Bot, Loader2, Send } from "lucide-react"
 import { toast } from "react-hot-toast"
 
-import { chatInitials } from "@/components/chat/reply-ring"
+import { chatInitials } from "@/lib/chat-initials"
 import { ReplySuggestions } from "@/components/chat/reply-suggestions"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"

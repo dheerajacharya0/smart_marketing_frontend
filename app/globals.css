@@ -2603,56 +2603,122 @@
    WhatsApp chat elements
    ========================================================================== */
 
-/* WhatsApp's own colours, the same in every palette. They replace the palette's
-   tokens inside the inbox, so the components in it need no colours of their
-   own. White text needs a deeper green than WhatsApp's badge to stay readable,
-   and on the dark one the text is dark, as WhatsApp's is. */
-.wa-colors {
-  --background: 0 0% 100%;
-  --card: 0 0% 100%;
-  --foreground: 203 32% 10%;
-  --foreground-secondary: 202 14% 38%;
-  --muted: 216 20% 95%;
-  --muted-foreground: 202 12% 42%;
-  --border: 200 14% 86%;
-  --border-subtle: 200 16% 93%;
-  --input: 200 14% 86%;
-  --accent: 180 5% 96%;
-  --accent-foreground: 203 32% 10%;
-  --sidebar-accent: 216 20% 94%;
-  --primary: 169 100% 25%;
-  --primary-foreground: 0 0% 100%;
-  --primary-soft: 112 91% 91%;
-  --primary-emphasis: 169 100% 19%;
-  --ring: 169 100% 25%;
-  --tick-queued: 202 12% 42%;
-  --tick-sent: 202 12% 42%;
-  --tick-delivered: 202 12% 42%;
-  --tick-read: 200 80% 42%;
+/* The inbox looks like WhatsApp: its type, its sizes, its bubbles. Colours stay
+   the chosen theme's. WhatsApp uses each device's own font, so this does too. */
+.wa-look {
+  --font-sans: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, system-ui, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-display: var(--font-sans);
+  --tracking-display: 0;
+  --tracking-tight: 0;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  font-family: var(--font-sans);
+  font-feature-settings: normal;
+  letter-spacing: 0;
 }
 
-.dark .wa-colors {
-  --background: 203 32% 10%;
-  --card: 203 32% 10%;
-  --foreground: 200 16% 93%;
-  --foreground-secondary: 202 13% 72%;
-  --muted: 202 23% 16%;
-  --muted-foreground: 203 12% 62%;
-  --border: 203 20% 24%;
-  --border-subtle: 203 21% 17%;
-  --input: 203 20% 24%;
-  --accent: 202 23% 14%;
-  --accent-foreground: 200 16% 93%;
-  --sidebar-accent: 203 22% 21%;
-  --primary: 167 100% 33%;
-  --primary-foreground: 203 32% 10%;
-  --primary-soft: 170 67% 13%;
-  --primary-emphasis: 160 60% 62%;
-  --ring: 167 100% 33%;
-  --tick-queued: 203 12% 62%;
-  --tick-sent: 203 12% 62%;
-  --tick-delivered: 203 12% 62%;
-  --tick-read: 198 79% 62%;
+/* The inbox's menus and dialogs, which Radix puts at the end of the body. A
+   rule of its own: a browser without :has() drops the whole rule. */
+body:has(.wa-look) :is([data-radix-popper-content-wrapper], [role="dialog"], [role="alertdialog"]) {
+  --font-sans: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, system-ui, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-display: var(--font-sans);
+  --tracking-display: 0;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  font-family: var(--font-sans);
+  font-feature-settings: normal;
+  letter-spacing: 0;
+}
+
+/* Message text, at WhatsApp's own size on a phone and on a computer. */
+.wa-text {
+  font-size: 1rem;
+  line-height: 1.3125rem;
+}
+
+@media (min-width: 768px) {
+  .wa-text {
+    font-size: 0.8875rem;
+    line-height: 1.1875rem;
+  }
+}
+
+/* The wallpaper, behind the messages and the bottom bar alike. */
+.chat-thread-ground {
+  position: relative;
+  isolation: isolate;
+  background-color: hsl(var(--muted));
+}
+
+.chat-thread-ground::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.045;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 24h26a5 5 0 0 1 5 5v13a5 5 0 0 1-5 5H32l-8 7v-7h-4a5 5 0 0 1-5-5V29a5 5 0 0 1 5-5zM25 33h16M25 39h9'/%3E%3Cpath d='M98 20l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z'/%3E%3Cpath d='M160 46l44-20-14 38-9-14zM181 50l23-24'/%3E%3Cpath d='M38 92c-6-9-20-3-17 8 2 8 12 13 17 18 5-5 15-10 17-18 3-11-11-17-17-8z'/%3E%3Cpath d='M92 92h28v14a11 11 0 0 1-11 11h-6a11 11 0 0 1-11-11zM120 96h4a5 5 0 0 1 0 11h-4M100 86v-5M110 86v-5'/%3E%3Ccircle cx='180' cy='102' r='15'/%3E%3Cpath d='M174 98v1M186 98v1M173 106c4 5 10 5 14 0'/%3E%3Cpath d='M20 168h34v24H20zM37 168v24M20 176h34M37 168c-12 0-10-13 0 0 10-13 12 0 0 0'/%3E%3Cpath d='M100 192v-30l20-5v29M100 169l20-5'/%3E%3Ccircle cx='95' cy='192' r='5'/%3E%3Ccircle cx='115' cy='186' r='5'/%3E%3Cpath d='M164 172h10l4-6h12l4 6h10v26h-40z'/%3E%3Ccircle cx='184' cy='184' r='8'/%3E%3Cpath d='M68 66v8M64 70h8M146 70v8M142 74h8M68 140v8M64 144h8M146 142v8M142 146h8M222 72v8M218 76h8M222 142v8M218 146h8M76 216v8M72 220h8M150 218v8M146 222h8M8 220h8'/%3E%3C/svg%3E");
+}
+
+.dark .chat-thread-ground::before {
+  filter: invert(1);
+}
+
+/* WhatsApp's bubble: small corners, no border, the tail at the top. */
+.wa-look .chat-bubble {
+  max-width: min(85%, 36rem);
+  padding: 0.375rem 0.5rem 0.5rem 0.5625rem;
+  border: 0;
+  border-radius: 0.5rem;
+  box-shadow: 0 1px 0.5px hsl(0 0% 0% / 0.13);
+}
+
+.wa-look .chat-bubble-in {
+  background-color: hsl(var(--card));
+}
+
+.wa-look .chat-bubble-out {
+  background-color: color-mix(in srgb, hsl(var(--primary)) 18%, hsl(var(--card)));
+}
+
+.dark .wa-look .chat-bubble-out {
+  background-color: color-mix(in srgb, hsl(var(--primary)) 26%, hsl(var(--card)));
+}
+
+.wa-look .chat-bubble-out.chat-bubble-failed {
+  background-color: color-mix(in srgb, hsl(var(--destructive)) 12%, hsl(var(--card)));
+}
+
+.wa-look .chat-bubble-out.chat-bubble-tail {
+  border-radius: 0.5rem 0 0.5rem 0.5rem;
+}
+
+.wa-look .chat-bubble-in.chat-bubble-tail {
+  border-radius: 0 0.5rem 0.5rem;
+}
+
+.wa-look .chat-bubble-tail::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 0.5rem;
+  height: 0.8125rem;
+  background-color: inherit;
+}
+
+.wa-look .chat-bubble-out.chat-bubble-tail::before {
+  left: 100%;
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+
+.wa-look .chat-bubble-in.chat-bubble-tail::before {
+  right: 100%;
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+}
+
+.wa-look .chat-day-chip {
+  background-color: hsl(var(--card));
+  border: 0;
 }
 
 /* Bubble geometry only — used where the surface is supplied by something
@@ -2721,18 +2787,6 @@
 .chat-bubble-out.chat-bubble-failed {
   background-color: hsl(var(--destructive) / 0.08);
   border-color: hsl(var(--destructive) / 0.35);
-}
-
-/* The thread ground. The doodle wallpaper is WhatsApp's texture and belongs
-   here more than anywhere else in the app, but at low contrast so it never
-   competes with the messages on top of it. */
-.chat-thread {
-  background-color: hsl(var(--background));
-  background-image: radial-gradient(
-    38rem 26rem at 50% 0%,
-    hsl(var(--whatsapp) / 0.05),
-    transparent 70%
-  );
 }
 
 /* Day divider inside the thread. */

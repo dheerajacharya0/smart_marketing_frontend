@@ -54,6 +54,18 @@ export function formatDateTimeShort(iso: string | null | undefined): string {
   return d.toLocaleString(undefined, { ...DATE, ...TIME, year })
 }
 
+/** Under a customer's name: `Last message 10:42 PM`, with the day unless it's today. */
+export function lastMessageLabel(iso: string, now = new Date()): string {
+  const d = new Date(iso)
+  const yesterday = new Date(now)
+  yesterday.setDate(now.getDate() - 1)
+  const time = d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+  if (d.toDateString() === now.toDateString()) return `Last message ${time}`
+  if (d.toDateString() === yesterday.toDateString()) return `Last message yesterday, ${time}`
+  const year = d.getFullYear() === now.getFullYear() ? undefined : DATE.year
+  return `Last message ${d.toLocaleDateString(undefined, { ...DATE, year })}`
+}
+
 /** `12:54 PM` — for a timestamp whose day is already established by context. */
 export function formatTime(iso: string | null | undefined): string {
   const d = parse(iso)

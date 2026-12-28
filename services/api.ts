@@ -4,6 +4,7 @@ import type { TemplateComponent } from "@/lib/whatsapp-template"
 import type { MetaErrorCategory } from "@/lib/meta-errors"
 import type { GoogleSheetsStatus } from "@/lib/google-sheets"
 import { isPushActive, setPushActive } from "@/lib/push-state"
+import { clearDrafts } from "@/lib/chat-drafts"
 import { clearCachedMedia } from "@/lib/media-device-cache"
 
 export interface WhatsappContext {
@@ -470,6 +471,8 @@ export async function logout(): Promise<void> {
   // Customers' photos and documents cached on this device for fast reopening
   // must not outlive the session that was allowed to see them.
   await clearCachedMedia()
+  // Nor may replies this person started and didn't send.
+  clearDrafts()
 }
 
 // The real session lives in the httpOnly access_token cookie, which JS cannot
@@ -2994,13 +2997,23 @@ export async function getChatMessages(
   return apiRequest<ChatMessage[]>(CHAT_ENDPOINTS.LIST_MESSAGES(conversationId, accountId, before, limit))
 }
 
+/**
+ * Also shows the customer blue ticks. `previousReadAt` is how far this person
+ * had read before, null when they never opened the chat; an older backend
+ * leaves it out.
+ */
 export async function markChatConversationRead(
   conversationId: string,
   accountId: string
-): Promise<Conversation> {
-  return apiRequest<Conversation>(CHAT_ENDPOINTS.MARK_READ(conversationId, accountId), {
+): Promise<Conversation & { previousReadAt?: string | null }> {
+  return apiRequest(CHAT_ENDPOINTS.MARK_READ(conversationId, accountId), {
     method: "POST",
   })
+}
+
+/** Shows the customer "typing…" for up to 25 seconds, or until a message goes out. */
+export async function sendTyping(conversationId: string, accountId: string): Promise<void> {
+  await apiRequest(CHAT_ENDPOINTS.TYPING(conversationId, accountId), { method: "POST" })
 }
 
 // Automation rules
