@@ -36,9 +36,9 @@ function exitText(c: DripExitCondition): string {
     case "button_click":
       return "they tap a button"
     case "tag_added":
-      return `they get the tag "${c.tag}"`
+      return `they get the label "${c.tag}"`
     case "tag_removed":
-      return `they lose the tag "${c.tag}"`
+      return `they lose the label "${c.tag}"`
   }
 }
 
@@ -162,7 +162,7 @@ export default function DripPage() {
             <ol>
               <ThreadKnot mark={<UserPlus aria-hidden className="h-4 w-4" />} tone="bg-muted text-foreground-secondary" last={false}>
                 <p className="font-medium">
-                  {d.triggerType === "tag" ? `Someone gets the tag "${d.triggerTag}"` : "You add someone"}
+                  {d.triggerType === "tag" ? `Someone gets the label "${d.triggerTag}"` : "You add someone"}
                 </p>
               </ThreadKnot>
               {steps.map((step, i) => (

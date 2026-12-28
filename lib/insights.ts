@@ -151,7 +151,7 @@ export function contactsInsight({
     return {
       id: "contacts-untagged",
       tone: "info",
-      message: `None of your ${total.toLocaleString()} contacts are tagged, so every broadcast has to go to all of them. A tag is what lets you send to part of the list.`,
+      message: `None of your ${total.toLocaleString()} contacts are labelled, so every broadcast has to go to all of them. A label is what lets you send to part of the list.`,
       action: { label: "Build a segment", href: "/dashboard/segments" },
     }
   }

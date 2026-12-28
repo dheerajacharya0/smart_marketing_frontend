@@ -125,7 +125,7 @@ export default function SegmentsPage() {
           title="No segments yet"
           description={
             <>
-              A segment is a saved group: by tags, <Explain term="attribute">attributes</Explain>, how lately they wrote,
+              A segment is a saved group: by labels, <Explain term="attribute">attributes</Explain>, how lately they wrote,
               or what they did with a campaign.
             </>
           }

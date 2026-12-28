@@ -50,7 +50,7 @@ export function describeEnrollmentMix(mix: EnrollmentMix): string | null {
 
   if (mix.stopped > 0) {
     parts.push(
-      `${pct(mix.stopped, finished)}% stopped early, which is a stop condition firing: the sequence noticing a reply or a tag change, not a failure`,
+      `${pct(mix.stopped, finished)}% stopped early, which is a stop condition firing: the sequence noticing a reply or a label change, not a failure`,
     )
   }
   if (mix.cancelled > 0) {

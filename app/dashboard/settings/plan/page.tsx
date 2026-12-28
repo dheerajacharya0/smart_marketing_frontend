@@ -164,9 +164,9 @@ function featureLines(entry: PlanCatalogEntry): FeatureLine[] {
       ? []
       : [
           l.aiTagsPerMonth === 0
-            ? { text: "No AI tagging", included: false }
+            ? { text: "No AI labelling", included: false }
             : {
-                text: `AI tagging: ${l.aiTagsPerMonth?.toLocaleString("en-IN") ?? "unlimited"} checks / month`,
+                text: `AI labelling: ${l.aiTagsPerMonth?.toLocaleString("en-IN") ?? "unlimited"} checks / month`,
                 included: true,
               },
         ]),

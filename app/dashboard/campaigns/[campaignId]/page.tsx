@@ -446,9 +446,9 @@ export default function CampaignDetailPage() {
             (campaign.segmentId
               ? `segment ${audienceSegment?.name ?? ""}`.trim()
               : campaign.audienceRules
-                ? `contacts tagged ${describeStoredRules(campaign.audienceRules)}`
+                ? `contacts labelled ${describeStoredRules(campaign.audienceRules)}`
                 : campaign.audienceTag
-                  ? `contacts tagged ${campaign.audienceTag}`
+                  ? `contacts labelled ${campaign.audienceTag}`
                   : "all contacts")
           }`}
           actions={

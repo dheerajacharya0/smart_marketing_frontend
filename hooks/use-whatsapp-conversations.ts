@@ -34,6 +34,8 @@ export interface Conversation {
   aiHandoffAt: string | null
   /** What the AI told the team the customer wants at that handoff, or null. */
   aiHandoffSummary: string | null
+  /** Waiting for a person since: the AI or a chatbot handed it over. */
+  needsPersonAt: string | null
 }
 
 /**
@@ -56,13 +58,14 @@ export interface RawConversation {
   labels?: string[] | null
   aiHandoffAt?: string | null
   aiHandoffSummary?: string | null
+  needsPersonAt?: string | null
 }
 
 /**
  * A realtime payload from a backend that doesn't send `aiHandoffAt` leaves
  * the field out; mapping that to null would hide the Resume AI banner on
- * every new message while the AI is still paused. The handoff summary is kept
- * the same way, each field on its own.
+ * every new message while the AI is still paused. The handoff summary, the
+ * wait for a person and the labels are kept the same way, each on its own.
  */
 export function keepHandoff(updated: Conversation, raw: RawConversation, prev?: Conversation): Conversation {
   if (!prev) return updated
@@ -70,6 +73,8 @@ export function keepHandoff(updated: Conversation, raw: RawConversation, prev?: 
     ...updated,
     ...(raw.aiHandoffAt === undefined && { aiHandoffAt: prev.aiHandoffAt }),
     ...(raw.aiHandoffSummary === undefined && { aiHandoffSummary: prev.aiHandoffSummary }),
+    ...(raw.needsPersonAt === undefined && { needsPersonAt: prev.needsPersonAt }),
+    ...(raw.labels == null && { labels: prev.labels }),
   }
 }
 
@@ -91,6 +96,7 @@ function mapConversation(raw: RawConversation): Conversation {
     labels: Array.isArray(raw.labels) ? raw.labels : [],
     aiHandoffAt: raw.aiHandoffAt ?? null,
     aiHandoffSummary: raw.aiHandoffSummary ?? null,
+    needsPersonAt: raw.needsPersonAt ?? null,
   }
 }
 
@@ -137,7 +143,8 @@ export function setOpenConversation(conversationId: string | null) {
 // to drop rows when a WS update pushes them out of the current filter (e.g. a
 // conversation gets assigned while "Unassigned" is selected).
 function matchesFilter(c: Conversation, filters: ConversationFilters): boolean {
-  if (filters.unassigned) return c.assigneeId == null
+  if (filters.unassigned && c.assigneeId != null) return false
+  if (filters.needsPerson && !c.needsPersonAt) return false
   if (filters.assigneeId && c.assigneeId !== filters.assigneeId) return false
   if (filters.label && !c.labels.includes(filters.label.toLowerCase())) return false
   return true
@@ -155,6 +162,10 @@ export function useWhatsappConversations() {
   const [filters, setFiltersState] = useState<ConversationFilters>({})
   const contextRef = useRef<WhatsappContext | null>(null)
   const filtersRef = useRef<ConversationFilters>({})
+  const rowsRef = useRef<Conversation[]>([])
+  useEffect(() => {
+    rowsRef.current = conversations
+  }, [conversations])
 
   // Only the newest list read may write: two quick filter changes used to let
   // the first one's answer, landing last, replace the second's.
@@ -261,6 +272,18 @@ export function useWhatsappConversations() {
   // Realtime updates over the WS: every 'message'/'status' event carries the
   // updated Conversation row — patch it in place instead of refetching the list.
   const handleSocketMessage = useCallback((msg: ChatSocketMessage) => {
+    if (msg.type === "flow_handoff") {
+      const id = msg.conversation?.id ?? msg.conversationId
+      const since = msg.at ?? new Date().toISOString()
+      const known = id && rowsRef.current.some((c) => c.id === id)
+      if (known) {
+        setConversations((prev) => prev.map((c) => (c.id === id ? { ...c, needsPersonAt: since } : c)))
+      } else if (id && filtersRef.current.needsPerson) {
+        // Not on screen under this filter until now: read it in.
+        loadConversationsFor(contextRef.current).catch(swallow("hooks/use-whatsapp-conversations.ts"))
+      }
+      return
+    }
     if (msg.type !== "message" && msg.type !== "status") return
     if (contextRef.current && msg.conversation.phoneNumberId !== contextRef.current.phoneNumberId) return
     const updated = mapConversation(msg.conversation)
@@ -269,23 +292,30 @@ export function useWhatsappConversations() {
     setConversations((prev) => {
       // If an assignee/label change pushes this row out of the active filter,
       // drop it; otherwise upsert and re-sort.
-      if (!matchesFilter(updated, filtersRef.current)) {
+      // Judged on the merged row: a payload may leave out labels or the wait.
+      const merged = keepHandoff(updated, msg.conversation, prev.find((c) => c.id === updated.id))
+      if (!matchesFilter(merged, filtersRef.current)) {
         return prev.filter((c) => c.id !== updated.id)
       }
-      const next = prev.some((c) => c.id === updated.id)
-        ? prev.map((c) => (c.id === updated.id ? keepHandoff(updated, msg.conversation, c) : c))
-        : [updated, ...prev]
+      const next = [merged, ...prev.filter((c) => c.id !== updated.id)]
       return next.sort((a, b) => b.lastMessageAt.getTime() - a.lastMessageAt.getTime())
     })
-  }, [])
+  }, [loadConversationsFor])
 
   // Row updates published from elsewhere in the inbox (see above).
   useEffect(() => {
     const apply = (raw: RawConversation) => {
       const updated = mapConversation(raw)
       if (contextRef.current && updated.phoneNumberId !== contextRef.current.phoneNumberId) return
+      if (updated.id === openConversationId) updated.unreadCount = 0
+      // Same rule as the socket path: a chat just assigned leaves "Needs a
+      // person", one that lost the label leaves that label's list.
       setConversations((prev) =>
-        prev.map((c) => (c.id === updated.id ? keepHandoff(updated, raw, c) : c)),
+        prev.flatMap((c) => {
+          if (c.id !== updated.id) return [c]
+          const merged = keepHandoff(updated, raw, c)
+          return matchesFilter(merged, filtersRef.current) ? [merged] : []
+        }),
       )
     }
     conversationSubscribers.add(apply)

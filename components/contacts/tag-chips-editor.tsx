@@ -19,9 +19,9 @@ export function TagChipsEditor({
   onChange,
   knownTags,
   max,
-  placeholder = "New tag",
+  placeholder = "New label",
   createLabel = "Add",
-  emptyText = "No tags.",
+  emptyText = "No labels.",
   suggestionLimit = 12,
 }: {
   value: string[]
@@ -94,7 +94,7 @@ export function TagChipsEditor({
 
       {!full && suggestions.length > 0 && (
         <div className="space-y-1.5">
-          <p className="text-xs text-muted-foreground">Or reuse an existing tag</p>
+          <p className="text-xs text-muted-foreground">Or reuse an existing label</p>
           <div className="flex flex-wrap gap-1.5">
             {suggestions.map((tag) => (
               <Button

@@ -51,7 +51,7 @@ describe("SegmentBuilder AI fill", () => {
 
     await fill()
     expect(nameInput().value).toBe("VIP customers")
-    expect(await screen.findByText(/tag has vip/)).toBeTruthy()
+    expect(await screen.findByText(/label has vip/)).toBeTruthy()
     await waitFor(() => expect(api.previewSegment).toHaveBeenCalledWith("acc-1", vipRules, 10))
 
     fireEvent.click(screen.getByRole("button", { name: /Undo/ }))
@@ -80,7 +80,7 @@ describe("SegmentBuilder AI fill", () => {
     answer({ rules: vipRules, name: "VIP customers", notes: [], used: 1, limit: 50 })
     await screen.findByRole("button", { name: /Undo/ })
     expect(nameInput().value).toBe("Typed meanwhile")
-    expect(await screen.findByText(/tag has vip/)).toBeTruthy()
+    expect(await screen.findByText(/label has vip/)).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: /Undo/ }))
     expect(nameInput().value).toBe("Typed meanwhile")
   })
@@ -126,7 +126,7 @@ describe("SegmentBuilder AI fill", () => {
     expect(await screen.findByText(/city/)).toBeTruthy()
     await fill()
     expect(nameInput().value).toBe("Pune")
-    expect(await screen.findByText(/tag has vip/)).toBeTruthy()
+    expect(await screen.findByText(/label has vip/)).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: /Undo/ }))
     await waitFor(() =>
       expect(api.previewSegment).toHaveBeenLastCalledWith(

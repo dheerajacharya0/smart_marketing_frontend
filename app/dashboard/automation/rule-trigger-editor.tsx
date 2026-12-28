@@ -329,7 +329,7 @@ export function RuleTriggerEditor({
 
       {trigger.type === "tag_added" && (
         <div className="grid gap-2">
-          <Label htmlFor="trigger-tag">Tag</Label>
+          <Label htmlFor="trigger-tag">Label</Label>
           <Input
             id="trigger-tag"
             value={trigger.tag}

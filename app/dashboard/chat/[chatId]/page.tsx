@@ -19,7 +19,7 @@ import {
 } from "@/services/api"
 import { checkMediaFile, supportedMediaSummary } from "@/lib/media-upload"
 import { useQueryClient } from "@tanstack/react-query"
-import { useAiAutoReply, useRazorpayConnection, useSessionWindow, queryKeys } from "@/hooks/use-queries"
+import { useAiAutoReply, useContactTags, useRazorpayConnection, useSessionWindow, queryKeys } from "@/hooks/use-queries"
 import { AttachmentDialog, type AttachmentType } from "@/components/chat/attachment-dialog"
 import { InteractiveDialog, type InteractiveKind } from "@/components/chat/interactive-dialog"
 import { MessageBubble, DaySeparator, groupMessages } from "@/components/chat/message-bubble"
@@ -73,12 +73,13 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
   const conversation = conversations.find((c) => c.id === chatId)
   const [showCustomer, setShowCustomer] = useState(false)
 
-  // Known labels across the account feed the label autocomplete.
+  // Every label in the account feeds the label autocomplete.
+  const { data: accountLabels } = useContactTags(context?.accountId)
   const knownLabels = useMemo(() => {
-    const set = new Set<string>()
+    const set = new Set<string>(accountLabels?.map((t) => t.tag))
     conversations.forEach((c) => c.labels.forEach((l) => set.add(l)))
     return [...set].sort()
-  }, [conversations])
+  }, [accountLabels, conversations])
   const {
     messages: threadMessages,
     loading: messagesLoading,
@@ -511,7 +512,7 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
 
       {/* One notice at a time, the most pressing: a bot that gave up, then the
           AI's handoff, then who is answering. */}
-      {handoff && !isAiHandoff ? (
+      {handoff && !isAiHandoff && conversation?.needsPersonAt ? (
         <div className="flex items-start gap-3 border-b bg-warning-soft p-3 text-warning">
           <Bot className="mt-0.5 h-5 w-5 shrink-0" />
           <div className="min-w-0 flex-1 space-y-1">

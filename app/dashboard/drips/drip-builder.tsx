@@ -184,7 +184,7 @@ export function DripBuilder({ context, drip }: { context: WhatsappContext; drip?
   const errors = steps.map((_, i) => stepError(i))
   const flowIssues: string[] = []
   if (!name.trim()) flowIssues.push("Sequence name is required")
-  if (triggerType === "tag" && !triggerTag.trim()) flowIssues.push("Pick a trigger tag")
+  if (triggerType === "tag" && !triggerTag.trim()) flowIssues.push("Pick a trigger label")
   if (steps.length < 1) flowIssues.push("Add at least one step")
   const canSave = flowIssues.length === 0 && errors.every((e) => !e)
 
@@ -302,10 +302,10 @@ export function DripBuilder({ context, drip }: { context: WhatsappContext; drip?
               <RadioGroupItem value="tag" id="trigger-tag" className="mt-1" />
               <div className="flex-1">
                 <Label htmlFor="trigger-tag" className="cursor-pointer">
-                  When a tag is added
+                  When a label is added
                 </Label>
                 <p className="text-xs text-muted-foreground mb-2">
-                  Opted-in contacts are auto-enrolled the moment this tag is added to them.
+                  Opted-in contacts are auto-enrolled the moment this label is added to them.
                 </p>
                 {/* Typed, with the contacts' tags as suggestions: a tag no
                     contact has yet (one AI tags will add, say) must be
@@ -318,8 +318,8 @@ export function DripBuilder({ context, drip }: { context: WhatsappContext; drip?
                       // Trimmed on save: trimming each keystroke made a tag with a
                       // space ("hot lead") impossible to type.
                       onChange={(e) => setTriggerTag(e.target.value.toLowerCase())}
-                      placeholder="tag name"
-                      aria-label="Trigger tag"
+                      placeholder="label name"
+                      aria-label="Trigger label"
                       list="drip-known-tags"
                       className="h-8 w-56"
                     />

@@ -171,3 +171,26 @@ test("readers who didn't reply become an audience", async ({ page }) => {
   await expect(page).toHaveURL(/segments\/new\?readNoReply=g2/)
   await expect(page.getByRole("textbox", { name: /name/i }).first()).toHaveValue("Read it, didn't reply", { timeout: 20_000 })
 })
+
+test("a chat shows its customer's labels once, and a new one appears in the list", async ({ page }) => {
+  await useSampleApi(page)
+  await page.goto("/dashboard/chat/c1")
+  await page.getByRole("button", { name: /Sample Meera/ }).first().click()
+  const panel = page.getByRole("complementary", { name: "About Sample Meera" })
+  await expect(panel.getByRole("heading", { name: "Labels" })).toHaveCount(1)
+  await expect(panel.getByRole("button", { name: "Remove wholesale label" })).toHaveCount(1)
+  await panel.getByRole("button", { name: "Add label" }).click()
+  await page.getByPlaceholder("Add a label…").fill("New-Lead")
+  await page.getByPlaceholder("Add a label…").press("Enter")
+  await expect(panel.getByRole("button", { name: "Remove new-lead label" })).toBeVisible()
+})
+
+test("the inbox can show only chats that need a person", async ({ page }) => {
+  await useSampleApi(page)
+  await page.goto("/dashboard/chat")
+  await expect(page.getByText("Needs a person")).toHaveCount(1)
+  await page.getByRole("combobox", { name: "Whose chats" }).click()
+  await page.getByRole("option", { name: "Needs a person" }).click()
+  await expect(page.getByRole("heading", { name: "Sample Arjun" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Sample Kabir" })).toHaveCount(0)
+})

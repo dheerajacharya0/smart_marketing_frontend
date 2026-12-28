@@ -153,7 +153,7 @@ export function ContactFormDialog({
           <DialogTitle>{isEdit ? "Edit Contact" : "Add Contact"}</DialogTitle>
           <DialogDescription>
             {isEdit
-              ? "Update name, tags and attributes. The phone number can't be changed."
+              ? "Update name, labels and attributes. The phone number can't be changed."
               : "Pick the country, then the number as it's dialled locally."}
           </DialogDescription>
         </DialogHeader>
@@ -184,7 +184,7 @@ export function ContactFormDialog({
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="contact-tags">Tags</Label>
+            <Label htmlFor="contact-tags">Labels</Label>
             <TagInput
               id="contact-tags"
               value={tags}
@@ -192,7 +192,7 @@ export function ContactFormDialog({
               draft={tagDraft}
               onDraftChange={setTagDraft}
               suggestions={knownTags}
-              placeholder="Type a tag, then Enter or comma"
+              placeholder="Type a label, then Enter or comma"
             />
           </div>
 

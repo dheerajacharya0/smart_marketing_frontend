@@ -323,20 +323,20 @@ export function CsvImportDialog({
             <div className="space-y-2 rounded-md border p-3">
               <div className="flex items-center gap-2">
                 <Tag className="h-4 w-4 text-muted-foreground" />
-                <p className="text-sm font-medium">Tag everyone in this file</p>
+                <p className="text-sm font-medium">Label everyone in this file</p>
               </div>
               <p className="text-xs text-muted-foreground">
-                Added to each contact&apos;s own tags, so you can send to exactly this upload later. Nobody
-                loses a tag they already have.
+                Added to each contact&apos;s own labels, so you can send to exactly this upload later. Nobody
+                loses a label they already have.
               </p>
               <TagChipsEditor
                 value={tags}
                 onChange={setTags}
                 knownTags={knownTags}
                 max={MAX_UPLOAD_TAGS}
-                placeholder="New tag, e.g. diwali-leads"
+                placeholder="New label, e.g. diwali-leads"
                 createLabel="Create"
-                emptyText="No tags. Contacts keep only the tags in the file."
+                emptyText="No labels. Contacts keep only the labels in the file."
                 suggestionLimit={8}
               />
             </div>
@@ -514,7 +514,7 @@ export function CsvImportDialog({
 
             {tags.length > 0 && (
               <p className="text-sm text-muted-foreground">
-                Tagged <span className="font-medium text-foreground">{tags.join(", ")}</span>.
+                Labelled <span className="font-medium text-foreground">{tags.join(", ")}</span>.
               </p>
             )}
 

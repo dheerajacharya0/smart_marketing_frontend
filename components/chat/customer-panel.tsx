@@ -9,15 +9,13 @@ import { ConversationAssignee, ConversationLabels } from "@/components/chat/conv
 import { NotesPanel } from "@/components/chat/notes-panel"
 import { PaymentLinksStrip } from "@/components/chat/payment-links-strip"
 import { CustomerThread } from "@/components/customer/customer-thread"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import type { Conversation } from "@/hooks/use-whatsapp-conversations"
-import { displayLabel } from "@/lib/team-display"
 import { listContacts } from "@/services/api"
 
 /**
  * Who you are talking to, opened from their name in the chat: who handles
- * them, tags, payments, your team's notes, and everything so far as a thread.
+ * them, labels, payments, your team's notes, and everything so far as a thread.
  * Covers the chat on a phone, lies over its edge on a laptop, and sits beside
  * it where there is room for both.
  */
@@ -77,25 +75,13 @@ export function CustomerPanel({
         </section>
 
         <section className="space-y-2">
-          <h3 className="text-sm font-semibold">Labels on this chat</h3>
+          <h3 className="text-sm font-semibold">Labels</h3>
           <ConversationLabels
             conversationId={conversation.id}
             accountId={accountId}
             labels={conversation.labels}
             knownLabels={knownLabels}
           />
-          {contact && contact.tags.length > 0 && (
-            <>
-              <h3 className="pt-2 text-sm font-semibold">Tags on this customer</h3>
-              <div className="flex flex-wrap gap-1.5">
-                {contact.tags.map((tag) => (
-                  <Badge key={tag} variant="outline">
-                    {displayLabel(tag)}
-                  </Badge>
-                ))}
-              </div>
-            </>
-          )}
           <AiTagsNote conversationId={conversation.id} accountId={accountId} />
         </section>
 

@@ -83,8 +83,8 @@ function EnrollmentStatusBadge({ status }: { status: DripEnrollmentStatus }) {
 const EXIT_REASON_LABELS: Record<DripExitReason, string> = {
   replied: "They replied",
   button_clicked: "They tapped a button",
-  tag_added: "A tag was added",
-  tag_removed: "A tag was removed",
+  tag_added: "A label was added",
+  tag_removed: "A label was removed",
   opted_out: "They opted out",
   contact_deleted: "Contact deleted",
   unreachable: "Not reachable on WhatsApp",

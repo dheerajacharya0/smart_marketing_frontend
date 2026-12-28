@@ -180,8 +180,8 @@ export function SegmentBuilder({
     },
     {
       key: "tags",
-      header: "Tags",
-      cardLabel: "Tags",
+      header: "Labels",
+      cardLabel: "Labels",
       className: "hide-on-lg",
       cell: (contact) => (
         <div className="flex max-w-32 flex-wrap gap-1">

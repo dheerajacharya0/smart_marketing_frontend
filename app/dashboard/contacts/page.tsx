@@ -429,7 +429,7 @@ export default function ContactsPage() {
     },
     {
       key: "tags",
-      header: "Tags",
+      header: "Labels",
       className: "hide-on-lg",
       cardCell: (contact) =>
         (contact.tags || []).length === 0 ? null : (
@@ -592,9 +592,9 @@ export default function ContactsPage() {
               className="h-11 w-11 sm:h-10 sm:w-auto sm:px-4"
               onClick={() => setShowManageTags(true)}
               disabled={!accountId}
-              title={blockedReason ?? "Manage tags"}
+              title={blockedReason ?? "Manage labels"}
             >
-              <Tag /> <span className="sr-only sm:not-sr-only">Manage tags</span>
+              <Tag /> <span className="sr-only sm:not-sr-only">Manage labels</span>
             </Button>
           </>
         }
@@ -692,7 +692,7 @@ export default function ContactsPage() {
                       </span>
                       <div className="ml-auto flex gap-2">
                         <Button size="sm" onClick={() => setBulkTagTarget("selected")}>
-                          <Tag className="mr-2 h-4 w-4" /> Tag selected
+                          <Tag className="mr-2 h-4 w-4" /> Label selected
                         </Button>
                         <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
                           Clear
@@ -704,9 +704,9 @@ export default function ContactsPage() {
                       <div className="flex items-start gap-2 rounded-md border border-primary/30 bg-primary-soft/40 px-3 py-2 text-sm">
                         <Tag className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                         <p className="flex-1">
-                          <span className="font-medium">Pick who to tag.</span> Tick the boxes next to the
-                          contacts you want, then press <span className="font-medium">Tag selected</span>.
-                          Or search or filter the list first to tag everyone it shows.
+                          <span className="font-medium">Pick who to label.</span> Tick the boxes next to the
+                          contacts you want, then press <span className="font-medium">Label selected</span>.
+                          Or search or filter the list first to label everyone it shows.
                         </p>
                         <button
                           type="button"
@@ -754,7 +754,7 @@ export default function ContactsPage() {
                       setOffset(0)
                     }}
                   >
-                    <SelectTrigger className="w-full lg:w-52 lg:shrink-0" aria-label="Filter by tag">
+                    <SelectTrigger className="w-full lg:w-52 lg:shrink-0" aria-label="Filter by label">
                       {/* SelectTrigger is itself `justify-between`: with a
                           leading icon as a second, separate child alongside
                           SelectValue, that spread the value across 3 items
@@ -772,11 +772,11 @@ export default function ContactsPage() {
                           clamp). */}
                       <div className="flex min-w-0 items-center gap-2">
                         <Tag className="h-4 w-4 shrink-0 text-muted-foreground" />
-                        <SelectValue placeholder="All tags" className="truncate" />
+                        <SelectValue placeholder="All labels" className="truncate" />
                       </div>
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="__all">All tags</SelectItem>
+                      <SelectItem value="__all">All labels</SelectItem>
                       {/* A tag from a deep link may not be in the list yet, or
                           may be carried by nobody any more — still selectable,
                           so the filter shows what it is filtering on. */}
@@ -821,7 +821,7 @@ export default function ContactsPage() {
                       }}
                     >
                       <Tag className="mr-2 h-4 w-4" />
-                      {selected.size > 0 ? "Tag selected" : hasFilters ? "Tag these" : "Tag contacts"}
+                      {selected.size > 0 ? "Label selected" : hasFilters ? "Label these" : "Label contacts"}
                       {(selected.size > 0 || hasFilters) && (
                         <span className={cn("ml-1", selected.size > 0 ? "opacity-80" : "text-muted-foreground")}>
                           ({(selected.size > 0 ? selected.size : total).toLocaleString()})
@@ -879,7 +879,7 @@ export default function ContactsPage() {
                     plain
                     icon={Search}
                     title="No contacts match your filters"
-                    description="Try a different search term, or clear the opt-in and tag filters."
+                    description="Try a different search term, or clear the opt-in and label filters."
                     action={
                       <Button
                         variant="outline"
@@ -995,7 +995,7 @@ export default function ContactsPage() {
                     total,
                     scopeLabel: [
                       optedFilter === "in" ? "opted in" : optedFilter === "out" ? "opted out" : "",
-                      tagFilter && `tagged “${tagFilter}”`,
+                      tagFilter && `labelled “${tagFilter}”`,
                       search && `matching “${search}”`,
                     ]
                       .filter(Boolean)
@@ -1040,7 +1040,7 @@ export default function ContactsPage() {
             matchingTotal={total}
             scopeLabel={[
               "opted out",
-              tagFilter && `tagged “${tagFilter}”`,
+              tagFilter && `labelled “${tagFilter}”`,
               search && `matching “${search}”`,
             ]
               .filter(Boolean)

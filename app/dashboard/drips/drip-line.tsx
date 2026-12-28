@@ -46,7 +46,7 @@ export function DripLine({
           mark={drip.triggerType === "tag" ? <Tag aria-hidden className="h-4 w-4" /> : <UserPlus aria-hidden className="h-4 w-4" />}
           tone="bg-primary-soft text-primary-emphasis"
           when="Joins"
-          what={drip.triggerType === "tag" ? `Gets the tag “${drip.triggerTag}”` : "You add them"}
+          what={drip.triggerType === "tag" ? `Gets the label “${drip.triggerTag}”` : "You add them"}
         />
         {steps.map((step, i) => (
           <Stop

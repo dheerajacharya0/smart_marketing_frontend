@@ -101,7 +101,7 @@ export const TRIGGER_LABELS: Record<AutomationTriggerType, string> = {
   keyword: "Someone sends a message",
   button: "Someone taps a button",
   new_contact: "A new contact is added",
-  tag_added: "A tag is added to a contact",
+  tag_added: "A label is added to a contact",
   no_reply: "Nobody replied for a while",
   ad_click: "Someone messages from an ad",
   store_order: "A store order is placed, shipped or cancelled",
@@ -113,14 +113,14 @@ export const TRIGGER_HINTS: Record<AutomationTriggerType, string> = {
   button: "Fires when someone taps a button in one of your messages.",
   new_contact: "Fires once, when the contact is first created.",
   tag_added:
-    "Fires the first time a contact gets this tag: added on the contact, through the API or Zapier, or by AI tags. Not by bulk tagging, a CSV import or another rule.",
+    "Fires the first time a contact gets this label: added in a chat, on the contact, through the API or Zapier, or by AI labels. Not by bulk labelling, a CSV import or another rule.",
   no_reply: "Fires when your last message has gone unanswered for this long.",
   ad_click:
     "Fires on the first message of a chat started from a Click-to-WhatsApp ad. Checked before your bot flows and your other rules, so the ad's own reply wins.",
   store_order:
     "Fires once per order when something happens to it on your connected store (Integrations). Messages the order's phone number; opted-out contacts are skipped. Past orders never fire.",
   payment_received:
-    "Fires once when a buyer pays a payment link sent from this number. The payment itself is already in Revenue; use this to say thanks or tag the contact.",
+    "Fires once when a buyer pays a payment link sent from this number. The payment itself is already in Revenue; use this to say thanks or label the contact.",
 }
 
 export const STORE_ORDER_EVENT_LABELS: Record<StoreOrderEvent, string> = {
@@ -155,8 +155,8 @@ export const PAYMENT_TOKENS: readonly { token: string; example: string }[] = [
 export const ACTION_LABELS: Record<AutomationActionType, string> = {
   send_text: "Send a text message",
   send_template: "Send a template",
-  add_tag: "Add a tag",
-  remove_tag: "Remove a tag",
+  add_tag: "Add a label",
+  remove_tag: "Remove a label",
   set_attribute: "Set a contact field",
   assign_agent: "Assign to a teammate",
   start_flow: "Start a bot flow",
@@ -165,7 +165,7 @@ export const ACTION_LABELS: Record<AutomationActionType, string> = {
 }
 
 export const CONDITION_LABELS: Record<AutomationConditionType, string> = {
-  tag: "Contact tag",
+  tag: "Contact label",
   attribute: "Contact field",
   opted_in: "Opt-in status",
   text: "Message text",
@@ -270,9 +270,9 @@ function validateTrigger(trigger: AutomationTrigger): RuleIssue[] {
       break
     case "tag_added":
       if (!trigger.tag.trim()) {
-        issues.push({ field: "trigger", message: "Pick the tag that should trigger this" })
+        issues.push({ field: "trigger", message: "Pick the label that should trigger this" })
       } else if (trigger.tag.length > TAG_MAX) {
-        issues.push({ field: "trigger", message: `Tag is limited to ${TAG_MAX} characters` })
+        issues.push({ field: "trigger", message: `Label is limited to ${TAG_MAX} characters` })
       }
       break
     case "no_reply":
@@ -322,7 +322,7 @@ function validateCondition(condition: AutomationCondition, index: number): RuleI
 
   switch (condition.type) {
     case "tag":
-      if (!condition.value.trim()) issues.push(at("Pick a tag"))
+      if (!condition.value.trim()) issues.push(at("Pick a label"))
       break
     case "attribute":
       if (!condition.key.trim()) issues.push(at("Pick a contact field"))
@@ -405,9 +405,9 @@ function validateAction(
       break
     case "add_tag":
     case "remove_tag":
-      if (!action.tag.trim()) issues.push(at("Tag is required"))
+      if (!action.tag.trim()) issues.push(at("Label is required"))
       else if (action.tag.length > TAG_MAX) {
-        issues.push(at(`Tag is limited to ${TAG_MAX} characters`))
+        issues.push(at(`Label is limited to ${TAG_MAX} characters`))
       }
       break
     case "set_attribute":
@@ -552,7 +552,7 @@ export function describeTrigger(trigger: AutomationTrigger): string {
     case "new_contact":
       return "New contact added"
     case "tag_added":
-      return `Tag "${trigger.tag}" added`
+      return `Label "${trigger.tag}" added`
     case "no_reply":
       return `No reply for ${trigger.hours}h`
     case "ad_click":
@@ -590,9 +590,9 @@ export function describeAction(
     case "send_template":
       return `Send template ${action.templateName}`
     case "add_tag":
-      return `Add tag "${action.tag}"`
+      return `Add label "${action.tag}"`
     case "remove_tag":
-      return `Remove tag "${action.tag}"`
+      return `Remove label "${action.tag}"`
     case "set_attribute":
       return `Set ${action.key} = ${action.value}`
     case "assign_agent":

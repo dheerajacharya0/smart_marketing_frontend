@@ -95,7 +95,7 @@ export const AUTOMATION_ACTIONS: AutomationAction[] = [
   {
     id: "contact",
     title: "Create or update a contact",
-    purpose: "Add a lead from a form or CRM, or tag a contact you already have.",
+    purpose: "Add a lead from a form or CRM, or label a contact you already have.",
     url: AUTOMATION_TOOL_ENDPOINTS.CONTACTS,
     fields: [
       { name: "phone", detail: "The contact's number with country code; this is what matches an existing contact" },

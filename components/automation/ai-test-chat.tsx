@@ -259,7 +259,7 @@ export function AiTestChat({
                   {entry.handoff ? (
                     <>
                       <UserRound className="h-3 w-3" aria-hidden />
-                      Handed to your team. In a real chat it's marked needs-human and the AI stays out of it for 24
+                      Handed to your team. In a real chat it's marked Needs a person and the AI stays out of it for 24
                       hours, or until someone taps Resume AI.
                     </>
                   ) : (

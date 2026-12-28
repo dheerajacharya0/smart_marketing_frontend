@@ -94,7 +94,7 @@ export function ManageTagsDialog({
       void queryClient.invalidateQueries({ queryKey: queryKeys.contactTags(accountId) })
       onChanged()
     } catch (err) {
-      toast.error(getErrorMessage(err) || "Couldn't change the tag")
+      toast.error(getErrorMessage(err) || "Couldn't change the label")
     } finally {
       setBusy(false)
     }
@@ -104,9 +104,9 @@ export function ManageTagsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Tags</DialogTitle>
+          <DialogTitle>Labels</DialogTitle>
           <DialogDescription>
-            Rename or delete a tag on every contact at once. Segments, drips and automations that use a tag
+            Rename or delete a label on every contact at once. Segments, drips and automations that use a label
             by name aren&apos;t updated. Check them after renaming.
           </DialogDescription>
         </DialogHeader>
@@ -116,13 +116,13 @@ export function ManageTagsDialog({
             <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading…
           </div>
         ) : isError && !data ? (
-          <LoadFailed message="Couldn't load your tags." onRetry={() => void refetch()} />
+          <LoadFailed message="Couldn't load your labels." onRetry={() => void refetch()} />
         ) : tags.length === 0 ? (
           <EmptyState
             plain
             icon={Tag}
-            title="No tags yet"
-            description="Tags appear here once a contact has one: add them on a contact, in a CSV import, with “Tag these” on a filtered list, or as a campaign's labels."
+            title="No labels yet"
+            description="Labels appear here once a contact has one: add them on a contact, in a CSV import, with “Label these” on a filtered list, or as a campaign's labels."
           />
         ) : (
           <ul className="divide-y rounded-md border">

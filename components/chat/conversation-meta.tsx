@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { getErrorMessage } from "@/lib/errors"
 import { Check, ChevronDown, Plus, Tag, UserCircle, X } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -21,7 +21,11 @@ import {
   unassignConversation,
   addConversationLabel,
   removeConversationLabel,
+  type Conversation,
 } from "@/services/api"
+import { useQueryClient } from "@tanstack/react-query"
+import { queryKeys } from "@/hooks/use-queries"
+import { publishConversationUpdate } from "@/hooks/use-whatsapp-conversations"
 import { useTeamMembers } from "@/hooks/use-team-members"
 import { displayLabel, initials } from "@/lib/team-display"
 
@@ -55,7 +59,7 @@ export function ConversationAssignee({
     const prev = localAssignee
     setLocalAssignee({ id: userId, name })
     try {
-      await assignConversation(conversationId, accountId, userId)
+      publishConversationUpdate(await assignConversation(conversationId, accountId, userId))
       toast.success(`Assigned to ${name}`)
     } catch (err) {
       setLocalAssignee(prev)
@@ -67,7 +71,7 @@ export function ConversationAssignee({
     const prev = localAssignee
     setLocalAssignee({ id: null, name: null })
     try {
-      await unassignConversation(conversationId, accountId)
+      publishConversationUpdate(await unassignConversation(conversationId, accountId))
       toast.success("Unassigned")
     } catch (err) {
       setLocalAssignee(prev)
@@ -120,7 +124,10 @@ export function ConversationAssignee({
   )
 }
 
-/** The chat's labels, with a way to add and remove them. */
+/**
+ * The customer's labels, with a way to add and remove them. The same ones as on
+ * their contact page and in campaigns, whichever chat they are changed from.
+ */
 export function ConversationLabels({
   conversationId,
   accountId,
@@ -134,13 +141,38 @@ export function ConversationLabels({
 }) {
   const [localLabels, setLocalLabels] = useState<string[]>(labels)
   const [labelInput, setLabelInput] = useState("")
+  const queryClient = useQueryClient()
   const [addOpen, setAddOpen] = useState(false)
 
   useEffect(() => {
     setLocalLabels(labels)
   }, [labels])
 
-  const handleAddLabel = async (raw: string) => {
+  // Quick changes go out one after another, so each answer includes the ones
+  // before it. Only the last is shown: an earlier answer would briefly undo a
+  // change still on its way.
+  const queue = useRef<Promise<unknown>>(Promise.resolve())
+  const waiting = useRef(0)
+  const answer = useRef<Conversation | null>(null)
+  const save = async (request: () => Promise<Conversation>, undo: () => void, failed: string) => {
+    waiting.current++
+    const mine = queue.current.then(request)
+    queue.current = mine.catch(() => undefined)
+    try {
+      answer.current = await mine
+    } catch (err) {
+      undo()
+      toast.error(getErrorMessage(err) || failed)
+    }
+    if (--waiting.current > 0 || !answer.current) return
+    const conversation = answer.current
+    answer.current = null
+    publishConversationUpdate(conversation)
+    queryClient.invalidateQueries({ queryKey: queryKeys.contactTags(accountId) })
+    queryClient.invalidateQueries({ queryKey: ["contact-by-number", accountId, conversation.contactWaId] })
+  }
+
+  const handleAddLabel = (raw: string) => {
     const label = raw.trim().toLowerCase()
     if (!label || localLabels.includes(label)) {
       setLabelInput("")
@@ -150,22 +182,20 @@ export function ConversationLabels({
     setLocalLabels((prev) => [...prev, label])
     setLabelInput("")
     setAddOpen(false)
-    try {
-      await addConversationLabel(conversationId, accountId, label)
-    } catch (err) {
-      setLocalLabels((prev) => prev.filter((l) => l !== label))
-      toast.error(getErrorMessage(err) || "Failed to add label")
-    }
+    void save(
+      () => addConversationLabel(conversationId, accountId, label),
+      () => setLocalLabels((prev) => prev.filter((l) => l !== label)),
+      "Failed to add label",
+    )
   }
 
-  const handleRemoveLabel = async (label: string) => {
+  const handleRemoveLabel = (label: string) => {
     setLocalLabels((prev) => prev.filter((l) => l !== label))
-    try {
-      await removeConversationLabel(conversationId, accountId, label)
-    } catch (err) {
-      setLocalLabels((prev) => [...prev, label])
-      toast.error(getErrorMessage(err) || "Failed to remove label")
-    }
+    void save(
+      () => removeConversationLabel(conversationId, accountId, label),
+      () => setLocalLabels((prev) => (prev.includes(label) ? prev : [...prev, label])),
+      "Failed to remove label",
+    )
   }
 
   // Label suggestions: known labels across the account, minus ones already set,
@@ -197,7 +227,7 @@ export function ConversationLabels({
         <PopoverTrigger asChild>
           {/* Icon-only, this read as a dead "+" next to the tag glyph — say
               what it does. */}
-          <Button variant="outline" className="h-11 sm:h-10" title="Add a label to this conversation">
+          <Button variant="outline" className="h-11 sm:h-10" title="Add a label to this customer">
             <Tag className="mr-1.5 h-3.5 w-3.5" /> Add label
           </Button>
         </PopoverTrigger>
