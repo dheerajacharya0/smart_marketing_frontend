@@ -1132,11 +1132,7 @@ lock, honored manually by support — tracked, not automated).
 - **Extra WhatsApp numbers** (Pro only) — `purchaseNumberAddon`/
   `cancelNumberAddon`. A first purchase needs Checkout
   (`checkoutRequired: true`); resizing an existing add-on's quantity does not.
-- **Guided Launch** — ₹999 one-time, once per business ever, its own page
-  (`/dashboard/settings/guided-launch`) and its own settlement watch
-  (`lib/guided-launch-settlement-watch.ts`, same polling shape as the
-  subscription watch — a separate file because the two are typed around
-  different response shapes, not because the logic actually differs).
+- **Guided Launch** (₹999 one-time) was removed 2026-12-28.
 - **Revenue Ledger** — placeholder "Coming soon" card on the plan page, no
   price or gating yet; the underlying `/dashboard/revenue` feature itself is
   live and unlocked for everyone in the meantime.

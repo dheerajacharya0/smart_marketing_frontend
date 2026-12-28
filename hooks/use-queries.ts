@@ -35,7 +35,6 @@ import {
   listWhatsappPhoneNumbers,
   listWhatsappTemplates,
   listSubscriptionInvoices,
-  getGuidedLaunch,
   getTaxProfile,
   listApiKeys,
   listWebhookEndpoints,
@@ -136,7 +135,6 @@ export const queryKeys = {
   adminSupportTickets: (filters: Record<string, string | undefined>) =>
     ["admin-support-tickets", filters] as const,
   subscriptionInvoices: (accountId: string) => ["subscription-invoices", accountId] as const,
-  guidedLaunch: (accountId: string) => ["guided-launch", accountId] as const,
   taxProfile: (accountId: string) => ["tax-profile", accountId] as const,
   apiKeys: (accountId: string) => ["api-keys", accountId] as const,
   webhookEndpoints: (accountId: string) => ["webhook-endpoints", accountId] as const,
@@ -841,15 +839,6 @@ export function useSubscriptionInvoices(accountId: string | null | undefined) {
   return useQuery({
     queryKey: queryKeys.subscriptionInvoices(accountId ?? ""),
     queryFn: () => listSubscriptionInvoices(accountId as string),
-    enabled: Boolean(accountId),
-  })
-}
-
-/** Guided Launch state — null if this business has never bought the add-on. */
-export function useGuidedLaunch(accountId: string | null | undefined) {
-  return useQuery({
-    queryKey: queryKeys.guidedLaunch(accountId ?? ""),
-    queryFn: () => getGuidedLaunch(accountId as string),
     enabled: Boolean(accountId),
   })
 }

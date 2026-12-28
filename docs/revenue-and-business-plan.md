@@ -368,6 +368,8 @@ Flat fee only — no revenue-share component in this sketch. Meta messaging char
 
 ### 15-Day Guided Launch (add-on, not a recurring plan)
 
+**Removed 2026-12-28.** Everything about it in this document is history.
+
 ₹999 one-time, 15 consecutive days from activation, no performance fee during the window, Meta charges still separate. Optional onboarding package, one per business.
 
 Scope: one WhatsApp number + shared inbox + contact import with consent validation; guided setup of one campaign and its template; one scheduled campaign to one segment within an approved audience cap; one follow-up journey with reply/opt-out exits; one performance review.
