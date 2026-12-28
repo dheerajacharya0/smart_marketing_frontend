@@ -17,6 +17,7 @@ const row = (aiHandoffAt: string | null, aiHandoffSummary: string | null = null)
   labels: [],
   aiHandoffAt,
   aiHandoffSummary,
+  needsPersonAt: null,
 })
 const raw = (extra: Partial<RawConversation> = {}): RawConversation => ({
   id: "c1",
@@ -50,6 +51,23 @@ describe("keepHandoff", () => {
       keepHandoff(row(at, "Asks the price."), raw({ aiHandoffAt: at, aiHandoffSummary: "Asks the price." }), prev)
         .aiHandoffSummary,
     ).toBe("Asks the price.")
+  })
+})
+
+describe("keepHandoff, needs a person and labels", () => {
+  const at = "2026-12-16T15:00:00.000Z"
+  const prev = { ...row(at), needsPersonAt: at, labels: ["vip"] }
+
+  it("keeps both when the payload leaves them out", () => {
+    const kept = keepHandoff(row(at), raw(), prev)
+    expect(kept.needsPersonAt).toBe(at)
+    expect(kept.labels).toEqual(["vip"])
+  })
+
+  it("takes a cleared wait and an emptied label list", () => {
+    const kept = keepHandoff(row(at), raw({ needsPersonAt: null, labels: [] }), prev)
+    expect(kept.needsPersonAt).toBeNull()
+    expect(kept.labels).toEqual([])
   })
 })
 

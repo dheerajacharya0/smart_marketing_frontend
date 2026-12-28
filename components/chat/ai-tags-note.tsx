@@ -23,7 +23,7 @@ export function AiTagsNote({ conversationId, accountId }: { conversationId: stri
       data-testid="ai-tags-note"
     >
       <Tags className="h-3.5 w-3.5 shrink-0" aria-hidden />
-      <span>AI tagged:</span>
+      <span>AI labelled:</span>
       {shown.map((t, i) => (
         <span key={`${t.tag}-${t.createdAt}`}>
           <span className="font-medium text-foreground">{t.tag}</span> · {timeAgo(t.createdAt)}

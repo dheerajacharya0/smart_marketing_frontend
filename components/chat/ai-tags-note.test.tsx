@@ -32,7 +32,7 @@ describe("AiTagsNote", () => {
     }
     render(<AiTagsNote conversationId="c1" accountId="a1" />)
     const text = screen.getByTestId("ai-tags-note").textContent
-    expect(text).toContain("AI tagged:")
+    expect(text).toContain("AI labelled:")
     expect(text).toContain("complaint · 2 min ago,")
     expect(text).toContain("price-enquiry · 3 h ago")
   })

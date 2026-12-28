@@ -25,7 +25,7 @@ import {
   useWhatsappConversations,
   type Conversation,
 } from "@/hooks/use-whatsapp-conversations"
-import { queryKeys } from "@/hooks/use-queries"
+import { queryKeys, useContactTags } from "@/hooks/use-queries"
 import { SwipeableRow } from "@/components/swipeable-row"
 import {
   assignConversation,
@@ -56,12 +56,16 @@ function formatLastSeen(date: Date) {
 const ALL = "all"
 const MINE = "me"
 const UNASSIGNED = "unassigned"
+const NEEDS_PERSON = "needs-person"
 
 export function ChatSidebar() {
   const pathname = usePathname()
   const [searchQuery, setSearchQuery] = useState("")
   const { conversations, loading, error, retry, context, filters, setFilters } = useWhatsappConversations()
-  const { hasHandoff } = useFlowHandoffs(context?.accountId ?? null)
+  // Listening here too: a chatbot's handoff that arrives with no chat open is
+  // still there, with what it asked, when the chat is opened.
+  useFlowHandoffs(context?.accountId ?? null)
+  const { data: accountLabels } = useContactTags(context?.accountId)
   const { assignees, currentUserId } = useTeamMembers(context?.accountId ?? null)
   const queryClient = useQueryClient()
   // The rings run down while the list stays open.
@@ -103,17 +107,19 @@ export function ChatSidebar() {
       .catch((error) => toast.error(`Couldn't unassign it: ${getErrorMessage(error)}`))
   }
 
-  // Known labels for the label filter — collected from loaded rows, plus the
-  // active one so it never disappears while selected.
+  // Every label in the account, plus the ones on loaded rows (a label added a
+  // moment ago) and the active one, so it never disappears while selected.
   const knownLabels = useMemo(() => {
-    const set = new Set<string>()
+    const set = new Set<string>(accountLabels?.map((t) => t.tag))
     conversations.forEach((c) => c.labels.forEach((l) => set.add(l)))
     if (filters.label) set.add(filters.label)
     return [...set].sort()
-  }, [conversations, filters.label])
+  }, [accountLabels, conversations, filters.label])
 
   // Current assignment-select value derived from filters
-  const assignmentValue = filters.unassigned
+  const assignmentValue = filters.needsPerson
+    ? NEEDS_PERSON
+    : filters.unassigned
     ? UNASSIGNED
     : filters.assigneeId
       ? filters.assigneeId === currentUserId
@@ -123,7 +129,8 @@ export function ChatSidebar() {
 
   const setAssignment = (value: string) => {
     const next: ConversationFilters = { label: filters.label }
-    if (value === UNASSIGNED) next.unassigned = true
+    if (value === NEEDS_PERSON) next.needsPerson = true
+    else if (value === UNASSIGNED) next.unassigned = true
     else if (value === MINE) next.assigneeId = currentUserId ?? undefined
     else if (value !== ALL) next.assigneeId = value
     setFilters(next)
@@ -136,9 +143,9 @@ export function ChatSidebar() {
   // Handed-off conversations need a human — surface them first.
   const filteredChats = conversations
     .filter((chat) => chat.name.toLowerCase().includes(searchQuery.toLowerCase()))
-    .sort((a, b) => Number(hasHandoff(b.id)) - Number(hasHandoff(a.id)))
+    .sort((a, b) => Number(!!b.needsPersonAt) - Number(!!a.needsPersonAt))
 
-  const hasFilters = !!searchQuery || !!filters.label || !!filters.assigneeId || !!filters.unassigned
+  const hasFilters = !!searchQuery || !!filters.label || !!filters.assigneeId || !!filters.unassigned || !!filters.needsPerson
 
   return (
     <div className="flex h-full w-full flex-col border-r border-border-subtle bg-card lg:w-80 xl:w-96">
@@ -170,6 +177,7 @@ export function ChatSidebar() {
               <SelectItem value={ALL}>All conversations</SelectItem>
               <SelectItem value={MINE}>Assigned to me</SelectItem>
               <SelectItem value={UNASSIGNED}>Unassigned</SelectItem>
+              <SelectItem value={NEEDS_PERSON}>Needs a person</SelectItem>
               {assignees.length > 0 && <SelectSeparator />}
               {assignees
                 .filter((a) => a.userId !== currentUserId)
@@ -311,7 +319,7 @@ export function ChatSidebar() {
                           </span>
                         )}
                       </div>
-                      <RowNote handoff={hasHandoff(chat.id)} chat={chat} currentUserId={currentUserId} now={now} />
+                      <RowNote chat={chat} currentUserId={currentUserId} now={now} />
                     </div>
                   </Link>
                 </SwipeableRow>
@@ -322,7 +330,7 @@ export function ChatSidebar() {
               plain
               icon={SearchX}
               title="No conversations match"
-              description="Try a different search, or clear the assignment and label filters."
+              description="Try a different search, or clear the filters."
               action={
                 <Button
                   variant="outline"
@@ -356,17 +364,15 @@ export function ChatSidebar() {
 /** The one thing worth knowing about a chat before opening it, or nothing. */
 function RowNote({
   chat,
-  handoff,
   currentUserId,
   now,
 }: {
   chat: Conversation
-  handoff: boolean
   currentUserId: string | null
   now: number
 }) {
   const left = replyWindow(windowEndOfRow(chat), now)
-  if (handoff) return <p className="mt-0.5 truncate text-xs font-medium text-warning">Needs a person</p>
+  if (chat.needsPersonAt) return <p className="mt-0.5 truncate text-xs font-medium text-warning">Needs a person</p>
   if (left?.urgent) {
     return <p className="mt-0.5 truncate text-xs font-medium text-warning">{formatTimeLeft(left.leftMs)} left to reply</p>
   }

@@ -37,8 +37,8 @@ describe("ManageTagsDialog", () => {
     api.listContactTags.mockRejectedValue(new Error("network down"))
     renderDialog()
 
-    expect(await screen.findByText("Couldn't load your tags.")).toBeTruthy()
-    expect(screen.queryByText("No tags yet")).toBeNull()
+    expect(await screen.findByText("Couldn't load your labels.")).toBeTruthy()
+    expect(screen.queryByText("No labels yet")).toBeNull()
   })
 
   it("retries into the tag list", async () => {
@@ -51,10 +51,10 @@ describe("ManageTagsDialog", () => {
     expect(await screen.findByText(/vip/)).toBeTruthy()
   })
 
-  it("still says 'No tags yet' when the account has none", async () => {
+  it("still says 'No labels yet' when the account has none", async () => {
     api.listContactTags.mockResolvedValue([])
     renderDialog()
 
-    expect(await screen.findByText("No tags yet")).toBeTruthy()
+    expect(await screen.findByText("No labels yet")).toBeTruthy()
   })
 })

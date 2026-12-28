@@ -503,7 +503,7 @@ export function NewCampaignDialog({
     loadAttributeKeys()
     if (tags.length === 0) {
       toast.success(
-        `${result.created + result.updated} contacts saved. Tag them next time to send to just this upload.`
+        `${result.created + result.updated} contacts saved. Label them next time to send to just this upload.`
       )
       return
     }
@@ -548,7 +548,7 @@ export function NewCampaignDialog({
       if (problems.length) return problems[0]
     }
     if (step === 1) {
-      if (audienceMode === "tag" && !audienceSelector) return "Pick a tag"
+      if (audienceMode === "tag" && !audienceSelector) return "Pick a label"
       if (audienceMode === "segment" && !segmentId) return "Pick a segment"
       if (audienceCount === 0) return "Nobody in this audience can be messaged. Pick another."
     }
@@ -650,7 +650,7 @@ export function NewCampaignDialog({
     : ""
   const audienceLabel =
     audienceMode === "tag"
-      ? `Tags: ${describeTagAudience(tagAudience)}`
+      ? `Labels: ${describeTagAudience(tagAudience)}`
       : audienceMode === "segment"
         ? `Segment: ${selectedSegment?.name || segmentId}`
         : audienceMode === "followUp"
@@ -796,7 +796,7 @@ export function NewCampaignDialog({
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium">Sending to new contacts?</p>
                 <p className="text-xs text-muted-foreground">
-                  Upload a CSV or Excel file, tag it, and this campaign goes to exactly those people.
+                  Upload a CSV or Excel file, label it, and this campaign goes to exactly those people.
                 </p>
               </div>
               <Button type="button" variant="outline" className="shrink-0" onClick={() => setImportOpen(true)}>
@@ -849,11 +849,11 @@ export function NewCampaignDialog({
                 <div className="flex items-center gap-2">
                   <RadioGroupItem value="tag" id="audience-tag" />
                   <Label htmlFor="audience-tag" className="flex-1 cursor-pointer">
-                    Contacts with tags
+                    Contacts with labels
                     <span className="block text-xs font-normal text-muted-foreground">
                       {audienceMode === "tag" && tagAudience.include.length
                         ? describeTagAudience(tagAudience)
-                        : "One or more tags, then keep or skip people by their other tags."}
+                        : "One or more labels, then keep or skip people by their other labels."}
                     </span>
                   </Label>
                 </div>
@@ -920,7 +920,7 @@ export function NewCampaignDialog({
               ) : audienceCount == null ? (
                 <span className="text-sm text-muted-foreground">
                   {audienceMode === "tag"
-                    ? "Pick a tag to see how many it reaches."
+                    ? "Pick a label to see how many it reaches."
                     : audienceMode === "segment"
                       ? "Pick a segment to see how many it reaches."
                       : "Audience size unknown."}
@@ -934,7 +934,7 @@ export function NewCampaignDialog({
                   </span>
                   <span className="mt-1 block text-muted-foreground">
                     {audienceMode === "tag"
-                      ? "Remove a Skip or Only, or pick another tag."
+                      ? "Remove a Skip or Only, or pick another label."
                       : "Pick another audience, or upload the people you want to reach."}
                   </span>
                 </span>
@@ -1032,8 +1032,8 @@ export function NewCampaignDialog({
                 <p className="text-sm font-medium">Label everyone this campaign reaches</p>
                 <p className="text-xs text-muted-foreground">
                   Each contact gets these labels once their message is sent, so tomorrow you can see who
-                  got it and whom to follow up. Skipped and failed contacts aren&apos;t labelled. Labels
-                  are contact tags, and adding them doesn&apos;t start drips or automations.
+                  got it and whom to follow up. Skipped and failed contacts aren&apos;t labelled. These labels
+                  don&apos;t start drips or automations.
                 </p>
               </div>
               <TagChipsEditor
@@ -1043,7 +1043,7 @@ export function NewCampaignDialog({
                 max={MAX_CAMPAIGN_LABELS}
                 placeholder="e.g. follow-up"
                 createLabel="Create label"
-                emptyText="No labels. Contacts won't be tagged."
+                emptyText="No labels. Contacts won't be labelled."
               />
               {!labelsTouched && labels.length > 0 && (
                 <p className="text-xs text-muted-foreground">
@@ -1190,7 +1190,7 @@ export function NewCampaignDialog({
                       {timezone}).
                     </p>
                     <p>
-                      Each send picks its audience at its own time, so people who opt in or get tagged
+                      Each send picks its audience at its own time, so people who opt in or get labelled
                       during the week are included. Labels ending in a date move to each send&apos;s day. Up
                       to {MAX_SERIES_RUNS} sends.
                     </p>

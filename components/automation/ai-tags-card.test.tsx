@@ -69,7 +69,7 @@ describe("AiTagsCard", () => {
   it("offers a retry when loading fails otherwise", () => {
     query.current = { isError: true, error: new api.ApiError("Down", 500), refetch: vi.fn() }
     renderCard()
-    expect(screen.getByText(/Couldn't load the AI tag settings/)).toBeTruthy()
+    expect(screen.getByText(/Couldn't load the AI label settings/)).toBeTruthy()
   })
 
   it("points a plan without it at the plans page and won't switch on", () => {
@@ -84,7 +84,7 @@ describe("AiTagsCard", () => {
     query.current = { data: settings }
     renderCard()
     expect(screen.getByText(/Suggested to start with/)).toBeTruthy()
-    expect((screen.getByLabelText("Tag 1 name") as HTMLInputElement).value).toBe("price-enquiry")
+    expect((screen.getByLabelText("Label 1 name") as HTMLInputElement).value).toBe("price-enquiry")
     expect(screen.getByTestId("ai-tags-usage").textContent).toContain("120 of 2,000 checks used this month")
   })
 
@@ -99,10 +99,10 @@ describe("AiTagsCard", () => {
     api.saveAiTags.mockResolvedValue({ ...settings, enabled: true, suggested: false })
     renderCard()
     fireEvent.click(screen.getByRole("switch"))
-    fireEvent.click(screen.getByRole("button", { name: "Add tag" }))
-    fireEvent.change(screen.getByLabelText("Tag 3 name"), { target: { value: " VIP " } })
-    fireEvent.change(screen.getByLabelText("Tag 3 meaning"), { target: { value: "Orders 50 or more " } })
-    fireEvent.click(screen.getByRole("button", { name: "Remove tag complaint" }))
+    fireEvent.click(screen.getByRole("button", { name: "Add label" }))
+    fireEvent.change(screen.getByLabelText("Label 3 name"), { target: { value: " VIP " } })
+    fireEvent.change(screen.getByLabelText("Label 3 meaning"), { target: { value: "Orders 50 or more " } })
+    fireEvent.click(screen.getByRole("button", { name: "Remove label complaint" }))
     fireEvent.click(screen.getByRole("button", { name: "Save" }))
     await waitFor(() => expect(api.saveAiTags).toHaveBeenCalled())
     expect(api.saveAiTags).toHaveBeenCalledWith("pn1", "acc", {
@@ -112,32 +112,32 @@ describe("AiTagsCard", () => {
         { name: "vip", meaning: "Orders 50 or more" },
       ],
     })
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("AI tags are on"))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("AI labels are on"))
   })
 
   it("won't save a tag without a meaning, a duplicate, or on with no tags", () => {
     query.current = { data: settings }
     renderCard()
     const save = () => screen.getByRole("button", { name: "Save" })
-    fireEvent.change(screen.getByLabelText("Tag 2 meaning"), { target: { value: "  " } })
+    fireEvent.change(screen.getByLabelText("Label 2 meaning"), { target: { value: "  " } })
     expect(screen.getByText(/Say what "complaint" means/)).toBeTruthy()
     expect(save().hasAttribute("disabled")).toBe(true)
 
-    fireEvent.change(screen.getByLabelText("Tag 2 meaning"), { target: { value: "Unhappy" } })
-    fireEvent.change(screen.getByLabelText("Tag 2 name"), { target: { value: "Price-Enquiry" } })
+    fireEvent.change(screen.getByLabelText("Label 2 meaning"), { target: { value: "Unhappy" } })
+    fireEvent.change(screen.getByLabelText("Label 2 name"), { target: { value: "Price-Enquiry" } })
     expect(screen.getByText(/is in the list twice/)).toBeTruthy()
 
-    fireEvent.click(screen.getByRole("button", { name: "Remove tag Price-Enquiry" }))
-    fireEvent.click(screen.getByRole("button", { name: "Remove tag price-enquiry" }))
+    fireEvent.click(screen.getByRole("button", { name: "Remove label Price-Enquiry" }))
+    fireEvent.click(screen.getByRole("button", { name: "Remove label price-enquiry" }))
     fireEvent.click(screen.getByRole("switch"))
-    expect(screen.getByText("Add at least one tag to turn this on.")).toBeTruthy()
+    expect(screen.getByText("Add at least one label to turn this on.")).toBeTruthy()
     expect(save().hasAttribute("disabled")).toBe(true)
   })
 
   it("stops adding rows at the limit", () => {
     query.current = { data: { ...settings, maxTags: 2 } }
     renderCard()
-    expect(screen.getByRole("button", { name: "Add tag" }).hasAttribute("disabled")).toBe(true)
+    expect(screen.getByRole("button", { name: "Add label" }).hasAttribute("disabled")).toBe(true)
   })
 
   it("tries a message with the form's tags and shows what it would add", async () => {
@@ -154,7 +154,7 @@ describe("AiTagsCard", () => {
 
     api.testAiTags.mockResolvedValue({ tags: [] })
     fireEvent.click(screen.getByRole("button", { name: "Try" }))
-    await waitFor(() => expect(screen.getByText("No tag fits this message.")).toBeTruthy())
+    await waitFor(() => expect(screen.getByText("No label fits this message.")).toBeTruthy())
   })
 
   it("sends one try at a time, however often Enter is pressed", async () => {
@@ -169,7 +169,7 @@ describe("AiTagsCard", () => {
     fireEvent.keyDown(box, { key: "Enter" })
     expect(api.testAiTags).toHaveBeenCalledTimes(1)
     finish({ tags: [] })
-    await waitFor(() => expect(screen.getByText("No tag fits this message.")).toBeTruthy())
+    await waitFor(() => expect(screen.getByText("No label fits this message.")).toBeTruthy())
   })
 
   it("shows the error when trying fails", async () => {
@@ -186,13 +186,13 @@ describe("AiTagsCard", () => {
   it("keeps unsaved edits when the same settings load again", () => {
     query.current = { data: settings }
     const { rerender } = renderCard()
-    fireEvent.change(screen.getByLabelText("Tag 1 meaning"), { target: { value: "Asks the rate" } })
+    fireEvent.change(screen.getByLabelText("Label 1 meaning"), { target: { value: "Asks the rate" } })
     query.current = { data: { ...settings } }
     rerender(
       <QueryClientProvider client={new QueryClient()}>
         <AiTagsCard accountId="acc" phoneNumberId="pn1" />
       </QueryClientProvider>,
     )
-    expect((screen.getByLabelText("Tag 1 meaning") as HTMLInputElement).value).toBe("Asks the rate")
+    expect((screen.getByLabelText("Label 1 meaning") as HTMLInputElement).value).toBe("Asks the rate")
   })
 })

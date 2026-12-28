@@ -80,13 +80,13 @@ export function BulkTagDialog({
       })
       const skipped = matchingTotal - updated
       toast.success(
-        `${mode === "add" ? "Tagged" : "Untagged"} ${updated.toLocaleString()} contact${updated === 1 ? "" : "s"}` +
+        `${mode === "add" ? "Labelled" : "Removed the labels from"} ${updated.toLocaleString()} contact${updated === 1 ? "" : "s"}` +
           (skipped > 0 ? ` (${skipped.toLocaleString()} already ${mode === "add" ? "had" : "didn't have"} it)` : "")
       )
       onOpenChange(false)
       onComplete()
     } catch (err) {
-      toast.error(getErrorMessage(err) || "Couldn't update the tags")
+      toast.error(getErrorMessage(err) || "Couldn't update the labels")
     } finally {
       setSaving(false)
     }
@@ -96,10 +96,10 @@ export function BulkTagDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Tag {people}</DialogTitle>
+          <DialogTitle>Label {people}</DialogTitle>
           <DialogDescription>
             {target.kind === "selected"
-              ? "The contacts you ticked. Type a new tag to create it, or pick one you already use."
+              ? "The contacts you ticked. Type a new label to create it, or pick one you already use."
               : `Everyone in the current list${target.scopeLabel ? ` (${target.scopeLabel})` : ""}, on every page, not only the rows on screen.`}
           </DialogDescription>
         </DialogHeader>
@@ -109,13 +109,13 @@ export function BulkTagDialog({
             <div className="flex items-center gap-2">
               <RadioGroupItem value="add" id="bulk-tag-add" />
               <Label htmlFor="bulk-tag-add" className="cursor-pointer">
-                Add tags
+                Add labels
               </Label>
             </div>
             <div className="flex items-center gap-2">
               <RadioGroupItem value="remove" id="bulk-tag-remove" />
               <Label htmlFor="bulk-tag-remove" className="cursor-pointer">
-                Remove tags
+                Remove labels
               </Label>
             </div>
           </RadioGroup>
@@ -127,13 +127,13 @@ export function BulkTagDialog({
             onDraftChange={setDraft}
             suggestions={knownTags}
             max={MAX_BULK_TAGS}
-            placeholder={mode === "add" ? "Type a new or existing tag" : "Pick the tags to remove"}
+            placeholder={mode === "add" ? "Type a new or existing label" : "Pick the labels to remove"}
           />
 
           <p className="text-xs text-muted-foreground">
             {mode === "add"
-              ? "Adding tags here doesn't start tag-triggered drips or automations. To enrol these people in a drip, enrol the tag from the drip."
-              : "Only the tags go. The contacts stay, with their other tags."}
+              ? "Adding labels here doesn't start label-triggered drips or automations. To enrol these people in a drip, enrol the label from the drip."
+              : "Only the labels go. The contacts stay, with their other labels."}
           </p>
         </div>
 

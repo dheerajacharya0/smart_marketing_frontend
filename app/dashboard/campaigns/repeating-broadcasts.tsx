@@ -161,9 +161,9 @@ function SeriesRow({ series, accountId }: { series: CampaignSeries; accountId: s
           <p className="mt-0.5 text-xs text-muted-foreground">
             {series.templateName} to{" "}
             {series.audienceRules
-              ? `contacts tagged ${describeStoredRules(series.audienceRules)}`
+              ? `contacts labelled ${describeStoredRules(series.audienceRules)}`
               : series.audienceTag
-                ? `contacts tagged ${series.audienceTag}`
+                ? `contacts labelled ${series.audienceTag}`
                 : series.segmentId
                   ? "a segment"
                   : "all contacts"}

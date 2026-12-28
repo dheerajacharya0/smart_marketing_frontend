@@ -344,7 +344,7 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
         <div className="space-y-2">
           <p className="text-sm text-foreground-secondary">
             When it can&apos;t answer, it sends this message and marks the chat{" "}
-            <span className="font-medium">needs-human</span>.
+            <span className="font-medium">Needs a person</span>.
           </p>
           <Label htmlFor={`ai-handoff-${phoneNumberId}`}>Message when the AI hands over</Label>
           <Input

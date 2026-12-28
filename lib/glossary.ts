@@ -222,7 +222,7 @@ const ENTRIES = [
     term: "Automation (rules)",
     short:
       "A rule: when something happens, do something. One trigger, optional filters, and the actions to run.",
-    long: "Triggers include a keyword, a button tap, a new contact, a tag being added, or nobody replying for a while. Actions can reply, tag, set a field, hand the chat to a teammate, or call your systems (several in a row if you want). What it can't do is ask a question and branch on the answer; that's a Flow, and a rule can hand off to one.",
+    long: "Triggers include a keyword, a button tap, a new contact, a label being added, or nobody replying for a while. Actions can reply, label, set a field, hand the chat to a teammate, or call your systems (several in a row if you want). What it can't do is ask a question and branch on the answer; that's a Flow, and a rule can hand off to one.",
     category: "automation",
   },
   {

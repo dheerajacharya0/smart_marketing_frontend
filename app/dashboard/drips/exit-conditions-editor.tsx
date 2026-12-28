@@ -14,8 +14,8 @@ const MAX_CONDITIONS = 10
 const LABELS: Record<ExitConditionType, string> = {
   reply: "They reply",
   button_click: "They tap a button",
-  tag_added: "A tag is added",
-  tag_removed: "A tag is removed",
+  tag_added: "A label is added",
+  tag_removed: "A label is removed",
 }
 
 function defaultCondition(type: ExitConditionType): DripExitCondition {

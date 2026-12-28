@@ -199,7 +199,7 @@ export default function ContactProfilePage({
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <Tag className="h-4 w-4" />
-                Tags &amp; attributes
+                Labels &amp; attributes
               </CardTitle>
               <CardDescription>
                 What you can filter and personalise on
@@ -208,7 +208,7 @@ export default function ContactProfilePage({
             </CardHeader>
             <CardContent className="space-y-4">
               <div>
-                <p className="mb-1.5 text-xs font-medium text-muted-foreground">Tags</p>
+                <p className="mb-1.5 text-xs font-medium text-muted-foreground">Labels</p>
                 {person.tags?.length ? (
                   <div className="flex flex-wrap gap-1">
                     {person.tags.map((tag) => (

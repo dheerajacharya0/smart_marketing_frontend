@@ -306,13 +306,14 @@ export const CHAT_WS_URL = (accountId: string) =>
 export const CHAT_ENDPOINTS = {
   LIST_CONVERSATIONS: (
     accountId: string,
-    filters?: { assigneeId?: string; unassigned?: boolean; label?: string }
+    filters?: { assigneeId?: string; unassigned?: boolean; label?: string; needsPerson?: boolean }
   ) => {
     const params = new URLSearchParams({ accountId })
     // unassigned wins over assigneeId server-side, so don't send both
     if (filters?.unassigned) params.set("unassigned", "true")
     else if (filters?.assigneeId) params.set("assigneeId", filters.assigneeId)
     if (filters?.label) params.set("label", filters.label)
+    if (filters?.needsPerson) params.set("needsPerson", "true")
     return `${API_BASE_URL}/chat/conversations?${params.toString()}`
   },
   LIST_MESSAGES: (conversationId: string, accountId: string, before?: string, limit?: number) => {

@@ -83,7 +83,7 @@ export function detectDelimiter(text: string): string {
 export const PHONE_HEADERS = ["phone", "waid", "wa_id", "number", "whatsapp"]
 
 /** Header names the backend accepts for the tags column. */
-export const TAG_HEADERS = ["tags", "tag"]
+export const TAG_HEADERS = ["tags", "tag", "labels", "label"]
 
 export interface ParsedCsv {
   header: string[]

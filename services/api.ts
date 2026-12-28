@@ -2019,6 +2019,7 @@ export interface ConversationFilters {
   assigneeId?: string
   unassigned?: boolean
   label?: string
+  needsPerson?: boolean
 }
 
 // Mirrors the backend Conversation entity (listConversations returns raw rows).
@@ -2043,6 +2044,7 @@ export interface Conversation {
   unreadCount: number
   assigneeId?: string | null
   assigneeName?: string | null
+  /** The customer's labels: the same ones as `Contact.tags`. */
   labels: string[]
   /**
    * When AI auto-reply last handed this chat to the team. The AI stays out of
@@ -2055,6 +2057,11 @@ export interface Conversation {
    * customer wants. Absent from older backends; null when it wrote none.
    */
   aiHandoffSummary?: string | null
+  /**
+   * Waiting for a person since: the AI or a chatbot handed it over, and nobody
+   * has replied, been assigned or resumed the AI yet.
+   */
+  needsPersonAt?: string | null
   createdAt: string
 }
 

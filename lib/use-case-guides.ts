@@ -96,11 +96,11 @@ export const USE_CASE_GUIDES: UseCaseGuide[] = [
       },
       {
         title: "Act on the reply",
-        body: "Add an automation rule on the button replies: tag the contact as confirmed or cancelled, send a short reply, and call a webhook so your order system can release or cancel the shipment.",
+        body: "Add an automation rule on the button replies: label the contact as confirmed or cancelled, send a short reply, and call a webhook so your order system can release or cancel the shipment.",
       },
       {
         title: "Chase the silent ones",
-        body: "A no-reply rule can tag orders with no answer after a few hours, so your team calls them or holds the order.",
+        body: "A no-reply rule can label orders with no answer after a few hours, so your team calls them or holds the order.",
       },
     ],
     faq: [
@@ -194,7 +194,7 @@ export const USE_CASE_GUIDES: UseCaseGuide[] = [
       },
       {
         title: "Or schedule them as a campaign",
-        body: "Without a booking integration, keep each patient's appointment time in a contact field, tag tomorrow's patients, and schedule a campaign to that tag. Template variables fill in from contact fields.",
+        body: "Without a booking integration, keep each patient's appointment time in a contact field, label tomorrow's patients, and schedule a campaign to that label. Template variables fill in from contact fields.",
       },
       {
         title: "Handle reschedules",

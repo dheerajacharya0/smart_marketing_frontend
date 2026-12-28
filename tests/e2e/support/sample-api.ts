@@ -28,10 +28,11 @@ const chat = (id: string, name: string, hours: number, preview: string, more: Re
 })
 
 const chats = [
-  chat("c1", "Sample Meera", 21.4, "Is the blue one still available? I need it by Saturday.", { unreadCount: 2, labels: ["vip"] }),
+  chat("c1", "Sample Meera", 21.4, "Is the blue one still available? I need it by Saturday.", { unreadCount: 2, labels: ["vip", "wholesale"] }),
   chat("c2", "Sample Arjun", 3, "Someone from our team will reply soon.", {
     lastMessageDirection: "outbound",
     aiHandoffAt: ago(3),
+    needsPersonAt: ago(3),
     aiHandoffSummary: "Wants a bulk price for 40 pieces and delivery to Pune before the 5th.",
   }),
   chat("c3", "Sample Kabir", 1, "Thanks, that works for me", { unreadCount: 1 }),
@@ -233,7 +234,8 @@ function answer(path: string, query: URLSearchParams, options: SampleOptions): u
     if (one[2] === "ai-tags") return row.id === "c1" ? [{ tag: "price-enquiry", createdAt: ago(20) }] : []
     if (one[2] === "reply-suggestions") return { suggestions: ["Yes, it is in stock.", "Which city should we deliver to?"], used: 4, limit: 300 }
     if (one[2] === "assign") return { ...row, assigneeId: "u1", assigneeName: "Sample Owner" }
-    if (one[2] === "resume-ai") return { ...row, aiHandoffAt: null, aiHandoffSummary: null }
+    if (one[2] === "labels") return { ...row, labels: [...(row.labels as string[]), "new-lead"] }
+    if (one[2] === "resume-ai") return { ...row, aiHandoffAt: null, aiHandoffSummary: null, needsPersonAt: null }
     return row
   }
   const waiting = path.match(/^\/drips\/([^/]+)\/enrollments/)
@@ -253,7 +255,7 @@ function answer(path: string, query: URLSearchParams, options: SampleOptions): u
     [/^\/whatsapp\/session-window/, sessionWindow(query.get("to"))],
     [/^\/whatsapp\/templates/, templates],
     [/^\/chat\/conversations\/unread/, { total: 3, conversations: 2, byPhoneNumber: { p1: 3 } }],
-    [/^\/chat\/conversations/, list(chats)],
+    [/^\/chat\/conversations/, list(chats.filter((c) => !query.get("needsPerson") || "needsPersonAt" in c))],
     [/^\/campaigns/, list(campaigns)],
     [/^\/campaign-series/, []],
     [/^\/contacts\/tags/, [{ tag: "vip", count: 1 }]],

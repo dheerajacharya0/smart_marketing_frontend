@@ -45,6 +45,11 @@ describe("withTags", () => {
     expect(withTags(parsed, [])).toBe(parsed)
   })
 
+  // The import reads this column too: a second "tags" column would lose one.
+  it("adds to a labels column instead of making another", () => {
+    expect(toCsv(withTags(parseCsv("phone,Labels\n911,vip"), ["a"]))).toBe("phone,Labels\n911,vip;a")
+  })
+
   it("serialises back to CSV", () => {
     expect(toCsv(withTags(parseCsv("phone,name\n911,\"Doe, J\""), ["a"]))).toBe(
       'phone,name,tags\n911,"Doe, J",a'

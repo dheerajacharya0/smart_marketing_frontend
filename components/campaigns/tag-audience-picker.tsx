@@ -86,7 +86,7 @@ export function TagAudiencePicker({
   return (
     <div className="space-y-4">
       <div className="space-y-2">
-        <p className="text-sm font-medium">Send to contacts tagged</p>
+        <p className="text-sm font-medium">Send to contacts labelled</p>
         {include.length > 0 ? (
           <div className="flex flex-wrap gap-2">
             {include.map((tag) => (
@@ -107,7 +107,7 @@ export function TagAudiencePicker({
             ))}
           </div>
         ) : (
-          <p className="text-xs text-muted-foreground">Pick one or more tags below.</p>
+          <p className="text-xs text-muted-foreground">Pick one or more labels below.</p>
         )}
 
         {include.length > 1 && (
@@ -124,7 +124,7 @@ export function TagAudiencePicker({
                   value.match === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                {m === "any" ? "Any of these tags" : "All of these tags"}
+                {m === "any" ? "Any of these labels" : "All of these labels"}
               </button>
             ))}
           </div>
@@ -139,9 +139,9 @@ export function TagAudiencePicker({
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search tags"
+                placeholder="Search labels"
                 className="pl-8"
-                aria-label="Search tags"
+                aria-label="Search labels"
                 autoComplete="off"
               />
             </div>
@@ -163,7 +163,7 @@ export function TagAudiencePicker({
             ))}
             {visibleTags.length === 0 && (
               <span className="text-xs text-muted-foreground">
-                {query ? "No tag matches." : "Every tag is picked."}
+                {query ? "No label matches." : "Every label is picked."}
               </span>
             )}
           </div>
@@ -175,13 +175,13 @@ export function TagAudiencePicker({
               className="h-auto p-0 text-xs"
               onClick={() => setShowAllTags((v) => !v)}
             >
-              {showAllTags ? "Show fewer" : `Show all ${matching.length} tags`}
+              {showAllTags ? "Show fewer" : `Show all ${matching.length} labels`}
             </Button>
           )}
         </div>
       ) : (
         <p className="text-xs text-muted-foreground">
-          No tags yet. Upload contacts above and tag them, or tag people on the Contacts page.
+          No labels yet. Upload contacts above and label them, or label people on the Contacts page.
         </p>
       )}
 
@@ -192,7 +192,7 @@ export function TagAudiencePicker({
               <p className="text-sm font-medium">Narrow it down</p>
               <p className="text-xs text-muted-foreground">
                 {breakdownTotal != null
-                  ? `Of the ${breakdownTotal} people tagged above, this many also carry each tag. `
+                  ? `Of the ${breakdownTotal} people labelled above, this many also carry each label. `
                   : ""}
                 <span className="font-medium text-foreground">Only</span> keeps people with it;{" "}
                 <span className="font-medium text-foreground">Skip</span> leaves them out, e.g. skip
@@ -240,10 +240,10 @@ export function TagAudiencePicker({
 
           {breakdownLoading && breakdown == null ? (
             <p className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" /> Looking at their other tags...
+              <Loader2 className="h-3.5 w-3.5 animate-spin" /> Looking at their other labels...
             </p>
           ) : others.length === 0 ? (
-            <p className="text-xs text-muted-foreground">These people carry no other tags.</p>
+            <p className="text-xs text-muted-foreground">These people carry no other labels.</p>
           ) : (
             <ul className="divide-y">
               {visibleOthers.map((o) => {
@@ -265,7 +265,7 @@ export function TagAudiencePicker({
                         active={how === "require"}
                         disabled={full && !how}
                         onClick={() => setRefinement(o.tag, how === "require" ? null : "require")}
-                        label={`Only people tagged ${o.tag}`}
+                        label={`Only people labelled ${o.tag}`}
                       >
                         Only
                       </RefineButton>
@@ -274,7 +274,7 @@ export function TagAudiencePicker({
                         disabled={full && !how}
                         destructive
                         onClick={() => setRefinement(o.tag, how === "exclude" ? null : "exclude")}
-                        label={`Skip people tagged ${o.tag}`}
+                        label={`Skip people labelled ${o.tag}`}
                       >
                         Skip
                       </RefineButton>
@@ -286,7 +286,7 @@ export function TagAudiencePicker({
           )}
           {full && (
             <p className="text-xs text-muted-foreground">
-              One filter can use up to {MAX_FILTER_TAGS} tags. Remove one to add another, or save this
+              One filter can use up to {MAX_FILTER_TAGS} labels. Remove one to add another, or save this
               audience as a segment.
             </p>
           )}

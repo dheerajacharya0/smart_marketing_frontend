@@ -86,7 +86,7 @@ export function toSelector(audience: TagAudience): TagAudienceSelector | null {
 
 /** "vip or retail · also wholesale · not sent-2-oct" — for the review summary. */
 export function describeTagAudience(audience: TagAudience): string {
-  if (audience.include.length === 0) return "No tags picked"
+  if (audience.include.length === 0) return "No labels picked"
   const joiner = audience.match === "all" ? " and " : " or "
   const parts = [audience.include.join(joiner)]
   const refinements = activeRefinements(audience)
@@ -138,5 +138,5 @@ function isHasTag(
 /** A stored campaign's tag rules, in words — "a tag filter" if they aren't the wizard's shape. */
 export function describeStoredRules(rules: SegmentRules): string {
   const audience = fromRules(rules)
-  return audience ? describeTagAudience(audience) : "a tag filter"
+  return audience ? describeTagAudience(audience) : "a label filter"
 }

@@ -150,10 +150,10 @@ export function EnrollDialog({
         <div className="space-y-4">
           {/* Tag enroll */}
           <div className="grid gap-2">
-            <Label>All opted-in contacts with tag</Label>
+            <Label>All opted-in contacts with label</Label>
             <Select value={tag} onValueChange={setTag}>
               <SelectTrigger>
-                <SelectValue placeholder="Select a tag (optional)" />
+                <SelectValue placeholder="Select a label (optional)" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={NONE}>(none)</SelectItem>
@@ -169,7 +169,7 @@ export function EnrollDialog({
           {tag !== NONE && steps.length > 0 && (
             <CostEstimate
               {...cost}
-              title="What enrolling this tag costs"
+              title="What enrolling this label costs"
               audienceNoun="contact"
               incomplete={
                 <>
@@ -187,7 +187,7 @@ export function EnrollDialog({
           {tag === NONE && selectedList.length > 0 && steps.length > 0 && (
             <p className="text-xs text-muted-foreground">
               Each contact you pick receives {steps.length} message{steps.length === 1 ? "" : "s"}{" "}
-              over the life of the sequence, and each one is charged. Pick a tag instead to see what
+              over the life of the sequence, and each one is charged. Pick a label instead to see what
               that comes to.
             </p>
           )}

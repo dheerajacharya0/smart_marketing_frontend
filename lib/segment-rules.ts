@@ -52,7 +52,7 @@ export function emptyCondition(): ConditionDraft {
 export const CONDITION_TYPE_OPTIONS = [
   { value: "field", label: "Contact field" },
   { value: "attribute", label: "Custom attribute" },
-  { value: "tag", label: "Tag" },
+  { value: "tag", label: "Label" },
   { value: "activity", label: "Conversation activity" },
   { value: "campaign", label: "Campaign behavior" },
   { value: "ad", label: "Came from an ad" },
@@ -94,8 +94,8 @@ export function operatorOptionsFor(draft: ConditionDraft): { value: string; labe
       ]
     case "tag":
       return [
-        { value: "has", label: "has tag" },
-        { value: "not_has", label: "doesn't have tag" },
+        { value: "has", label: "has label" },
+        { value: "not_has", label: "doesn't have label" },
       ]
     case "activity":
       return [
@@ -148,7 +148,7 @@ export function conditionError(draft: ConditionDraft): string | null {
       if (conditionNeedsValue(draft) && !draft.value.trim()) return "Enter a value"
       return null
     case "tag":
-      if (!draft.value.trim()) return "Pick a tag"
+      if (!draft.value.trim()) return "Pick a label"
       return null
     case "activity":
       if (!daysValid(draft.days)) return "Days must be 1–365"
@@ -296,7 +296,7 @@ export function describeCondition(
         return `attribute ${c.key} ${c.operator === "exists" ? "exists" : "doesn't exist"}`
       return `attribute ${c.key} ${c.operator.replace(/_/g, " ")} “${c.value}”`
     case "tag":
-      return c.operator === "has" ? `tag has ${c.value}` : `doesn't have tag ${c.value}`
+      return c.operator === "has" ? `label has ${c.value}` : `doesn't have label ${c.value}`
     case "activity":
       return c.operator === "active_within"
         ? `active in last ${c.days} days`

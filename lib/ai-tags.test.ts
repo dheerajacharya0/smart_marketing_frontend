@@ -14,7 +14,7 @@ describe("AI tag helpers", () => {
   it("finds what stops a list being saved, as the backend does", () => {
     expect(tagListIssue([{ name: "vip", meaning: "big" }], limits)).toBeNull()
     expect(tagListIssue([], limits)).toBeNull()
-    expect(tagListIssue([{ name: " ", meaning: "x" }], limits)).toBe("Tag 1 has no name")
+    expect(tagListIssue([{ name: " ", meaning: "x" }], limits)).toBe("Label 1 has no name")
     expect(tagListIssue([{ name: "vip", meaning: " " }], limits)).toMatch(/Say what "vip" means/)
     expect(tagListIssue([{ name: "x".repeat(11), meaning: "m" }], limits)).toMatch(/up to 10 characters/)
     expect(tagListIssue([{ name: "vip", meaning: "m".repeat(21) }], limits)).toMatch(/up to 20 characters/)
@@ -28,7 +28,7 @@ describe("AI tag helpers", () => {
       ),
     ).toBe('"vip" is in the list twice')
     const four = ["a", "b", "c", "d"].map((name) => ({ name, meaning: "m" }))
-    expect(tagListIssue(four, limits)).toBe("Up to 3 tags")
+    expect(tagListIssue(four, limits)).toBe("Up to 3 labels")
   })
 
   it("says how long ago, roughly", () => {

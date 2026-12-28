@@ -54,7 +54,7 @@ const NAVIGATE: PaletteEntry[] = [
   { label: "Customers", href: "/dashboard/contacts", icon: Users, keywords: "contacts people crm list" },
   { label: "Segments", href: "/dashboard/segments", icon: Users, keywords: "audience filter group" },
   { label: "Campaigns", href: "/dashboard/campaigns", icon: Megaphone, keywords: "broadcast blast send bulk" },
-  { label: "AI assistant", href: "/dashboard/ai", icon: Bot, keywords: "auto reply knowledge tags weekly summary robot" },
+  { label: "AI assistant", href: "/dashboard/ai", icon: Bot, keywords: "auto reply knowledge tags labels weekly summary robot" },
   { label: "Results", href: "/dashboard/results", icon: BarChart3, keywords: "analytics performance stats cost spend funnel" },
   { label: "Rules", href: "/dashboard/automation", icon: Workflow, keywords: "automation triggers auto reply" },
   { label: "Drip follow-ups", href: "/dashboard/drips", icon: Timer, keywords: "sequence journey followup nurture" },

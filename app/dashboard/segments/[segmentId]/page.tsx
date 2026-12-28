@@ -365,7 +365,7 @@ export default function SegmentDetailPage() {
                     <TableRow>
                       <TableHead>Name</TableHead>
                       <TableHead>Phone</TableHead>
-                      <TableHead>Tags</TableHead>
+                      <TableHead>Labels</TableHead>
                       <TableHead>Status</TableHead>
                       {isStatic && <TableHead className="text-right">Actions</TableHead>}
                     </TableRow>

@@ -38,7 +38,7 @@ export function AiWeeklySummaryCard({ accountId }: Props) {
         Weekly summary email
       </CardTitle>
       <CardDescription>
-        Every Monday the account owner gets an email on what the AI answered, what it passed to your team and the tags
+        Every Monday the account owner gets an email on what the AI answered, what it passed to your team and the labels
         it added. No email for a week it did nothing.
       </CardDescription>
     </CardHeader>

@@ -65,7 +65,7 @@ export function RuleConditionsEditor({
           <div>
             <p className="text-sm font-medium">Runs for everyone</p>
             <p className="text-xs text-muted-foreground">
-              Add a condition to narrow it, for example only contacts tagged “vip”.
+              Add a condition to narrow it, for example only contacts labelled “vip”.
             </p>
           </div>
           <Button
@@ -129,7 +129,7 @@ export function RuleConditionsEditor({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="has">has tag</SelectItem>
+                      <SelectItem value="has">has label</SelectItem>
                       <SelectItem value="not_has">doesn&apos;t have</SelectItem>
                     </SelectContent>
                   </Select>

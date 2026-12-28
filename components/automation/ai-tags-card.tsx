@@ -62,11 +62,11 @@ export function AiTagsCard({ accountId, phoneNumberId, numberLabel }: Props) {
     <CardHeader>
       <CardTitle className="flex items-center gap-2 text-base">
         <Tags className="h-4 w-4 text-primary" aria-hidden />
-        Sorts chats with tags{numberLabel ? ` · ${numberLabel}` : ""}
+        Sorts chats with labels{numberLabel ? ` · ${numberLabel}` : ""}
       </CardTitle>
       <CardDescription>
-        Reads what customers write and adds the tags from your list that fit, in every chat. It never removes one.
-        A new tag can start a rule or a follow-up.
+        Reads what customers write and adds the labels from your list that fit, in every chat. It never removes one.
+        A new label can start a rule or a follow-up.
       </CardDescription>
     </CardHeader>
   )
@@ -88,7 +88,7 @@ export function AiTagsCard({ accountId, phoneNumberId, numberLabel }: Props) {
       <Card>
         {header}
         <CardContent className="flex items-center gap-3 text-sm text-muted-foreground">
-          Couldn&apos;t load the AI tag settings.
+          Couldn&apos;t load the AI label settings.
           <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
             Try again
           </Button>
@@ -113,9 +113,9 @@ export function AiTagsCard({ accountId, phoneNumberId, numberLabel }: Props) {
     try {
       const saved = await saveAiTags(phoneNumberId, accountId, { enabled, tags: cleanTags(rows) })
       queryClient.setQueryData(queryKeys.aiTags(accountId, phoneNumberId), saved)
-      toast.success(saved.enabled ? "AI tags are on" : "AI tag settings saved")
+      toast.success(saved.enabled ? "AI labels are on" : "AI label settings saved")
     } catch (err) {
-      toastActionError(err, "Couldn't save the AI tag settings")
+      toastActionError(err, "Couldn't save the AI label settings")
     } finally {
       setSaving(false)
     }
@@ -142,7 +142,7 @@ export function AiTagsCard({ accountId, phoneNumberId, numberLabel }: Props) {
       <CardContent className="space-y-5">
         {!settings.planAllows && (
           <p className="rounded-md border border-border-subtle bg-muted/50 p-3 text-sm">
-            AI tags are part of the Growth and Pro plans.{" "}
+            AI labels are part of the Growth and Pro plans.{" "}
             <Link href="/dashboard/settings/plan" className="font-medium text-primary underline-offset-4 hover:underline">
               See plans
             </Link>
@@ -156,7 +156,7 @@ export function AiTagsCard({ accountId, phoneNumberId, numberLabel }: Props) {
             onCheckedChange={setEnabled}
             disabled={!settings.planAllows && !enabled}
           />
-          <Label htmlFor={`ai-tags-${phoneNumberId}`}>Tag incoming messages with AI</Label>
+          <Label htmlFor={`ai-tags-${phoneNumberId}`}>Label incoming messages with AI</Label>
         </div>
 
         {usage && (
@@ -166,13 +166,13 @@ export function AiTagsCard({ accountId, phoneNumberId, numberLabel }: Props) {
               : `${count(usage.used)} checks this month. `}
             One check reads all the messages a customer sends in a row.{" "}
             {usedUp
-              ? `None left: new messages aren't tagged until ${formatResetDay(usage.resetsOn)}.`
+              ? `None left: new messages aren't labelled until ${formatResetDay(usage.resetsOn)}.`
               : `Resets ${formatResetDay(usage.resetsOn)}.`}
           </p>
         )}
 
         <div className="space-y-2">
-          <Label>Your tags</Label>
+          <Label>Your labels</Label>
           {settings.suggested && (
             <p className="text-xs text-muted-foreground">
               Suggested to start with. Change them to fit your business, then save.
@@ -186,7 +186,7 @@ export function AiTagsCard({ accountId, phoneNumberId, numberLabel }: Props) {
                   maxLength={settings.maxTagNameChars}
                   onChange={(e) => updateRow(i, { name: e.target.value })}
                   placeholder="tag-name"
-                  aria-label={`Tag ${i + 1} name`}
+                  aria-label={`Label ${i + 1} name`}
                   className="h-9 sm:w-[180px]"
                 />
                 <Input
@@ -194,14 +194,14 @@ export function AiTagsCard({ accountId, phoneNumberId, numberLabel }: Props) {
                   maxLength={settings.maxTagMeaningChars}
                   onChange={(e) => updateRow(i, { meaning: e.target.value })}
                   placeholder="When to add it, e.g. asks about a price or discount"
-                  aria-label={`Tag ${i + 1} meaning`}
+                  aria-label={`Label ${i + 1} meaning`}
                   className="h-9 flex-1"
                 />
                 <Button
                   variant="ghost"
                   size="icon"
                   className="h-9 w-9 shrink-0 self-end sm:self-auto"
-                  aria-label={`Remove tag ${row.name || i + 1}`}
+                  aria-label={`Remove label ${row.name || i + 1}`}
                   onClick={() => setRows((prev) => prev.filter((_, j) => j !== i))}
                 >
                   <Trash2 className="h-4 w-4" />
@@ -217,18 +217,18 @@ export function AiTagsCard({ accountId, phoneNumberId, numberLabel }: Props) {
               disabled={rows.length >= settings.maxTags}
             >
               <Plus className="mr-1 h-4 w-4" />
-              Add tag
+              Add label
             </Button>
             <span className="text-xs text-muted-foreground">
               {rows.length} / {settings.maxTags}
             </span>
           </div>
           {(issue || needsTag) && (
-            <p className="text-xs text-destructive">{issue ?? "Add at least one tag to turn this on."}</p>
+            <p className="text-xs text-destructive">{issue ?? "Add at least one label to turn this on."}</p>
           )}
           <p className="text-xs text-muted-foreground">
-            Tag names are saved in lower case, like all contact tags. A &ldquo;Tag added&rdquo; rule runs once per
-            contact, the first time they get the tag.
+            Label names are saved in lower case, like all contact labels. A &ldquo;Label added&rdquo; rule runs once per
+            contact, the first time they get the label.
           </p>
         </div>
 
@@ -243,7 +243,7 @@ export function AiTagsCard({ accountId, phoneNumberId, numberLabel }: Props) {
           <div className="space-y-2 border-t pt-5">
             <Label htmlFor={`ai-tags-try-${phoneNumberId}`}>Try it</Label>
             <p className="text-xs text-muted-foreground">
-              Write a message as a customer would. Uses the tags above, saved or not. Nothing is tagged.
+              Write a message as a customer would. Uses the labels above, saved or not. Nothing is labelled.
             </p>
             <div className="flex flex-col gap-2 sm:flex-row">
               <Input
@@ -278,7 +278,7 @@ export function AiTagsCard({ accountId, phoneNumberId, numberLabel }: Props) {
                     ))}
                   </>
                 ) : (
-                  <span className="text-muted-foreground">No tag fits this message.</span>
+                  <span className="text-muted-foreground">No label fits this message.</span>
                 )}
               </div>
             )}

@@ -201,7 +201,7 @@ function ConditionRow({
           (knownTags.length > 0 ? (
             <Select value={draft.value} onValueChange={(v) => onChange({ value: v })}>
               <SelectTrigger className="w-40 h-9 max-lg:w-full">
-                <SelectValue placeholder="Select tag" />
+                <SelectValue placeholder="Select label" />
               </SelectTrigger>
               <SelectContent>
                 {knownTags.map((t) => (

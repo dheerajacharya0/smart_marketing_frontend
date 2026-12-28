@@ -90,7 +90,7 @@ export function GoogleSheetsCard({ accountId }: { accountId: string | null }) {
           )}
         </CardTitle>
         <CardDescription>
-          Keep a copy of your contacts in a Google Sheet: name, phone, tags, consent and attributes, one row per
+          Keep a copy of your contacts in a Google Sheet: name, phone, labels, consent and attributes, one row per
           contact, updated within a few minutes of any change. The sheet is created in your own Google Drive, and
           this app can open only that sheet. Changes you make in the sheet don&apos;t come back here.
         </CardDescription>

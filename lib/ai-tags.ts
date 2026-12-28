@@ -22,16 +22,16 @@ export function cleanTags(rows: AiTagDefinition[]): AiTagDefinition[] {
  * checks as the backend's, so the Save button can say why before a request.
  */
 export function tagListIssue(rows: AiTagDefinition[], limits: AiTagLimits): string | null {
-  if (rows.length > limits.maxTags) return `Up to ${limits.maxTags} tags`
+  if (rows.length > limits.maxTags) return `Up to ${limits.maxTags} labels`
   const seen = new Set<string>()
   for (const [i, row] of cleanTags(rows).entries()) {
-    if (!row.name) return `Tag ${i + 1} has no name`
+    if (!row.name) return `Label ${i + 1} has no name`
     if (row.name.length > limits.maxTagNameChars) {
-      return `Tag names can be up to ${limits.maxTagNameChars} characters`
+      return `Label names can be up to ${limits.maxTagNameChars} characters`
     }
     if (!row.meaning) return `Say what "${row.name}" means, so the AI knows when to add it`
     if (row.meaning.length > limits.maxTagMeaningChars) {
-      return `Tag meanings can be up to ${limits.maxTagMeaningChars} characters`
+      return `Label meanings can be up to ${limits.maxTagMeaningChars} characters`
     }
     if (seen.has(row.name)) return `"${row.name}" is in the list twice`
     seen.add(row.name)

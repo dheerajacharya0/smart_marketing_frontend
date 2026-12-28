@@ -21,7 +21,7 @@ export function TagInput({
   draft,
   onDraftChange,
   suggestions = [],
-  placeholder = "Type a tag, then Enter",
+  placeholder = "Type a label, then Enter",
   max,
   className,
 }: {
@@ -79,7 +79,7 @@ export function TagInput({
                 onChange(value.filter((t) => t !== tag))
               }}
               className="text-muted-foreground hover:text-foreground"
-              aria-label={`Remove tag ${tag}`}
+              aria-label={`Remove label ${tag}`}
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -98,7 +98,7 @@ export function TagInput({
           onFocus={() => setFocused(true)}
           // Delayed so a click on a suggestion lands before the list closes.
           onBlur={() => setTimeout(() => setFocused(false), 150)}
-          placeholder={full ? `Up to ${max} tags` : value.length ? "" : placeholder}
+          placeholder={full ? `Up to ${max} labels` : value.length ? "" : placeholder}
           disabled={full}
           className="min-w-24 flex-1 bg-transparent py-0.5 outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
         />
