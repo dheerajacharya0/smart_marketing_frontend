@@ -23,7 +23,7 @@ export function ChatThreadSkeleton() {
   return (
     <div className="flex h-full flex-col" aria-busy="true" aria-live="polite">
       {/* Contact header */}
-      <div className="flex items-center gap-3 border-b bg-card p-4">
+      <div className="flex items-center gap-3 min-h-[3.75rem] border-b border-border-subtle bg-card px-4">
         <Skeleton className="h-10 w-10 rounded-full" />
         <div className="space-y-2">
           <Skeleton className="h-4 w-36" />
@@ -31,17 +31,17 @@ export function ChatThreadSkeleton() {
         </div>
       </div>
 
-      <div className="chat-thread flex-1 space-y-4 overflow-hidden p-4">
+      <div className="chat-thread-ground flex-1 space-y-4 overflow-hidden p-4">
         {bubbles.map((bubble, i) => (
           <div key={i} className={bubble.incoming ? "flex" : "flex justify-end"}>
-            <Skeleton className={`h-12 rounded-2xl ${bubble.width} max-w-[75%]`} />
+            <Skeleton className={`h-12 rounded-lg ${bubble.width} max-w-[75%]`} />
           </div>
         ))}
       </div>
 
       {/* Composer */}
-      <div className="border-t bg-card p-4">
-        <Skeleton className="h-10 w-full rounded-md" />
+      <div className="chat-thread-ground p-2">
+        <Skeleton className="h-11 w-full rounded-full" />
       </div>
 
       <span className="sr-only">Loading conversation…</span>

@@ -247,6 +247,9 @@ function answer(path: string, query: URLSearchParams, options: SampleOptions): u
     if (one[2] === "reply-suggestions") return { suggestions: ["Yes, it is in stock.", "Which city should we deliver to?"], used: 4, limit: 300 }
     if (one[2] === "assign") return { ...row, assigneeId: "u1", assigneeName: "Sample Owner" }
     if (one[2] === "labels") return { ...row, labels: [...(row.labels as string[]), "new-lead"] }
+    if (one[2] === "typing") return { success: true }
+    // Two of the customer's messages came in since.
+    if (one[2] === "read") return { ...row, previousReadAt: ago(23.5) }
     if (one[2] === "resume-ai") return { ...row, aiHandoffAt: null, aiHandoffSummary: null, needsPersonAt: null }
     return row
   }

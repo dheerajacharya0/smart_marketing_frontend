@@ -4,8 +4,7 @@ import React, { useState, useRef, useEffect, useMemo } from "react"
 import Link from "next/link"
 import { getErrorMessage } from "@/lib/errors"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { ArrowLeft, Bot, FileUp, LayoutTemplate, Loader2, MessagesSquare, PlugZap, Send, X } from "lucide-react"
+import { ArrowLeft, Bot, ChevronDown, FileUp, LayoutTemplate, Loader2, MessagesSquare, PlugZap, X } from "lucide-react"
 import {
   ApiError,
   sendWhatsappMessage,
@@ -22,14 +21,13 @@ import { useQueryClient } from "@tanstack/react-query"
 import { useAiAutoReply, useContactTags, useRazorpayConnection, useSessionWindow, queryKeys } from "@/hooks/use-queries"
 import { AttachmentDialog, type AttachmentType } from "@/components/chat/attachment-dialog"
 import { InteractiveDialog, type InteractiveKind } from "@/components/chat/interactive-dialog"
-import { MessageBubble, DaySeparator, groupMessages } from "@/components/chat/message-bubble"
-import { EmojiPicker } from "@/components/chat/emoji-picker"
+import { DaySeparator, groupMessages, MessageBubble, UnreadDivider } from "@/components/chat/message-bubble"
+import { ChatAvatar } from "@/components/chat/chat-row"
 import { EmptyState } from "@/components/empty-state"
 import { LoadFailed } from "@/components/load-failed"
 import { AnsweringBar } from "@/components/chat/answering-bar"
-import { ComposerMenu } from "@/components/chat/composer-menu"
+import { Composer } from "@/components/chat/composer"
 import { CustomerPanel } from "@/components/chat/customer-panel"
-import { ReplyRing } from "@/components/chat/reply-ring"
 import { TemplateDialog } from "@/components/chat/template-dialog"
 import { CallButton } from "@/components/calls/call-button"
 import { Explain } from "@/components/explain"
@@ -42,26 +40,22 @@ import { useFlowHandoffs } from "@/hooks/use-flow-handoffs"
 import { AiPausedBanner } from "@/components/chat/ai-paused-banner"
 import { AI_HANDOFF_PAUSE_MS, aiPausedUntil, handoffSummaryFor } from "@/lib/ai-auto-reply"
 import { PaymentRequestDialog, type PaymentRequestInput } from "@/components/chat/payment-request-dialog"
-import { ReplySuggestions } from "@/components/chat/reply-suggestions"
 import { ChatThreadSkeleton } from "@/components/chat/chat-thread-skeleton"
 import { useStickToBottom } from "@/hooks/use-stick-to-bottom"
-import { firstPlaceholder, toComposerText } from "@/lib/reply-draft"
 import { showsPaymentLinks } from "@/lib/payment-links"
 import { createPaymentLink } from "@/services/api"
 import { useAccountRole } from "@/hooks/use-account-role"
 import { useTeamMembers } from "@/hooks/use-team-members"
 import { formatTimeLeft } from "@/lib/briefing"
-import { formatDateTimeShort } from "@/lib/format-date"
+import { formatDateTimeShort, lastMessageLabel } from "@/lib/format-date"
 import { replyWindow } from "@/lib/reply-window"
+import { unreadLine, type UnreadLine } from "@/lib/unread-line"
 import { cn } from "@/lib/utils"
 import { whoAnswers } from "@/lib/who-answers"
 
 export default function ChatDetailPage({ params }: { params: Promise<{ chatId: string }> }) {
   const { chatId } = React.use(params)
-  const [message, setMessage] = useState("")
   const [pendingMessages, setPendingMessages] = useState<ConversationMessage[]>([])
-  const [isSending, setIsSending] = useState(false)
-  const messageInputRef = useRef<HTMLInputElement>(null)
 
   const {
     context,
@@ -82,6 +76,7 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
   }, [accountLabels, conversations])
   const {
     messages: threadMessages,
+    readBefore,
     loading: messagesLoading,
     error: messagesError,
     retry: retryMessages,
@@ -91,8 +86,6 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
     refetch,
   } = useChatMessages(chatId, context?.accountId ?? null)
   const loading = conversationsLoading || messagesLoading
-  // Memoised: this feeds the grouping memo below, and a fresh array every
-  // render would re-group the whole thread on every keystroke in the composer.
   const messages = useMemo(
     () => [...threadMessages, ...pendingMessages],
     [threadMessages, pendingMessages],
@@ -185,7 +178,26 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
       })
     : null
 
-  /** Re-read the window after a send that the backend rejected as out-of-window. */
+  // "3 unread messages" stays where it was put: messages that arrive while
+  // someone is reading are not added to it. Their own reply takes it away.
+  const [unread, setUnread] = useState<UnreadLine | null>(null)
+  const placedFor = useRef<typeof readBefore>(null)
+  useEffect(() => {
+    if (loading || !readBefore || placedFor.current === readBefore) return
+    placedFor.current = readBefore
+    setUnread(unreadLine(threadMessages, readBefore.at))
+  }, [loading, readBefore, threadMessages])
+
+  // The customer writing starts the 24 hours again, and the bottom bar with it.
+  const customerWroteAt = threadMessages.findLast((m) => m.sender === "them")?.timestamp.getTime()
+  const windowFrom = sessionWindow && new Date(sessionWindow.lastInboundAt ?? 0).getTime()
+  useEffect(() => {
+    if (windowFrom !== undefined && customerWroteAt && customerWroteAt > windowFrom) invalidateSessionWindow()
+    // Once per message: a window read that still lags must not be asked for in a loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [customerWroteAt])
+
+  /** Re-read the window: they wrote again, or the backend refused a send as too late. */
   const invalidateSessionWindow = () => {
     if (!context || !conversation) return
     queryClient.invalidateQueries({
@@ -296,6 +308,21 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingCount])
 
+  // Someone with messages to catch up on starts at the first one.
+  useEffect(() => {
+    if (!unread) return
+    const line = thread.contentRef.current?.querySelector<HTMLElement>("[data-unread-line]")
+    if (line) thread.reveal(line)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unread])
+
+  // What came in below while the reader is up in the thread.
+  const newestSeen = useRef(0)
+  if (!thread.away) newestSeen.current = messages.at(-1)?.timestamp.getTime() ?? 0
+  const newBelow = thread.away
+    ? threadMessages.filter((m) => m.sender === "them" && m.timestamp.getTime() > newestSeen.current).length
+    : 0
+
   // Drop an optimistic bubble once the real outbound row for it lands (webhook
   // -> refetch). Without this the thread shows the message twice, once stuck on
   // "accepted" forever.
@@ -310,17 +337,26 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
     )
   }, [threadMessages, pendingMessages.length])
 
-  const handleSendMessage = async () => {
-    if (!message.trim() || !context || !conversation) return
-    const content = message
-    const pendingId = `pending-${Date.now()}`
-    setMessage("")
-    setIsSending(true)
+  // One at a time, in the order written: two sent side by side can arrive swapped.
+  const sending = useRef<Promise<void>>(Promise.resolve())
+  const sentCount = useRef(0)
+  const handleSendMessage = (content: string) => {
+    if (!context || !conversation) {
+      toast.error("This chat isn't loaded yet. Try again in a moment.")
+      return false
+    }
+    const pendingId = `pending-${Date.now()}-${++sentCount.current}`
+    setUnread(null)
     setPendingMessages((prev) => [
       ...prev,
       { id: pendingId, content, sender: "me", timestamp: new Date() },
     ])
+    sending.current = sending.current.then(() => deliver(content, pendingId))
+    return true
+  }
 
+  const deliver = async (content: string, pendingId: string) => {
+    if (!context || !conversation) return
     try {
       const result = await sendWhatsappMessage({
         accountId: context.accountId,
@@ -364,36 +400,11 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
       } else if (!handleFacebookError(err)) {
         toast.error(getErrorMessage(err) || "Failed to send message")
       }
-    } finally {
-      setIsSending(false)
     }
   }
 
   // Day sections, each split into runs by sender — see components/chat/message-bubble.tsx.
-  const messageGroups = useMemo(() => groupMessages(messages), [messages])
-
-  /**
-   * Insert at the caret rather than appending: someone who clicked back into
-   * the middle of a sentence to add an emoji means it to go there.
-   */
-  const insertEmoji = (emoji: string) => {
-    const input = messageInputRef.current
-    if (!input) {
-      setMessage((prev) => prev + emoji)
-      return
-    }
-    const start = input.selectionStart ?? message.length
-    const end = input.selectionEnd ?? message.length
-    const next = message.slice(0, start) + emoji + message.slice(end)
-    setMessage(next)
-    // The value lands on the next render, so move the caret after it.
-    requestAnimationFrame(() => {
-      input.focus()
-      const caret = start + emoji.length
-      input.setSelectionRange(caret, caret)
-    })
-  }
-
+  const messageGroups = useMemo(() => groupMessages(messages, unread?.messageId), [messages, unread])
 
   if (loading) {
     // The same skeleton as this route's loading.tsx, so the swap from one to
@@ -436,7 +447,10 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
     e.preventDefault()
     setIsDraggingFile(false)
     const file = e.dataTransfer.files?.[0]
-    if (!file) return
+    if (file) attachFile(file)
+  }
+
+  const attachFile = (file: File) => {
     const check = checkMediaFile(file)
     if (!check) {
       toast.error(`WhatsApp can't send that file type. Supported: ${supportedMediaSummary()}.`)
@@ -471,7 +485,7 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
             </div>
           </div>
         )}
-      <header className="flex min-h-16 items-center gap-1 border-b border-border-subtle bg-card px-2 sm:px-3">
+      <header className="flex min-h-[3.75rem] items-center gap-1 border-b border-border-subtle bg-card px-2 sm:px-3">
         {/* Back to the list — the list pane is hidden at this width. */}
         <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0 lg:hidden" aria-label="Back to conversations" asChild>
           <Link href="/dashboard/chat">
@@ -485,14 +499,15 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
           aria-expanded={showCustomer}
           className="focus-ring flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-md px-1 text-left lg:px-2"
         >
-          <ReplyRing name={conversation?.name || "?"} left={replyLeft} />
+          <ChatAvatar name={conversation?.name || "?"} className="h-10 w-10" />
           <span className="min-w-0">
-            <span className="block truncate font-display font-semibold">{conversation?.name || "Unknown contact"}</span>
-            <span className={cn("block truncate text-sm tabular-nums", replyLeft?.urgent ? "font-medium text-warning" : "text-foreground-secondary")}>
-              {replyLeft
+            <span className="block truncate text-base font-medium leading-snug">{conversation?.name || "Unknown contact"}</span>
+            {/* Where WhatsApp says "last seen", which it doesn't tell a business. */}
+            <span className={cn("block truncate text-[13px] leading-5", replyLeft?.urgent ? "font-medium text-warning" : "text-foreground-secondary")}>
+              {replyLeft?.urgent
                 ? `${formatTimeLeft(replyLeft.leftMs)} left to reply`
-                : windowClosed
-                  ? "Reply time is over"
+                : sessionWindow?.lastInboundAt
+                  ? lastMessageLabel(sessionWindow.lastInboundAt)
                   : conversation?.contactWaId
                     ? `+${conversation.contactWaId}`
                     : "WhatsApp"}
@@ -552,7 +567,8 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
       ) : null}
 
       {/* Chat messages */}
-      <div ref={thread.scrollRef} className="chat-thread flex-1 overflow-y-auto px-3 py-2 sm:px-4">
+      <div className="chat-thread-ground relative flex min-h-0 flex-1 flex-col">
+      <div ref={thread.scrollRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-2 sm:px-[6%]">
         <div ref={thread.contentRef}>
         {hasMore && (
           <div className="flex justify-center py-2">
@@ -609,15 +625,19 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
               <DaySeparator date={group.date} />
               {group.runs.map((run) =>
                 run.map((msg, i) => (
-                  <MessageBubble
-                    key={msg.id}
-                    message={msg}
-                    contactName={conversation?.name || "?"}
-                    accountId={context.accountId}
-                    isFirstOfGroup={i === 0}
-                    isLastOfGroup={i === run.length - 1}
-                    renderContent={renderMessageContent}
-                  />
+                  <React.Fragment key={msg.id}>
+                    {unread?.messageId === msg.id && (
+                      // Every loaded message is unread and there are older ones: at least this many.
+                      <UnreadDivider count={unread.count} more={hasMore && messages[0].id === msg.id} />
+                    )}
+                    <MessageBubble
+                      message={msg}
+                      contactName={conversation?.name || "?"}
+                      accountId={context.accountId}
+                      isFirstOfGroup={i === 0}
+                      renderContent={renderMessageContent}
+                    />
+                  </React.Fragment>
                 )),
               )}
             </div>
@@ -625,6 +645,24 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
         )}
         <div className="h-2" />
         </div>
+      </div>
+      {thread.away && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={thread.stick}
+          aria-label={newBelow ? `${newBelow} new. Go to the newest message` : "Go to the newest message"}
+          className="absolute bottom-3 right-4 z-10 h-11 w-11 rounded-full bg-card text-foreground-secondary shadow-md hover:bg-card"
+        >
+          <ChevronDown className="h-6 w-6" />
+          {newBelow > 0 && (
+            <span aria-hidden className="absolute -top-1.5 right-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary-emphasis px-1.5 text-xs font-semibold tabular-nums text-card">
+              {newBelow}
+            </span>
+          )}
+        </Button>
+      )}
       </div>
       {windowClosed ? (
         <div className="space-y-3 border-t border-border-subtle bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
@@ -644,66 +682,18 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
           )}
         </div>
       ) : (
-        <div className="space-y-2 border-t border-border-subtle bg-card p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-3">
-          {/* Out of the way once you start writing your own. Hidden, not
-              removed: drafts already fetched used up a suggestion. */}
-          {hasCustomerMessage && (
-            <div className={message ? "hidden" : "px-1"}>
-              <ReplySuggestions
-                key={chatId}
-                accountId={context.accountId}
-                conversationId={chatId}
-                onPick={(text) => {
-                  const draft = toComposerText(text)
-                  setMessage(draft)
-                  // Select the first [placeholder] so typing replaces it.
-                  requestAnimationFrame(() => {
-                    const input = messageInputRef.current
-                    if (!input) return
-                    input.focus()
-                    const slot = firstPlaceholder(draft)
-                    if (slot) input.setSelectionRange(slot.start, slot.end)
-                  })
-                }}
-              />
-            </div>
-          )}
-          <div className="flex items-center gap-1">
-            <ComposerMenu
-              onAttach={setAttachmentType}
-              onInteractive={setInteractiveKind}
-              onTemplate={() => setTemplateOpen(true)}
-              onPayment={paymentsReady ? () => setPaymentOpen(true) : undefined}
-            />
-            {/* A phone's keyboard has its own emoji key. */}
-            <span className="hidden sm:block">
-              <EmojiPicker onSelect={insertEmoji} />
-            </span>
-            <Input
-              ref={messageInputRef}
-              placeholder="Message"
-              aria-label="Message"
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault()
-                  handleSendMessage()
-                }
-              }}
-              className="h-11 flex-1 rounded-full px-4"
-            />
-            <Button
-              onClick={handleSendMessage}
-              disabled={!message.trim() || isSending}
-              size="icon"
-              aria-label="Send message"
-              className="ml-1 h-11 w-11 shrink-0 rounded-full bg-whatsapp text-white hover:bg-whatsapp-dark"
-            >
-              {isSending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
-            </Button>
-          </div>
-        </div>
+        <Composer
+          key={chatId}
+          accountId={context.accountId}
+          conversationId={chatId}
+          canSuggest={hasCustomerMessage}
+          onSend={handleSendMessage}
+          onFile={attachFile}
+          onAttach={setAttachmentType}
+          onInteractive={setInteractiveKind}
+          onTemplate={() => setTemplateOpen(true)}
+          onPayment={paymentsReady ? () => setPaymentOpen(true) : undefined}
+        />
       )}
 
       {conversation && (

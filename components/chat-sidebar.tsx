@@ -46,6 +46,7 @@ import { useChatActions } from "@/hooks/use-chat-actions"
 import { useFlowHandoffs } from "@/hooks/use-flow-handoffs"
 import { useContactTags, useMessageSearch } from "@/hooks/use-queries"
 import { useTeamMembers } from "@/hooks/use-team-members"
+import { useChatDrafts } from "@/hooks/use-chat-drafts"
 import { useWhatsappConversations, type Conversation } from "@/hooks/use-whatsapp-conversations"
 import {
   ALL_CHATS,
@@ -75,6 +76,7 @@ export function ChatSidebar() {
   const { data: accountLabels } = useContactTags(accountId)
   const { assignees, currentUserId } = useTeamMembers(accountId)
   const actions = useChatActions(accountId, currentUserId)
+  const drafts = useChatDrafts()
 
   const [view, setView] = useState<ChatView>(ALL_CHATS)
   const [query, setQuery] = useState("")
@@ -145,7 +147,7 @@ export function ChatSidebar() {
           {putAway ? "Chat archived" : "Chat unarchived"}
           <button
             type="button"
-            className="focus-ring min-h-11 px-2 font-semibold text-primary"
+            className="focus-ring min-h-11 px-2 font-semibold text-primary-emphasis"
             onClick={() => {
               toast.dismiss(t.id)
               if (putAway && wasPinned) actions.pin(chat, true)
@@ -174,6 +176,7 @@ export function ChatSidebar() {
       chat={chat}
       active={isOpen(chat)}
       menuOpen={menuOpen && menuId === chat.id}
+      draft={isOpen(chat) ? undefined : drafts[chat.id]}
       now={now}
       currentUserId={currentUserId}
       actions={actions}
@@ -182,7 +185,7 @@ export function ChatSidebar() {
   ))
 
   return (
-    <div className="wa-colors flex h-full w-full flex-col border-r border-border-subtle bg-card text-foreground lg:w-80 xl:w-96">
+    <div className="flex h-full w-full flex-col border-r border-border-subtle bg-card lg:w-80 xl:w-96">
       {view.show === "archived" ? (
         <div className="flex items-center gap-2 border-b border-border-subtle px-2 py-2">
           <Button variant="ghost" size="icon" className="h-11 w-11" aria-label="Back to all chats" onClick={() => setView(ALL_CHATS)}>
@@ -297,7 +300,7 @@ export function ChatSidebar() {
                 </span>
                 <span className="flex-1 text-base">Archived</span>
                 {archivedUnread > 0 && (
-                  <span className="text-xs font-semibold tabular-nums text-primary">
+                  <span className="text-xs font-semibold tabular-nums text-primary-emphasis">
                     {archivedUnread}
                     <span className="sr-only"> with unread messages</span>
                   </span>
@@ -487,7 +490,7 @@ function RowMenu({
 }
 
 function ListHeading({ children }: { children: ReactNode }) {
-  return <h2 className="px-4 pb-1 pt-3 text-sm font-medium text-primary">{children}</h2>
+  return <h2 className="px-4 pb-1 pt-3 text-sm font-medium text-primary-emphasis">{children}</h2>
 }
 
 function MessageHits({
@@ -525,7 +528,7 @@ function MessageHits({
               <span className="mt-0.5 block truncate text-sm text-foreground-secondary">
                 {hit.direction === "outbound" && "You: "}
                 {before}
-                <mark className="bg-transparent font-semibold text-primary">{match}</mark>
+                <mark className="bg-transparent font-semibold text-primary-emphasis">{match}</mark>
                 {after}
               </span>
             </span>

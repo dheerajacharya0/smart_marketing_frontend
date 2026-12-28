@@ -3,8 +3,6 @@ import { REPLY_WINDOW_MS, URGENT_MS } from "@/lib/briefing"
 /** How much of the 24-hour reply time is left on a chat. */
 export interface ReplyWindow {
   leftMs: number
-  /** 1 just after they wrote, 0 when it has run out. */
-  share: number
   urgent: boolean
 }
 
@@ -13,7 +11,7 @@ export function replyWindow(endsAt: number | null | undefined, now: number): Rep
   if (endsAt == null || !Number.isFinite(endsAt)) return null
   const leftMs = endsAt - now
   if (leftMs <= 0) return null
-  return { leftMs, share: Math.min(1, leftMs / REPLY_WINDOW_MS), urgent: leftMs < URGENT_MS }
+  return { leftMs, urgent: leftMs < URGENT_MS }
 }
 
 /**

@@ -22,7 +22,7 @@ export default function ChatLayout({ children }: { children: ReactNode }) {
   const threadOpen = pathname !== "/dashboard/chat"
 
   return (
-    <div className="flex h-full min-h-0">
+    <div className="wa-look flex h-full min-h-0">
       <aside className={threadOpen ? "hidden lg:flex lg:shrink-0" : "flex w-full lg:w-auto lg:shrink-0"}>
         <ChatSidebar />
       </aside>

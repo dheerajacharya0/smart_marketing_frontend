@@ -2,7 +2,6 @@
 
 import { useEffect, useState, type ReactNode } from "react"
 import { MousePointerClick, AlertTriangle, Sparkles } from "lucide-react"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Tick, tickStateOf, statusLabelOf } from "@/components/status-pill"
 import { MediaBubble } from "@/components/chat/media-bubble"
 import { InteractiveBubble } from "@/components/chat/interactive-bubble"
@@ -16,17 +15,13 @@ import {
   QUEUED_STALE_MS,
   type MessageFailure,
 } from "@/lib/message-status"
-import { chatInitials } from "@/components/chat/reply-ring"
 import { cn } from "@/lib/utils"
 
 /**
  * One message in the thread.
  *
- * Grouping is the point of the `isFirstOfGroup` / `isLastOfGroup` flags: a run
- * of messages from the same sender inside a few minutes reads as one block —
- * only the first shows an avatar, only the last gets the bubble tail and the
- * timestamp. A thread where every line repeats the same avatar and clock is
- * noisier to read and says nothing extra.
+ * A run of messages from the same sender inside a few minutes reads as one
+ * block: they sit close together and only the first has a tail.
  */
 
 /** Text with its links clickable; anything else (a template, an element) as it is. */
@@ -35,16 +30,15 @@ function withLinks(content: ReactNode): ReactNode {
 }
 
 function formatTime(date: Date) {
-  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+  return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
 }
 
 interface MessageBubbleProps {
   message: ConversationMessage
-  /** Fallback initials for the inbound avatar. */
+  /** Who reacted, for a screen reader. */
   contactName: string
   accountId: string
   isFirstOfGroup: boolean
-  isLastOfGroup: boolean
   /** Resolves template placeholders — the raw row only carries the parameters. */
   renderContent: (message: ConversationMessage) => ReactNode
 }
@@ -54,7 +48,6 @@ export function MessageBubble({
   contactName,
   accountId,
   isFirstOfGroup,
-  isLastOfGroup,
   renderContent,
 }: MessageBubbleProps) {
   const isOut = message.sender === "me"
@@ -62,37 +55,41 @@ export function MessageBubble({
   // In flight: an optimistic bubble, or one Meta has only `accepted` — queued,
   // not delivered. Both are "sending", and neither has earned a tick.
   const isPending = !hasFailed && message.id.startsWith("pending-")
+  // Time and delivery state on every bubble. Both are per-message — three
+  // messages sent together can end up sent, delivered and failed — so
+  // grouping must not collapse them. After a text it sits at the end of the
+  // last line, or on a line of its own when that one is full.
+  const isText = !message.media && !message.interactive
+  const meta = (
+    <span
+      className={cn(
+        "flex items-center justify-end gap-1 text-[11px] leading-[15px] text-foreground-secondary",
+        isText ? "relative -bottom-1 float-right ml-2.5 mt-1" : "mt-1",
+      )}
+    >
+      <span className="tabular-nums">{formatTime(message.timestamp)}</span>
+      {isOut && <DeliveryState message={message} />}
+    </span>
+  )
 
   return (
     <div
       className={cn(
-        "flex items-end gap-2",
+        "flex",
         isOut ? "justify-end" : "justify-start",
         // Tight inside a group, roomier between groups.
         isFirstOfGroup ? "mt-3" : "mt-0.5",
       )}
     >
-      {!isOut &&
-        (isLastOfGroup ? (
-          <Avatar className="h-7 w-7 shrink-0">
-            <AvatarFallback className="bg-whatsapp/10 text-[10px] font-semibold text-foreground-secondary">
-              {chatInitials(contactName)}
-            </AvatarFallback>
-          </Avatar>
-        ) : (
-          // Keeps the run flush with the avatar above it.
-          <span aria-hidden className="h-7 w-7 shrink-0" />
-        ))}
-
       <div
         className={cn(
           "chat-bubble signal-fade",
           isOut ? "chat-bubble-out" : "chat-bubble-in",
-          isLastOfGroup && "chat-bubble-tail",
+          isFirstOfGroup && "chat-bubble-tail",
           isPending && "chat-bubble-pending",
           hasFailed && "chat-bubble-failed",
           // Room for the reaction hanging off the bottom edge.
-          message.reactions && "mb-5",
+          message.reactions && "mb-6",
         )}
       >
         {message.media ? (
@@ -107,18 +104,19 @@ export function MessageBubble({
         ) : (
           <>
             {message.sentByAi && (
-              <p className="mb-0.5 flex items-center gap-1 text-xs opacity-80">
+              <p className="mb-0.5 flex items-center gap-1 text-xs text-foreground-secondary">
                 <Sparkles className="h-3 w-3" aria-hidden /> Sent by AI auto-reply
               </p>
             )}
             {message.isMenuReply && (
-              <p className="mb-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+              <p className="mb-0.5 flex items-center gap-1 text-xs text-foreground-secondary">
                 <MousePointerClick className="h-3 w-3" /> replied to menu
               </p>
             )}
-            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
+            <div className="wa-text flow-root whitespace-pre-wrap break-words">
               {withLinks(renderContent(message))}
-            </p>
+              {meta}
+            </div>
           </>
         )}
 
@@ -138,13 +136,7 @@ export function MessageBubble({
           </p>
         )}
 
-        {/* Time and delivery state on every bubble. Both are per-message —
-            three messages sent together can end up sent, delivered and
-            failed — so grouping must not collapse them. */}
-        <div className="mt-1 flex items-center justify-end gap-1.5 text-[11px] text-muted-foreground">
-          <span className="tabular-nums">{formatTime(message.timestamp)}</span>
-          {isOut && <DeliveryState message={message} />}
-        </div>
+        {!isText && meta}
 
         {message.reactions && (
           <span
@@ -153,7 +145,7 @@ export function MessageBubble({
               .map((r) => `${r.sender === "me" ? "You" : contactName} reacted ${r.emoji}`)
               .join(", ")}
             className={cn(
-              "absolute -bottom-4 flex h-6 items-center gap-0.5 rounded-full border border-border bg-surface-2 px-1.5 text-sm leading-none shadow-xs",
+              "absolute -bottom-5 flex h-6 items-center gap-0.5 rounded-full border border-border bg-surface-2 px-1.5 text-sm leading-none shadow-xs",
               isOut ? "right-2" : "left-2",
             )}
           >
@@ -236,8 +228,8 @@ function QueuedState({ sentAt }: { sentAt: Date }) {
   }
   return (
     <span className="inline-flex items-center gap-1" title="Sending: waiting for WhatsApp">
+      <span className="sr-only">Sending…</span>
       <Tick state="queued" />
-      Sending…
     </span>
   )
 }
@@ -287,14 +279,26 @@ function DeliveryState({ message }: { message: ConversationMessage }) {
   )
 }
 
+/** Above the first message that arrived since this person last read the chat. */
+export function UnreadDivider({ count, more }: { count: number; more: boolean }) {
+  return (
+    <div data-unread-line className="-mx-3 my-2 flex justify-center bg-card/50 py-1.5 sm:-mx-[6%]">
+      <span className="chat-day-chip rounded-lg px-3 py-1 text-xs font-medium text-foreground-secondary shadow-xs">
+        {count}
+        {more ? "+" : ""} unread message{count === 1 ? "" : "s"}
+      </span>
+    </div>
+  )
+}
+
 /**
  * Date divider. Sticks to the top of the thread while its day scrolls past, so
  * "when was this" stays answerable without scrolling back up.
  */
 export function DaySeparator({ date }: { date: Date }) {
   return (
-    <div className="sticky top-0 z-10 flex justify-center py-2">
-      <span className="chat-day-chip rounded-full px-3 py-1 text-xs font-medium text-muted-foreground shadow-xs">
+    <div className="pointer-events-none sticky top-0 z-10 flex justify-center py-2">
+      <span className="chat-day-chip rounded-lg px-3 py-1 text-xs text-foreground-secondary shadow-xs">
         {formatDay(date)}
       </span>
     </div>
@@ -334,7 +338,8 @@ export interface MessageGroup {
 /** Messages this far apart start a new run even from the same sender. */
 const RUN_GAP_MS = 5 * 60_000
 
-export function groupMessages(messages: ConversationMessage[]): MessageGroup[] {
+/** `breakBefore` also starts a new run: something is drawn above that message. */
+export function groupMessages(messages: ConversationMessage[], breakBefore?: string): MessageGroup[] {
   const groups: MessageGroup[] = []
 
   for (const message of messages) {
@@ -349,6 +354,7 @@ export function groupMessages(messages: ConversationMessage[]): MessageGroup[] {
     const lastRun = last.runs[last.runs.length - 1]
     const previous = lastRun[lastRun.length - 1]
     const continues =
+      message.id !== breakBefore &&
       previous.sender === message.sender &&
       message.timestamp.getTime() - previous.timestamp.getTime() < RUN_GAP_MS
 
