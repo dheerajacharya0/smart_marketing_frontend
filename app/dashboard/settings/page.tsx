@@ -2,7 +2,7 @@
 
 import { PageHeader } from "@/components/page-header"
 import Link from "next/link"
-import { ChevronRight, CreditCard, Lock, Rocket, User, Users } from "lucide-react"
+import { ChevronRight, CreditCard, Lock, User, Users } from "lucide-react"
 import { InboxNotificationSettings } from "@/components/inbox-notification-settings"
 
 /**
@@ -33,12 +33,6 @@ import { InboxNotificationSettings } from "@/components/inbox-notification-setti
 const DOORS = [
   { href: "/dashboard/settings/team", icon: Users, title: "Team", hint: "Invite teammates and set what they can do" },
   { href: "/dashboard/settings/plan", icon: CreditCard, title: "Plan & billing", hint: "Starter, Growth or Pro, and your subscription" },
-  {
-    href: "/dashboard/settings/guided-launch",
-    icon: Rocket,
-    title: "Guided Launch",
-    hint: "₹999 one-time (free during your trial), 15-day onboarding, one per business",
-  },
   { href: "/dashboard/profile", icon: User, title: "Profile", hint: "Your name and email" },
   {
     href: "/forgot-password",

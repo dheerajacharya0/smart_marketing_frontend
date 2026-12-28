@@ -138,11 +138,6 @@ export const BILLING_ENDPOINTS = {
   NUMBER_ADDON: (accountId: string) => `${API_BASE_URL}/billing/number-addon?accountId=${accountId}`,
   PURCHASE_NUMBER_ADDON: `${API_BASE_URL}/billing/number-addon`,
   CANCEL_NUMBER_ADDON: `${API_BASE_URL}/billing/number-addon/cancel`,
-  /** ₹999 one-time 15-Day Guided Launch add-on — one per business, ever. */
-  GUIDED_LAUNCH: (accountId: string) =>
-    `${API_BASE_URL}/billing/guided-launch?accountId=${accountId}`,
-  PURCHASE_GUIDED_LAUNCH: `${API_BASE_URL}/billing/guided-launch`,
-  CANCEL_GUIDED_LAUNCH: `${API_BASE_URL}/billing/guided-launch/cancel`,
 }
 
 // Plan allowances (Starter/Growth/Pro) and this account's usage against them.

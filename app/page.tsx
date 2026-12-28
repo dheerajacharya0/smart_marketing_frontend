@@ -78,9 +78,7 @@ export const metadata: Metadata = {
 }
 
 // No `offers.price`: Google requires structured data to match what the page
-// shows, and the page shows no plan price. (The ₹999 that used to sit here was
-// the one-time Guided Launch, not a subscription.) Add it back alongside a
-// visible price.
+// shows, and the page shows no plan price. Add it back alongside a visible price.
 const JSON_LD = [
   {
     "@context": "https://schema.org",
