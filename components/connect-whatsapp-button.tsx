@@ -29,7 +29,7 @@ import { isNumberInUseCancel } from "@/lib/embedded-signup-session"
 import { ONBOARDING_STEPS } from "@/components/whatsapp-integration-stepper"
 import { useAccountId } from "@/hooks/use-account-id"
 import { GUIDED_SETUP_ENABLED, GUIDED_SETUP_REVIEW_MESSAGE, GUIDED_SETUP_REVIEW_TAG } from "@/lib/guided-setup"
-import { useEntitlementUsage, useNumberAddon } from "@/hooks/use-queries"
+import { useEntitlementUsage } from "@/hooks/use-queries"
 import { isPlanLimitError, submitEmbeddedSignup, type EmbeddedSignupResult } from "@/services/api"
 import { RecoverWhatsAppNumberDialog } from "@/components/recover-whatsapp-number-dialog"
 import {
@@ -168,11 +168,8 @@ export function ConnectWhatsAppButton({
     setChoice(knownNoBusiness ? "new" : "guided")
   }, [mode, accountId, queryClient])
   const { data: entitlement } = useEntitlementUsage(accountId)
-  const { data: addon } = useNumberAddon(accountId)
-  const numberCap =
-    entitlement?.limits.numbers == null
-      ? null
-      : entitlement.limits.numbers + (entitlement.plan === "pro" ? (addon?.quantity ?? 0) : 0)
+  // Already includes any extra numbers bought. Null is unlimited, or not loaded yet.
+  const numberCap = entitlement?.limits.numbers ?? null
   const atNumberCap = numberCap !== null && (entitlement?.usage.numbers ?? 0) >= numberCap
 
   // A popup opened from a click must open within that click, and launching

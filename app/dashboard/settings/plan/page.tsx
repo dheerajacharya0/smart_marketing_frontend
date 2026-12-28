@@ -45,7 +45,7 @@ import { TaxProfileCard } from "@/components/billing/tax-profile-card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useAccountId } from "@/hooks/use-account-id"
 import {
-  queryKeys,
+  refreshOwnerPlan,
   useEntitlementUsage,
   useLaunchDealStatus,
   useNumberAddon,
@@ -223,8 +223,7 @@ export default function PlanPage() {
   const addonQuantity = addonQuantityInput ?? numberAddon?.quantity ?? 0
 
   const refresh = () => {
-    queryClient.invalidateQueries({ queryKey: queryKeys.subscription(accountId ?? "") })
-    queryClient.invalidateQueries({ queryKey: queryKeys.entitlementUsage(accountId ?? "") })
+    void refreshOwnerPlan(queryClient)
   }
 
   const busy = phase === "starting" || phase === "checkout" || phase === "confirming"
@@ -317,8 +316,10 @@ export default function PlanPage() {
     }
   }
 
-  const refreshAddon = () =>
-    queryClient.invalidateQueries({ queryKey: queryKeys.numberAddon(accountId ?? "") })
+  const refreshAddon = () => {
+    // The number limit includes the extra numbers, so usage refreshes too.
+    void refreshOwnerPlan(queryClient)
+  }
 
   /** Buys the add-on (first time) or resizes it (a quantity change on an existing one). */
   const updateNumberAddon = async (quantity: number) => {
@@ -485,7 +486,9 @@ export default function PlanPage() {
                       ? `Billed ${formatMoney(subscription.total, subscription.currency)} ${subscription.billingPeriod}${subscription.taxPercent > 0 ? " (incl. GST)" : ""}. ${subscription.currentEnd ? `Next charge around ${new Date(subscription.currentEnd).toLocaleDateString()}.` : ""}`
                       : subscription?.status === "halted"
                         ? "Last payment failed and Razorpay is retrying. Update your payment method to avoid losing access."
-                        : "Free default, no subscription running."}
+                        : usage.plan === "starter"
+                          ? "Free default, no subscription running."
+                          : "Active for every number the owner has. There is no payment to manage here."}
                 {subscription?.foundingMemberPriceLockUntil && (
                   <>
                     {" "}

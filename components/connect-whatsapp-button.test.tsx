@@ -2,7 +2,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import type { EntitlementUsage, NumberAddon } from "@/services/api"
+import type { EntitlementUsage } from "@/services/api"
 
 /**
  * Cover for what the button does when Embedded Signup is *not* configured.
@@ -34,10 +34,8 @@ vi.mock("@/hooks/use-account-id", () => ({
 }))
 
 const entitlementUsage = vi.fn<() => { data: EntitlementUsage | undefined }>(() => ({ data: undefined }))
-const numberAddon = vi.fn<() => { data: NumberAddon | null | undefined }>(() => ({ data: undefined }))
 vi.mock("@/hooks/use-queries", () => ({
   useEntitlementUsage: () => entitlementUsage(),
-  useNumberAddon: () => numberAddon(),
 }))
 
 // Step-by-step setup is behind a flag while Meta reviews it (lib/guided-setup.ts).
@@ -526,21 +524,41 @@ describe("ConnectWhatsAppButton when Embedded Signup is configured", () => {
     }
   })
 
-  it("lets a Pro account past its base limit once the number add-on covers the gap", async () => {
-    entitlementUsage.mockReturnValueOnce({
+  it("lets Pro use the extra numbers it bought", async () => {
+    entitlementUsage.mockReturnValue({
       data: {
         plan: "pro",
         trialEndsAt: null,
-        limits: { numbers: 5, broadcastsPerMonth: null, activeDrips: null, chatbotJourneys: null, publishedFlows: null, api: true, aiDraftsPerMonth: null, aiCalling: true, support: "priority_dedicated" },
+        // Pro's 5 and 2 extra: the API sends them already added up.
+        limits: { numbers: 7, broadcastsPerMonth: null, activeDrips: null, chatbotJourneys: null, publishedFlows: null, api: true, aiDraftsPerMonth: null, aiCalling: true, support: "priority_dedicated" },
         usage: { numbers: 6, broadcastsThisMonth: 0, activeDrips: 0, chatbotJourneys: 0, publishedFlows: 0, aiDraftsThisMonth: 0 },
       },
     })
-    numberAddon.mockReturnValueOnce({ data: { quantity: 2, billingPeriod: "monthly", status: "active", cancelAtCycleEnd: false, currentEnd: null, amountPerUnit: 999, currency: "INR" } })
     launchEmbeddedSignup.mockReturnValue(new Promise(() => {}))
     await renderButton({ askNumberType: false })
 
     fireEvent.click(screen.getByRole("button", { name: /connect whatsapp/i }))
     expect(launchEmbeddedSignup).toHaveBeenCalledWith("new")
+    entitlementUsage.mockReturnValue({ data: undefined })
+  })
+
+  it("stops at the limit once the extra numbers are used, before Meta's popup", async () => {
+    entitlementUsage.mockReturnValue({
+      data: {
+        plan: "pro",
+        trialEndsAt: null,
+        // Pro's 5 and 2 extra: the API sends them already added up.
+        limits: { numbers: 7, broadcastsPerMonth: null, activeDrips: null, chatbotJourneys: null, publishedFlows: null, api: true, aiDraftsPerMonth: null, aiCalling: true, support: "priority_dedicated" },
+        usage: { numbers: 7, broadcastsThisMonth: 0, activeDrips: 0, chatbotJourneys: 0, publishedFlows: 0, aiDraftsThisMonth: 0 },
+      },
+    })
+    launchEmbeddedSignup.mockReturnValue(new Promise(() => {}))
+    await renderButton({ askNumberType: false })
+
+    fireEvent.click(screen.getByRole("button", { name: /connect whatsapp/i }))
+    expect(await screen.findByText(/reached your plan's number limit/i)).toBeTruthy()
+    expect(launchEmbeddedSignup).not.toHaveBeenCalled()
+    entitlementUsage.mockReturnValue({ data: undefined })
   })
 })
 
