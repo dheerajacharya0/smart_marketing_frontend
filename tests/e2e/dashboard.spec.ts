@@ -175,7 +175,7 @@ test("readers who didn't reply become an audience", async ({ page }) => {
 test("a chat shows its customer's labels once, and a new one appears in the list", async ({ page }) => {
   await useSampleApi(page)
   await page.goto("/dashboard/chat/c1")
-  await page.getByRole("button", { name: /Sample Meera/ }).first().click()
+  await page.getByRole("button", { name: /Sample Meera.*left to reply/ }).click()
   const panel = page.getByRole("complementary", { name: "About Sample Meera" })
   await expect(panel.getByRole("heading", { name: "Labels" })).toHaveCount(1)
   await expect(panel.getByRole("button", { name: "Remove wholesale label" })).toHaveCount(1)
@@ -185,12 +185,131 @@ test("a chat shows its customer's labels once, and a new one appears in the list
   await expect(panel.getByRole("button", { name: "Remove new-lead label" })).toBeVisible()
 })
 
-test("the inbox can show only chats that need a person", async ({ page }) => {
+const chatNames = (page: Page) => page.locator("[data-chat-id] h3").allTextContents()
+
+test("the chat list: pinned first, archived apart, and one tap to a kind of chat", async ({ page }) => {
   await useSampleApi(page)
   await page.goto("/dashboard/chat")
-  await expect(page.getByText("Needs a person")).toHaveCount(1)
-  await page.getByRole("combobox", { name: "Whose chats" }).click()
-  await page.getByRole("option", { name: "Needs a person" }).click()
-  await expect(page.getByRole("heading", { name: "Sample Arjun" })).toBeVisible()
-  await expect(page.getByRole("heading", { name: "Sample Kabir" })).toHaveCount(0)
+  await expect(page.getByRole("heading", { name: "Sample Meera" })).toBeVisible({ timeout: 20_000 })
+  expect(await chatNames(page)).toEqual([
+    "Sample Longname Venkataraghavan Subramaniam", "Sample Kabir", "Sample Arjun", "Sample Ravi", "Sample Meera", "Sample Zoya",
+  ])
+
+  const chips = page.getByRole("group", { name: "Which chats" })
+  await chips.getByRole("button", { name: /^Unread/ }).click()
+  expect(await chatNames(page)).toEqual(["Sample Kabir", "Sample Meera"])
+  await chips.getByRole("button", { name: "All" }).click()
+  await chips.getByRole("button", { name: /^Needs a person/ }).click()
+  expect(await chatNames(page)).toEqual(["Sample Arjun"])
+  await chips.getByRole("button", { name: "All" }).click()
+  await chips.getByRole("button", { name: "Labels" }).click()
+  await page.getByRole("menuitemradio", { name: "wholesale" }).click()
+  expect(await chatNames(page)).toEqual(["Sample Meera"])
+  await chips.getByRole("button", { name: "All" }).click()
+
+  await page.getByRole("button", { name: /^Archived/ }).click()
+  expect(await chatNames(page)).toEqual(["Sample Archived"])
+})
+
+test("the search finds chats by number and messages by their words", async ({ page }) => {
+  await useSampleApi(page)
+  await page.goto("/dashboard/chat")
+  const search = page.getByRole("searchbox", { name: "Search chats and messages" })
+  await search.fill("+91 98000 00007")
+  await expect.poll(() => chatNames(page)).toEqual(["Sample Archived"])
+  await search.fill("delivered")
+  await page.getByRole("link", { name: /Sample Zoya.*You: Your order is delivered/ }).click()
+  await expect(page).toHaveURL(/\/chat\/c4$/)
+})
+
+test("right-click pins, mutes, marks unread and archives, with a way back", async ({ page }) => {
+  await useSampleApi(page)
+  const sent: unknown[] = []
+  page.on("request", (r) => r.method() === "PATCH" && r.url().includes("/settings") && sent.push(r.postDataJSON()))
+  await page.goto("/dashboard/chat")
+  const row = page.locator('[data-chat-id="c4"]')
+  const menu = async (item: string) => {
+    await row.click({ button: "right" })
+    await page.getByRole("menuitem", { name: item }).click()
+  }
+  await menu("Pin chat")
+  await expect(row.getByRole("img", { name: "Pinned" })).toBeVisible()
+  await menu("Mute notifications")
+  await page.getByRole("dialog").getByRole("button", { name: "8 hours" }).click()
+  await expect(row.getByRole("img", { name: "Muted" })).toBeVisible()
+  await menu("Mark as unread")
+  await expect(row.getByText("Marked unread")).toBeAttached()
+  await menu("Archive chat")
+  await expect(row).toHaveCount(0)
+  await page.getByRole("button", { name: "Undo" }).click()
+  await expect(row.getByRole("img", { name: "Pinned" })).toBeVisible()
+  await expect.poll(() => sent.length).toBe(5)
+  expect(sent).toEqual(
+    [{ pinned: true }, { mute: "8h" }, { markedUnread: true }, { archived: true }, { pinned: true }].map((c) => ({ accountId: "a1", ...c })),
+  )
+  // The page still takes clicks after a menu opened a dialog.
+  await menu("Labels")
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Add label" })).toBeVisible()
+  await page.keyboard.press("Escape")
+  await row.click()
+  await expect(page).toHaveURL(/\/chat\/c4$/)
+})
+
+test("a refused change is put back", async ({ page }) => {
+  await useSampleApi(page, { fail: /\/settings/ })
+  await page.goto("/dashboard/chat")
+  const row = page.locator('[data-chat-id="c4"]')
+  await row.click({ button: "right" })
+  await page.getByRole("menuitem", { name: "Archive chat" }).click()
+  await expect(page.getByText(/Couldn't archive the chat/)).toBeVisible()
+  await expect(row).toBeVisible()
+})
+
+test("a reaction sits on its message, not in the thread as its own", async ({ page }) => {
+  await useSampleApi(page)
+  await page.goto("/dashboard/chat/c1")
+  const bubble = page.locator(".chat-bubble", { hasText: "We have it in blue and green." })
+  await expect(bubble.getByRole("img", { name: "Sample Meera reacted ❤️" })).toBeVisible({ timeout: 20_000 })
+  await expect(page.locator(".chat-bubble")).toHaveCount(6)
+})
+
+test.describe("the chat list on a phone", () => {
+  test.use({ viewport: PHONE, hasTouch: true, isMobile: true })
+
+  const touch = async (page: Page, id: string, moves: number[], hold = 0) => {
+    const target = page.locator(`[data-chat-id="${id}"]`)
+    // Clear of the tab bar at the bottom.
+    await target.evaluate((el) => el.scrollIntoView({ block: "center" }))
+    const box = (await target.boundingBox())!
+    const cdp = await page.context().newCDPSession(page)
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] })
+    if (hold) await page.waitForTimeout(hold)
+    for (const dx of moves) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + dx, y }] })
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+  }
+
+  test("swipes archive and mark unread; press and hold opens the menu, not the chat", async ({ page }) => {
+    await useSampleApi(page)
+    await page.goto("/dashboard/chat")
+    const row = (id: string) => page.locator(`[data-chat-id="${id}"]`)
+    await expect(row("c4")).toBeVisible({ timeout: 20_000 })
+    await touch(page, "c4", [20, 80, 150, 175])
+    await expect(row("c4").getByText("Marked unread")).toBeAttached()
+    await touch(page, "c4", [-20, -80, -150, -175])
+    await expect(row("c4")).toHaveCount(0)
+    await touch(page, "c3", [], 900)
+    await expect(page.getByRole("menuitem", { name: "Pin chat" })).toBeVisible()
+    await expect(page).toHaveURL(/\/dashboard\/chat$/)
+    await page.getByRole("menuitem", { name: "Pin chat" }).tap()
+    await expect(row("c3").getByRole("img", { name: "Pinned" })).toBeVisible()
+    // Holding, then dragging far: the menu only, never an archive as well.
+    await touch(page, "c3", [-20, -80, -150, -175], 900)
+    await expect(page.getByRole("menuitem", { name: "Unpin chat" })).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(row("c3")).toBeVisible()
+    // A plain tap still opens the chat.
+    await row("c3").tap()
+    await expect(page).toHaveURL(/\/chat\/c3$/)
+  })
 })

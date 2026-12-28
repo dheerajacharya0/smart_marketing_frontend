@@ -9,6 +9,7 @@ const row = (aiHandoffAt: string | null, aiHandoffSummary: string | null = null)
   contactWaId: "91",
   name: "91",
   lastMessage: "",
+  lastIsReaction: false,
   lastMessageAt: new Date(0),
   lastMessageDirection: null,
   unreadCount: 0,
@@ -18,6 +19,12 @@ const row = (aiHandoffAt: string | null, aiHandoffSummary: string | null = null)
   aiHandoffAt,
   aiHandoffSummary,
   needsPersonAt: null,
+  pinnedAt: null,
+  archivedAt: null,
+  mutedUntil: null,
+  markedUnread: false,
+  lastMessageId: null,
+  lastMessageStatus: null,
 })
 const raw = (extra: Partial<RawConversation> = {}): RawConversation => ({
   id: "c1",
@@ -68,6 +75,16 @@ describe("keepHandoff, needs a person and labels", () => {
     const kept = keepHandoff(row(at), raw({ needsPersonAt: null, labels: [] }), prev)
     expect(kept.needsPersonAt).toBeNull()
     expect(kept.labels).toEqual([])
+  })
+})
+
+describe("keepHandoff, the viewer's own settings", () => {
+  const at = "2026-12-16T15:00:00.000Z"
+
+  // A realtime payload goes to the whole team, so it can't carry them.
+  it("keeps pin, archive, mute, unread mark and ticks when the payload leaves them out", () => {
+    const own = { pinnedAt: at, archivedAt: at, mutedUntil: at, markedUnread: true, lastMessageId: "m", lastMessageStatus: "read" }
+    expect(keepHandoff(row(null), raw(), { ...row(null), ...own })).toMatchObject(own)
   })
 })
 

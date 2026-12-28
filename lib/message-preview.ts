@@ -9,6 +9,7 @@ const WORDS: Record<string, string> = {
   location: "Location",
   contacts: "Contact",
   reaction: "Reaction",
+  reaction_removed: "Took back a reaction",
   order: "Order",
   interactive: "Reply to a menu",
   button: "Button reply",
@@ -20,6 +21,9 @@ const WORDS: Record<string, string> = {
   media_placeholder: "Photo, video or file",
 }
 
+/** The customer's reaction, shown in the list in place of our last message. */
+export const isReactionPreview = (text: string | null | undefined) => /^\[reaction(_removed)?\]/.test(text ?? "")
+
 /**
  * `[image] Lunch menu` becomes `Photo: Lunch menu`. Only the placeholders we
  * know: a customer may have typed anything else in brackets themselves.
@@ -29,5 +33,6 @@ export function readablePreview(text: string | null | undefined): string {
   const match = /^\[([a-z_]+)\]\s*([\s\S]*)$/.exec(clean)
   const word = match && Object.hasOwn(WORDS, match[1]) ? WORDS[match[1]] : null
   if (!match || !word) return clean
+  if (match[1] === "reaction" && match[2]) return `Reacted ${match[2]}`
   return match[2] ? `${word}: ${match[2]}` : word
 }

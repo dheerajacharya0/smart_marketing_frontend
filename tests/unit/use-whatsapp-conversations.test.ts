@@ -101,42 +101,20 @@ describe("useWhatsappConversations", () => {
     expect(result.current.error).toBeNull()
   })
 
-  it("a failed filter change is an error, not an unhandled rejection", async () => {
+  it("an older list read landing last doesn't win", async () => {
     const { result } = renderHook(() => useWhatsappConversations())
     await waitFor(() => expect(result.current.loading).toBe(false))
 
-    h.getChatConversations.mockRejectedValueOnce(new Error("network down"))
-    await act(async () => {
-      result.current.setFilters({ unassigned: true })
-      await new Promise((r) => setTimeout(r, 20))
-    })
-
-    expect(result.current.error).toBeTruthy()
-    expect(result.current.loading).toBe(false)
-    expect(unhandled).toEqual([])
-  })
-
-  it("two quick filter changes: the first one landing last doesn't win", async () => {
-    const { result } = renderHook(() => useWhatsappConversations())
-    await waitFor(() => expect(result.current.loading).toBe(false))
-
-    let failFirst: (e: Error) => void = () => {}
+    let answerFirst: (rows: unknown) => void = () => {}
     h.getChatConversations
-      .mockReturnValueOnce(new Promise((_, rej) => (failFirst = rej)))
+      .mockReturnValueOnce(new Promise((resolve) => (answerFirst = resolve)))
       .mockResolvedValueOnce([row("c2")])
-    act(() => result.current.setFilters({ unassigned: true }))
-    act(() => result.current.setFilters({ label: "vip" }))
+    act(() => h.onReconnect?.())
+    act(() => h.onReconnect?.())
     await waitFor(() => expect(result.current.conversations.map((c) => c.id)).toEqual(["c2"]))
+    await act(async () => answerFirst([row("c1")]))
 
-    // The first filter's request now fails, late.
-    await act(async () => {
-      failFirst(new Error("network down"))
-      await new Promise((r) => setTimeout(r, 20))
-    })
-
-    expect(result.current.error).toBeNull()
     expect(result.current.conversations.map((c) => c.id)).toEqual(["c2"])
-    expect(result.current.loading).toBe(false)
   })
 
   it("a failed reconnect refetch keeps the list and raises nothing", async () => {

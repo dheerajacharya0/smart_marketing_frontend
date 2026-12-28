@@ -56,6 +56,8 @@ export function waitingChats(conversations: readonly Conversation[], now: number
   for (const c of conversations) {
     const lastAt = time(c.lastMessageAt)
     if (!Number.isFinite(lastAt) || now - lastAt > LOOK_BACK_MS) continue
+    // Archived and quiet since: put away on purpose. A newer message still counts.
+    if (time(c.archivedAt) >= lastAt) continue
 
     const handoffAt = time(c.aiHandoffAt)
     const customerWroteLast = c.lastMessageDirection === "inbound"

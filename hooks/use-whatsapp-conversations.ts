@@ -8,11 +8,11 @@ import {
 
   getChatConversations,
   type WhatsappContext,
-  type ConversationFilters,
 } from "@/services/api"
 import { useActiveNumber } from "@/hooks/use-active-number"
 import { contactLabel } from "@/lib/contact-name"
-import { readablePreview } from "@/lib/message-preview"
+import { ticksAfter } from "@/lib/chat-list"
+import { isReactionPreview, readablePreview } from "@/lib/message-preview"
 import { reportSilent, swallow } from "@/lib/observability"
 import { useChatSocket, type ChatSocketMessage } from "@/hooks/use-chat-socket"
 
@@ -23,6 +23,8 @@ export interface Conversation {
   contactWaId: string
   name: string
   lastMessage: string
+  /** `lastMessage` is the customer's reaction, not our message with its ticks. */
+  lastIsReaction: boolean
   lastMessageAt: Date
   /** Who wrote last; null from a payload that doesn't say. */
   lastMessageDirection: "inbound" | "outbound" | null
@@ -36,6 +38,14 @@ export interface Conversation {
   aiHandoffSummary: string | null
   /** Waiting for a person since: the AI or a chatbot handed it over. */
   needsPersonAt: string | null
+  /** The signed-in user's own settings for this chat; nobody else sees them. */
+  pinnedAt: string | null
+  archivedAt: string | null
+  mutedUntil: string | null
+  markedUnread: boolean
+  /** Our newest message and how far it got; null when they wrote last. */
+  lastMessageId: string | null
+  lastMessageStatus: string | null
 }
 
 /**
@@ -59,7 +69,16 @@ export interface RawConversation {
   aiHandoffAt?: string | null
   aiHandoffSummary?: string | null
   needsPersonAt?: string | null
+  pinnedAt?: string | null
+  archivedAt?: string | null
+  mutedUntil?: string | null
+  markedUnread?: boolean
+  lastMessageId?: string | null
+  lastMessageStatus?: string | null
 }
+
+/** Only the list request knows whose list it is; every other payload omits these. */
+const LIST_ONLY = ["pinnedAt", "archivedAt", "mutedUntil", "markedUnread", "lastMessageId", "lastMessageStatus"] as const
 
 /**
  * A realtime payload from a backend that doesn't send `aiHandoffAt` leaves
@@ -75,6 +94,7 @@ export function keepHandoff(updated: Conversation, raw: RawConversation, prev?: 
     ...(raw.aiHandoffSummary === undefined && { aiHandoffSummary: prev.aiHandoffSummary }),
     ...(raw.needsPersonAt === undefined && { needsPersonAt: prev.needsPersonAt }),
     ...(raw.labels == null && { labels: prev.labels }),
+    ...Object.fromEntries(LIST_ONLY.filter((key) => raw[key] === undefined).map((key) => [key, prev[key]])),
   }
 }
 
@@ -86,6 +106,7 @@ function mapConversation(raw: RawConversation): Conversation {
     contactWaId: raw.contactWaId,
     name: contactLabel(raw.contactName, raw.contactWaId),
     lastMessage: readablePreview(raw.lastMessagePreview),
+    lastIsReaction: isReactionPreview(raw.lastMessagePreview),
     // A row with no timestamp sorts to the bottom rather than becoming an
     // Invalid Date that breaks every comparison it touches.
     lastMessageAt: raw.lastMessageAt ? new Date(raw.lastMessageAt) : new Date(0),
@@ -97,6 +118,12 @@ function mapConversation(raw: RawConversation): Conversation {
     aiHandoffAt: raw.aiHandoffAt ?? null,
     aiHandoffSummary: raw.aiHandoffSummary ?? null,
     needsPersonAt: raw.needsPersonAt ?? null,
+    pinnedAt: raw.pinnedAt ?? null,
+    archivedAt: raw.archivedAt ?? null,
+    mutedUntil: raw.mutedUntil ?? null,
+    markedUnread: raw.markedUnread ?? false,
+    lastMessageId: raw.lastMessageId ?? null,
+    lastMessageStatus: raw.lastMessageStatus ?? null,
   }
 }
 
@@ -130,24 +157,19 @@ export function publishConversationUpdate(raw: RawConversation) {
  * — a `message` event carries the row as the server sees it, and the server
  * does not know this user is staring at that thread right now.
  */
-type ReadSubscriber = (conversationId: string) => void
-const readSubscribers = new Set<ReadSubscriber>()
+type PatchSubscriber = (conversationId: string, changes: Partial<Conversation>) => void
+const patchSubscribers = new Set<PatchSubscriber>()
 let openConversationId: string | null = null
+const READ = { unreadCount: 0, markedUnread: false }
+
+/** Changes fields of one row everywhere it is on screen. */
+export function patchConversation(conversationId: string, changes: Partial<Conversation>) {
+  patchSubscribers.forEach((fn) => fn(conversationId, changes))
+}
 
 export function setOpenConversation(conversationId: string | null) {
   openConversationId = conversationId
-  if (conversationId) readSubscribers.forEach((fn) => fn(conversationId))
-}
-
-// Does a conversation still belong in the list under the active filter? Used
-// to drop rows when a WS update pushes them out of the current filter (e.g. a
-// conversation gets assigned while "Unassigned" is selected).
-function matchesFilter(c: Conversation, filters: ConversationFilters): boolean {
-  if (filters.unassigned && c.assigneeId != null) return false
-  if (filters.needsPerson && !c.needsPersonAt) return false
-  if (filters.assigneeId && c.assigneeId !== filters.assigneeId) return false
-  if (filters.label && !c.labels.includes(filters.label.toLowerCase())) return false
-  return true
+  if (conversationId) patchConversation(conversationId, READ)
 }
 
 export function useWhatsappConversations() {
@@ -159,16 +181,14 @@ export function useWhatsappConversations() {
   // both are empty then, and the inbox used to read that as "No account
   // connected" / "No conversations yet".
   const [error, setError] = useState<unknown>(null)
-  const [filters, setFiltersState] = useState<ConversationFilters>({})
   const contextRef = useRef<WhatsappContext | null>(null)
-  const filtersRef = useRef<ConversationFilters>({})
   const rowsRef = useRef<Conversation[]>([])
   useEffect(() => {
     rowsRef.current = conversations
   }, [conversations])
 
-  // Only the newest list read may write: two quick filter changes used to let
-  // the first one's answer, landing last, replace the second's.
+  // Only the newest list read may write: an older one landing last would put
+  // stale rows back.
   const latestList = useRef(0)
   const loadConversationsFor = useCallback(async (ctx: WhatsappContext | null) => {
     const id = ++latestList.current
@@ -176,14 +196,14 @@ export function useWhatsappConversations() {
       setConversations([])
       return []
     }
-    const res: any = await getChatConversations(ctx.accountId, filtersRef.current)
+    const res: any = await getChatConversations(ctx.accountId)
     const list = Array.isArray(res) ? res : res?.data
     const mapped = (Array.isArray(list) ? list : [])
       .map(mapConversation)
       .filter((c) => c.phoneNumberId === ctx.phoneNumberId)
       // Same rule as the socket path: a refetch shouldn't bring the badge
       // back on the thread the user is reading.
-      .map((c) => (c.id === openConversationId ? { ...c, unreadCount: 0 } : c))
+      .map((c) => (c.id === openConversationId ? { ...c, ...READ } : c))
       .sort((a, b) => b.lastMessageAt.getTime() - a.lastMessageAt.getTime())
     // Superseded: still hand the rows to a caller polling for them, but leave
     // the list on screen to the newer read.
@@ -194,26 +214,6 @@ export function useWhatsappConversations() {
     setError(null)
     return mapped
   }, [])
-
-  const setFilters = useCallback(
-    (next: ConversationFilters) => {
-      filtersRef.current = next
-      setFiltersState(next)
-      setLoading(true)
-      // The rows on screen are the previous filter's; a failure must say so
-      // rather than leave them under the new filter (it was also unhandled).
-      // A newer filter change owns the error and the spinner: an older one
-      // failing or finishing late must not touch either.
-      loadConversationsFor(contextRef.current)
-        .catch((err) => {
-          if (filtersRef.current === next) setError(err)
-        })
-        .finally(() => {
-          if (filtersRef.current === next) setLoading(false)
-        })
-    },
-    [loadConversationsFor]
-  )
 
   // Re-fetches just the conversation list for the current context (cheap poll,
   // skips re-resolving the account/context like the full refetch() below does).
@@ -278,8 +278,8 @@ export function useWhatsappConversations() {
       const known = id && rowsRef.current.some((c) => c.id === id)
       if (known) {
         setConversations((prev) => prev.map((c) => (c.id === id ? { ...c, needsPersonAt: since } : c)))
-      } else if (id && filtersRef.current.needsPerson) {
-        // Not on screen under this filter until now: read it in.
+      } else if (id) {
+        // A chat the list doesn't have yet: read it in.
         loadConversationsFor(contextRef.current).catch(swallow("hooks/use-whatsapp-conversations.ts"))
       }
       return
@@ -287,16 +287,16 @@ export function useWhatsappConversations() {
     if (msg.type !== "message" && msg.type !== "status") return
     if (contextRef.current && msg.conversation.phoneNumberId !== contextRef.current.phoneNumberId) return
     const updated = mapConversation(msg.conversation)
-    // Being read wins over the server's count for the open thread.
-    if (updated.id === openConversationId) updated.unreadCount = 0
+    // The count in a payload is one number for the whole team. This user's own
+    // goes up by one for a new message from the customer; a reaction isn't one.
+    const isNew = msg.type === "message" && msg.event?.direction === "inbound" && msg.event.messageType !== "reaction"
     setConversations((prev) => {
-      // If an assignee/label change pushes this row out of the active filter,
-      // drop it; otherwise upsert and re-sort.
-      // Judged on the merged row: a payload may leave out labels or the wait.
-      const merged = keepHandoff(updated, msg.conversation, prev.find((c) => c.id === updated.id))
-      if (!matchesFilter(merged, filtersRef.current)) {
-        return prev.filter((c) => c.id !== updated.id)
-      }
+      const before = prev.find((c) => c.id === updated.id)
+      const merged = keepHandoff(updated, msg.conversation, before)
+      Object.assign(merged, ticksAfter(merged, msg.type, msg.event))
+      if (before) merged.unreadCount = before.unreadCount + (isNew ? 1 : 0)
+      // Being read wins over any count for the open thread.
+      if (merged.id === openConversationId) Object.assign(merged, READ)
       const next = [merged, ...prev.filter((c) => c.id !== updated.id)]
       return next.sort((a, b) => b.lastMessageAt.getTime() - a.lastMessageAt.getTime())
     })
@@ -307,15 +307,9 @@ export function useWhatsappConversations() {
     const apply = (raw: RawConversation) => {
       const updated = mapConversation(raw)
       if (contextRef.current && updated.phoneNumberId !== contextRef.current.phoneNumberId) return
-      if (updated.id === openConversationId) updated.unreadCount = 0
-      // Same rule as the socket path: a chat just assigned leaves "Needs a
-      // person", one that lost the label leaves that label's list.
+      // Its unread count is the whole team's; this user's own stays.
       setConversations((prev) =>
-        prev.flatMap((c) => {
-          if (c.id !== updated.id) return [c]
-          const merged = keepHandoff(updated, raw, c)
-          return matchesFilter(merged, filtersRef.current) ? [merged] : []
-        }),
+        prev.map((c) => (c.id === updated.id ? { ...keepHandoff(updated, raw, c), unreadCount: c.unreadCount } : c)),
       )
     }
     conversationSubscribers.add(apply)
@@ -324,19 +318,18 @@ export function useWhatsappConversations() {
     }
   }, [])
 
-  // A thread being opened clears its badge here and now.
+  // A thread being opened clears its badge here and now; a pin, archive, mute
+  // or unread mark shows before the server has answered.
   useEffect(() => {
-    const markRead = (conversationId: string) => {
-      setConversations((prev) =>
-        prev.map((c) => (c.id === conversationId ? { ...c, unreadCount: 0 } : c)),
-      )
+    const patch: PatchSubscriber = (conversationId, changes) => {
+      setConversations((prev) => prev.map((c) => (c.id === conversationId ? { ...c, ...changes } : c)))
     }
-    readSubscribers.add(markRead)
+    patchSubscribers.add(patch)
     // A list that mounts while a thread is already open (navigating back to
     // the inbox on a phone) starts with that row already cleared.
-    if (openConversationId) markRead(openConversationId)
+    if (openConversationId) patch(openConversationId, READ)
     return () => {
-      readSubscribers.delete(markRead)
+      patchSubscribers.delete(patch)
     }
   }, [])
 
@@ -356,8 +349,6 @@ export function useWhatsappConversations() {
     loading,
     error,
     retry,
-    filters,
-    setFilters,
     refetch,
     refetchConversations,
     switchContext,

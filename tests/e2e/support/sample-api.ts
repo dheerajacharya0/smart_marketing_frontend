@@ -31,6 +31,8 @@ const chats = [
   chat("c1", "Sample Meera", 21.4, "Is the blue one still available? I need it by Saturday.", { unreadCount: 2, labels: ["vip", "wholesale"] }),
   chat("c2", "Sample Arjun", 3, "Someone from our team will reply soon.", {
     lastMessageDirection: "outbound",
+    lastMessageId: "wa-x2",
+    lastMessageStatus: "delivered",
     aiHandoffAt: ago(3),
     needsPersonAt: ago(3),
     aiHandoffSummary: "Wants a bulk price for 40 pieces and delivery to Pune before the 5th.",
@@ -39,10 +41,19 @@ const chats = [
   chat("c4", "Sample Zoya", 50, "Any update?"),
   chat("c5", "Sample Ravi", 6, "[image]", {
     lastMessageDirection: "outbound",
+    lastMessageId: "wa-x5",
+    lastMessageStatus: "read",
     assigneeId: "u1",
     assigneeName: "Sample Owner",
   }),
-  chat("c6", "Sample Longname Venkataraghavan Subramaniam", 30, "ok", { lastMessageDirection: "outbound" }),
+  chat("c6", "Sample Longname Venkataraghavan Subramaniam", 30, "ok", {
+    lastMessageDirection: "outbound",
+    lastMessageId: "wa-x6",
+    lastMessageStatus: "failed",
+    pinnedAt: ago(10),
+    mutedUntil: "9999-12-31T00:00:00.000Z",
+  }),
+  chat("c7", "Sample Archived", 90, "Thank you!", { archivedAt: ago(20), unreadCount: 1 }),
 ]
 
 const contacts = chats.map((c, i) => ({
@@ -73,6 +84,7 @@ const message = (id: string, hours: number, direction: "inbound" | "outbound", p
 const said = (text: string) => ({ type: "text", text: { body: text } })
 
 const messages = [
+  message("m7", 21.3, "inbound", { type: "reaction", reaction: { message_id: "wa-m5", emoji: "❤️" } }, { messageType: "reaction" }),
   message("m6", 21.4, "inbound", said("Is the blue one still available? I need it by Saturday.")),
   message("m5", 22, "outbound", { ...said("We have it in blue and green."), body: "We have it in blue and green." }, { source: "ai" }),
   message("m4", 23, "inbound", said("Do you have this in blue?")),
@@ -223,7 +235,7 @@ function sessionWindow(to: string | null) {
 function answer(path: string, query: URLSearchParams, options: SampleOptions): unknown {
   const list = <T,>(items: T[]) => (options.empty ? [] : items)
   const one = path.match(/^\/chat\/conversations\/([^/]+)\/([a-z-]+)/)
-  if (one && one[1] !== "unread") {
+  if (one && !["unread", "search"].includes(one[1])) {
     const row = chats.find((c) => c.id === one[1]) ?? chats[0]
     if (one[2] === "messages") {
       return options.empty ? [] : messages
@@ -254,7 +266,10 @@ function answer(path: string, query: URLSearchParams, options: SampleOptions): u
     [/^\/whatsapp\/health/, []],
     [/^\/whatsapp\/session-window/, sessionWindow(query.get("to"))],
     [/^\/whatsapp\/templates/, templates],
-    [/^\/chat\/conversations\/unread/, { total: 3, conversations: 2, byPhoneNumber: { p1: 3 } }],
+    [/^\/chat\/conversations\/unread/, { total: 3, conversations: 2, byPhoneNumber: { p1: 3 }, silenced: [{ id: "c6", until: null }] }],
+    [/^\/chat\/conversations\/search/, [
+      { id: "m3", conversationId: "c4", direction: "outbound", text: "Your order is delivered. Thank you!", receivedAt: ago(70) },
+    ]],
     [/^\/chat\/conversations/, list(chats.filter((c) => !query.get("needsPerson") || "needsPersonAt" in c))],
     [/^\/campaigns/, list(campaigns)],
     [/^\/campaign-series/, []],

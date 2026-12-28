@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
@@ -37,6 +37,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useActiveNumber } from "@/hooks/use-active-number"
 import { unreadForNumber } from "@/lib/unread-by-number"
+import { isSilenced } from "@/lib/chat-list"
 import { MessageSquare } from "lucide-react"
 import { useNavVisibility } from "@/hooks/use-nav-visibility"
 import { NAV_SECTIONS, isPageActive, sectionFor, type NavBadge, type NavSection } from "@/lib/nav"
@@ -114,12 +115,19 @@ export default function UnifiedSidebar() {
   // while the tab is in the background.
   const { notifyFromSocketMessage } = useDesktopNotifications()
   usePushResync()
+  const unreadRef = useRef(unread)
+  unreadRef.current = unread
   useChatSocket(
     accountId,
     useCallback(
       (msg) => {
         if (msg.type === "message") {
           queryClient.invalidateQueries({ queryKey: queryKeys.unreadTotal(accountId ?? "") })
+          // A chat this person muted or archived stays quiet, and so does a
+          // reaction being taken back.
+          const reaction = msg.event?.payload?.reaction
+          if (reaction && !reaction.emoji) return
+          if (isSilenced(unreadRef.current, msg.conversation?.id, Date.now())) return
           notifyFromSocketEvent(msg.event?.direction)
           notifyFromSocketMessage(msg.event?.direction, msg.conversation)
         }

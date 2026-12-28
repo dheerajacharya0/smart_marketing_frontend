@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { getChatMessages, markChatConversationRead } from "@/services/api"
 import {
@@ -59,6 +59,11 @@ export interface MessageInteractive {
   ctaUrl?: string
 }
 
+export interface MessageReaction {
+  emoji: string
+  sender: "me" | "them"
+}
+
 export interface ConversationMessage {
   id: string
   content: string
@@ -81,6 +86,10 @@ export interface ConversationMessage {
   interactive?: MessageInteractive
   // Inbound button/list reply — rendered as text with a "replied to menu" note
   isMenuReply?: boolean
+  /** Emoji put on this message, at most one from each side. */
+  reactions?: MessageReaction[]
+  /** This row is itself a reaction: see `foldReactions`. Null emoji = taken back. */
+  reactionTo?: { waMessageId: string; emoji: string | null }
   // Sent by the AI auto-reply outside business hours, not by a person.
   sentByAi?: boolean
 }
@@ -312,7 +321,33 @@ function mapSingleEvent(e: any): ConversationMessage {
     interactive: !inbound ? extractInteractive(e.payload) : undefined,
     isMenuReply: inbound ? !!extractMenuReply(e.payload) : undefined,
     sentByAi: !inbound && e.source === "ai" ? true : undefined,
+    reactionTo: e.payload?.reaction
+      ? { waMessageId: e.payload.reaction.message_id ?? "", emoji: e.payload.reaction.emoji || null }
+      : undefined,
   }
+}
+
+/**
+ * Puts each reaction on the message it is about, instead of in the thread as a
+ * message of its own. Each side has one reaction per message: a new one
+ * replaces it, an empty one takes it back. One whose message isn't loaded yet
+ * waits: it appears with that message.
+ */
+export function foldReactions(messages: ConversationMessage[]): ConversationMessage[] {
+  const byMessage = new Map<string, Map<"me" | "them", string | null>>()
+  for (const { reactionTo, sender } of messages) {
+    if (!reactionTo) continue
+    const reactions = byMessage.get(reactionTo.waMessageId) ?? new Map()
+    byMessage.set(reactionTo.waMessageId, reactions.set(sender, reactionTo.emoji))
+  }
+  if (byMessage.size === 0) return messages
+  return messages
+    .filter((m) => !m.reactionTo)
+    .map((m) => {
+      const found = m.waMessageId ? byMessage.get(m.waMessageId) : undefined
+      const reactions = [...(found ?? [])].flatMap(([sender, emoji]) => (emoji ? [{ sender, emoji }] : []))
+      return reactions.length ? { ...m, reactions } : m
+    })
 }
 
 // What the status rows for one outbound message add up to. Meta redelivers
@@ -341,8 +376,13 @@ function foldStatusRow(current: StatusRollup | undefined, row: any): StatusRollu
   }
 }
 
+/** Raw chat events as the messages to show, reactions on the ones they're about. */
+export function mapChatEvents(events: any[]): ConversationMessage[] {
+  return foldReactions(mapChatRows(events))
+}
+
 /**
- * Raw chat events → renderable messages: drops `status` rows, folds their
+ * Raw chat events → one row each: drops `status` rows, folds their
  * delivered/read progression back into the outbound record they belong to, and
  * sorts oldest-first.
  *
@@ -351,7 +391,7 @@ function foldStatusRow(current: StatusRollup | undefined, row: any): StatusRollu
  * templates, interactive replies, Meta's "unsupported") are fiddly enough that a
  * second implementation would drift.
  */
-export function mapChatEvents(events: any[]): ConversationMessage[] {
+function mapChatRows(events: any[]): ConversationMessage[] {
   const rollupByWaMessageId = new Map<string, StatusRollup>()
   for (const e of events) {
     if (e.direction === "status" && e.waMessageId) {
@@ -401,7 +441,7 @@ export function useChatMessages(conversationId: string | null, accountId: string
     const list: any[] = Array.isArray(res) ? res : []
     oldestLoadedRef.current = list.length ? list[list.length - 1].receivedAt : null
     setHasMore(list.length === PAGE_SIZE)
-    setMessages(mapChatEvents(list))
+    setMessages(mapChatRows(list))
   }, [conversationId, accountId])
 
   const loadOlder = useCallback(async () => {
@@ -415,7 +455,7 @@ export function useChatMessages(conversationId: string | null, accountId: string
         oldestLoadedRef.current = list[list.length - 1].receivedAt
         setMessages((prev) => {
           const seen = new Set(prev.map((m) => m.id))
-          const older = mapChatEvents(list).filter((m) => !seen.has(m.id))
+          const older = mapChatRows(list).filter((m) => !seen.has(m.id))
           return [...older, ...prev]
         })
       }
@@ -500,7 +540,7 @@ export function useChatMessages(conversationId: string | null, accountId: string
     if (currentKeyRef.current !== key) return
     const events = Array.isArray(res) ? res : []
     const list = Array.isArray(events) ? events : []
-    const fresh = mapChatEvents(list)
+    const fresh = mapChatRows(list)
     setMessages((prev) => {
       const byId = new Map(prev.map((m) => [m.id, m]))
       fresh.forEach((m) => {
@@ -592,5 +632,6 @@ export function useChatMessages(conversationId: string | null, accountId: string
 
   useChatSocket(accountId, handleSocketMessage, handleReconnect)
 
-  return { messages, loading, error, retry: firstLoad, loadingOlder, hasMore, loadOlder, refetch: refresh }
+  const folded = useMemo(() => foldReactions(messages), [messages])
+  return { messages: folded, loading, error, retry: firstLoad, loadingOlder, hasMore, loadOlder, refetch: refresh }
 }

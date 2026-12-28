@@ -322,6 +322,10 @@ export const CHAT_ENDPOINTS = {
     if (limit != null) params.set("limit", String(limit))
     return `${API_BASE_URL}/chat/conversations/${conversationId}/messages?${params.toString()}`
   },
+  SEARCH_MESSAGES: (accountId: string, text: string, phoneNumberId: string) =>
+    `${API_BASE_URL}/chat/conversations/search?${new URLSearchParams({ accountId, q: text, phoneNumberId })}`,
+  /** The signed-in user's own pin, archive, mute and unread mark. */
+  SETTINGS: (conversationId: string) => `${API_BASE_URL}/chat/conversations/${conversationId}/settings`,
   /**
    * Inbox badge total for the signed-in user. Built on the same list the inbox
    * renders, so an agent with a restricted conversation scope can't carry a

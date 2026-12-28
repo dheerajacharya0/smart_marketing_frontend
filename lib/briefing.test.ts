@@ -64,6 +64,12 @@ describe("waitingChats", () => {
     expect(waitingChats([chat({ lastMessageAt: hoursAgo(24 * 8) }), chat({ lastMessageAt: undefined })], NOW)).toEqual([])
   })
 
+  it("forgets an archived chat until its customer writes again", () => {
+    expect(waitingChats([chat({ archivedAt: hoursAgo(0.5) })], NOW)).toEqual([])
+    expect(waitingChats([chat({ archivedAt: hoursAgo(2) })], NOW)).toHaveLength(1)
+    expect(waitingChats([chat({ archivedAt: null })], NOW)).toHaveLength(1)
+  })
+
   it("still counts a chat the AI handed over, although the AI wrote last", () => {
     const [c] = waitingChats(
       [

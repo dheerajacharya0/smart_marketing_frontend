@@ -52,14 +52,15 @@ export function SwipeableRow({
   const start = useRef<{ x: number; y: number; id: number } | null>(null)
   const axis = useRef<"x" | "y" | null>(null)
   const moved = useRef(false)
-  const armed = useRef(false)
+  // The action letting go will run. A ref: a quick flick ends before a render.
+  const armed = useRef<SwipeAction | null>(null)
   const container = useRef<HTMLDivElement>(null)
   const threshold = useRef(MIN_THRESHOLD)
 
   const reset = () => {
     start.current = null
     axis.current = null
-    armed.current = false
+    armed.current = null
     setDragging(false)
     setOffset(0)
   }
@@ -123,8 +124,8 @@ export function SwipeableRow({
           if (axis.current !== "x") return
           moved.current = true
           const next = clamp(dx)
-          const hasAction = next > 0 ? Boolean(left) : next < 0 ? Boolean(right) : false
-          const nowArmed = hasAction && Math.abs(next) >= threshold.current
+          const action = next > 0 ? left : right
+          const nowArmed = Math.abs(next) >= threshold.current && action ? action : null
           // One short tick when the action arms — the cue that letting go now
           // will do something. Android only; iOS ignores vibrate.
           if (nowArmed && !armed.current) navigator.vibrate?.(8)
@@ -132,7 +133,7 @@ export function SwipeableRow({
           setOffset(next)
         }}
         onPointerUp={() => {
-          if (armed.current && active) active.onTrigger()
+          armed.current?.onTrigger()
           reset()
         }}
         onPointerCancel={reset}

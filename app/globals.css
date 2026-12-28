@@ -2603,6 +2603,58 @@
    WhatsApp chat elements
    ========================================================================== */
 
+/* WhatsApp's own colours, the same in every palette. They replace the palette's
+   tokens inside the inbox, so the components in it need no colours of their
+   own. White text needs a deeper green than WhatsApp's badge to stay readable,
+   and on the dark one the text is dark, as WhatsApp's is. */
+.wa-colors {
+  --background: 0 0% 100%;
+  --card: 0 0% 100%;
+  --foreground: 203 32% 10%;
+  --foreground-secondary: 202 14% 38%;
+  --muted: 216 20% 95%;
+  --muted-foreground: 202 12% 42%;
+  --border: 200 14% 86%;
+  --border-subtle: 200 16% 93%;
+  --input: 200 14% 86%;
+  --accent: 180 5% 96%;
+  --accent-foreground: 203 32% 10%;
+  --sidebar-accent: 216 20% 94%;
+  --primary: 169 100% 25%;
+  --primary-foreground: 0 0% 100%;
+  --primary-soft: 112 91% 91%;
+  --primary-emphasis: 169 100% 19%;
+  --ring: 169 100% 25%;
+  --tick-queued: 202 12% 42%;
+  --tick-sent: 202 12% 42%;
+  --tick-delivered: 202 12% 42%;
+  --tick-read: 200 80% 42%;
+}
+
+.dark .wa-colors {
+  --background: 203 32% 10%;
+  --card: 203 32% 10%;
+  --foreground: 200 16% 93%;
+  --foreground-secondary: 202 13% 72%;
+  --muted: 202 23% 16%;
+  --muted-foreground: 203 12% 62%;
+  --border: 203 20% 24%;
+  --border-subtle: 203 21% 17%;
+  --input: 203 20% 24%;
+  --accent: 202 23% 14%;
+  --accent-foreground: 200 16% 93%;
+  --sidebar-accent: 203 22% 21%;
+  --primary: 167 100% 33%;
+  --primary-foreground: 203 32% 10%;
+  --primary-soft: 170 67% 13%;
+  --primary-emphasis: 160 60% 62%;
+  --ring: 167 100% 33%;
+  --tick-queued: 203 12% 62%;
+  --tick-sent: 203 12% 62%;
+  --tick-delivered: 203 12% 62%;
+  --tick-read: 198 79% 62%;
+}
+
 /* Bubble geometry only — used where the surface is supplied by something
    else (a media thumbnail, an interactive card). */
 .bubble-out {

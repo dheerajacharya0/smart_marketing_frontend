@@ -2062,6 +2062,8 @@ export interface Conversation {
    * has replied, been assigned or resumed the AI yet.
    */
   needsPersonAt?: string | null
+  /** When the signed-in user archived it in their own list. Absent from older backends. */
+  archivedAt?: string | null
   createdAt: string
 }
 
@@ -2078,6 +2080,35 @@ export interface UnreadTotal {
   conversations: number
   /** Unread per business number. Absent from backends before it was added. */
   byPhoneNumber?: Record<string, number>
+  /** Chats this user muted (until then) or archived (no end). Absent from older backends. */
+  silenced?: { id: string; until: string | null }[]
+}
+
+export type MuteFor = "8h" | "1w" | "always" | "off"
+
+/** Only what is sent changes, and only in the signed-in user's own list. */
+export async function updateChatSettings(
+  conversationId: string,
+  accountId: string,
+  changes: { pinned?: boolean; archived?: boolean; mute?: MuteFor; markedUnread?: boolean }
+): Promise<void> {
+  await apiRequest(CHAT_ENDPOINTS.SETTINGS(conversationId), {
+    method: "PATCH",
+    body: JSON.stringify({ accountId, ...changes }),
+  })
+}
+
+export interface MessageHit {
+  id: string
+  conversationId: string
+  direction: "inbound" | "outbound"
+  text: string
+  receivedAt: string
+}
+
+/** The newest 50 messages containing this text, in chats the user may open. */
+export async function searchChatMessages(accountId: string, text: string, phoneNumberId: string): Promise<MessageHit[]> {
+  return apiRequest<MessageHit[]>(CHAT_ENDPOINTS.SEARCH_MESSAGES(accountId, text, phoneNumberId))
 }
 
 /**
