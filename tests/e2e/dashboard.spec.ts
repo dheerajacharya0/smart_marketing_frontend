@@ -355,14 +355,21 @@ test("an open chat: unread line, blue ticks, typing, and a draft kept until it i
 })
 
 /** A chat of `count` messages, the last `unread` of them from the customer since the last visit. */
-async function longChat(page: Page, count: number, unread: number) {
+async function longChat(page: Page, count: number, unread: number, answersLine?: number) {
   await useSampleApi(page)
   const at = (i: number) => new Date(Date.now() - (count - i) * 60_000).toISOString()
   const list = Array.from({ length: count }, (_, i) => {
     const theirs = i >= count - unread || i % 2 === 0
     return { id: `l${i}`, waMessageId: `wl${i}`, direction: theirs ? "inbound" : "outbound", status: theirs ? undefined : "read", receivedAt: at(i), payload: { text: { body: `Line ${i}` } } }
   }).reverse()
-  await page.route(/\/conversations\/c1\/messages/, (r) => r.fulfill({ json: r.request().url().includes("before=") ? [] : list }))
+  if (answersLine !== undefined) {
+    const quoted = list[count - 1 - answersLine]
+    Object.assign(list[0], { quoted, payload: { ...list[0].payload, context: { message_id: quoted.waMessageId } } })
+  }
+  await page.route(/\/conversations\/c1\/messages/, (r) => {
+    const query = new URL(r.request().url()).searchParams
+    return r.fulfill({ json: list.filter((m) => m.receivedAt < (query.get("before") ?? "9")).slice(0, Number(query.get("limit"))) })
+  })
   await page.route(/\/conversations\/c1\/read/, (r) => r.fulfill({ json: { previousReadAt: at(count - unread - 0.5) } }))
 }
 
@@ -447,4 +454,181 @@ test("the message box refits when the screen turns or narrows", async ({ page })
   expect(await box.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1)
   await page.setViewportSize({ width: 1280, height: 800 })
   await expect.poll(height).toBe(wide)
+})
+
+/** What went to the backend, as "path body". */
+const posts = (page: Page) => {
+  const seen: { path: string; body: Record<string, unknown> }[] = []
+  page.on("request", (r) => {
+    if (!["POST", "PATCH"].includes(r.method()) || !r.url().startsWith("http://localhost:3000/") || !r.postData()) return
+    seen.push({ path: new URL(r.url()).pathname.split("/").slice(-2).join("/"), body: r.postDataJSON() })
+  })
+  return seen
+}
+const bubbleOf = (page: Page, text: string) => page.locator(".chat-message", { has: page.locator(".wa-text", { hasText: text }) })
+
+test("a message can be answered, reacted to, copied, starred, and looked into", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"])
+  await useSampleApi(page)
+  const sent = posts(page)
+  await page.goto("/dashboard/chat/c1")
+  const theirs = bubbleOf(page, "Do you have this in blue?")
+  await expect(theirs).toBeVisible({ timeout: 20_000 })
+  // Their own answer shows what it answers.
+  await expect(bubbleOf(page, "I need it by Saturday").getByText("We have it in blue and green.")).toBeVisible()
+
+  await theirs.locator(".chat-bubble").click({ button: "right" })
+  await expect(page.getByRole("menuitem", { name: "Message info" })).toHaveCount(0)
+  await page.getByRole("menuitem", { name: "Reply" }).click()
+  const box = page.getByRole("textbox", { name: "Message" })
+  await expect(box).toBeFocused()
+  const bar = page.getByRole("group", { name: "Replying to Sample Meera" })
+  await expect(bar).toContainText("Do you have this in blue?")
+  await page.keyboard.press("Escape")
+  await expect(bar).toHaveCount(0)
+
+  // The arrow a mouse sees, and the keyboard.
+  await theirs.hover()
+  await theirs.getByRole("button", { name: "Message options" }).click()
+  await page.getByRole("menuitem", { name: "Reply" }).click()
+  await expect(box).toBeFocused()
+  await page.keyboard.type("Yes we do")
+  await page.keyboard.press("Enter")
+  await expect(bar).toHaveCount(0)
+  await expect.poll(() => sent.find((p) => p.path === "whatsapp/send")?.body).toMatchObject({ message: "Yes we do", replyTo: "wa-m4" })
+
+  await theirs.locator(".chat-bubble").click({ button: "right" })
+  await page.getByRole("menuitem", { name: "React 👍" }).click()
+  await expect.poll(() => sent.find((p) => p.path === "m4/reaction")?.body).toEqual({ accountId: "a1", emoji: "👍" })
+
+  await theirs.locator(".chat-bubble").click({ button: "right" })
+  await page.getByRole("menuitem", { name: "Copy" }).click()
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("Do you have this in blue?")
+
+  await theirs.locator(".chat-bubble").click({ button: "right" })
+  await page.getByRole("menuitem", { name: "Star" }).click()
+  await expect(theirs.getByRole("img", { name: "Starred" })).toBeVisible()
+  expect(sent.find((p) => p.path === "m4/star")?.body).toEqual({ accountId: "a1", starred: true })
+
+  const ours = bubbleOf(page, "Your order is delivered.")
+  await ours.locator(".chat-bubble").click({ button: "right" })
+  await expect(page.getByRole("menuitem", { name: "React 👍" })).toHaveCount(0)
+  await page.getByRole("menuitem", { name: "Message info" }).click()
+  await expect(page.getByRole("dialog", { name: "Message info" })).toContainText(/Read\s*Not yet/)
+})
+
+test("a refused reaction goes away again, and says so", async ({ page }) => {
+  await useSampleApi(page, { fail: /reaction$/ })
+  await page.goto("/dashboard/chat/c1")
+  const theirs = bubbleOf(page, "Do you have this in blue?")
+  await theirs.locator(".chat-bubble").click({ button: "right", timeout: 20_000 })
+  await page.getByRole("menuitem", { name: "React ❤️" }).click()
+  await expect(page.getByText("Sample failure")).toBeVisible()
+  await expect(theirs.getByRole("img", { name: /reacted/ })).toHaveCount(0)
+})
+
+test("forwarding: closed chats can't be picked, and the one that failed says why", async ({ page }) => {
+  await useSampleApi(page)
+  await page.route(/\/m6\/forward$/, async (r) => {
+    if (r.request().method() === "OPTIONS") return r.fallback()
+    expect(r.request().postDataJSON().conversationIds).toEqual(["c3", "c5"])
+    await r.fulfill({
+      headers: { "access-control-allow-origin": r.request().headers()["origin"], "access-control-allow-credentials": "true" },
+      json: [{ conversationId: "c3", sent: true }, { conversationId: "c5", sent: false, code: "OUTSIDE_24H_WINDOW" }],
+    })
+  })
+  await page.goto("/dashboard/chat/c1")
+  await bubbleOf(page, "I need it by Saturday").locator(".chat-bubble").click({ button: "right", timeout: 20_000 })
+  await page.getByRole("menuitem", { name: "Forward" }).click()
+  const dialog = page.getByRole("dialog", { name: "Forward to" })
+  await expect(dialog.getByRole("checkbox", { name: "Sample Zoya" })).toBeDisabled()
+  await dialog.getByRole("checkbox", { name: "Sample Kabir" }).click()
+  await dialog.getByRole("checkbox", { name: "Sample Ravi" }).click()
+  await dialog.getByRole("button", { name: "Forward to 2" }).click()
+  await expect(page.getByText("Forwarded to 1 chat")).toBeVisible()
+  await expect(dialog.getByText("Not sent: their 24-hour reply time is over")).toBeVisible()
+})
+
+test("a quote, a search result and a star open the chat at that message", async ({ page }) => {
+  await longChat(page, 400, 0, 200)
+  await page.route(/\/conversations\/search/, (r) =>
+    r.fulfill({ json: [{ id: "l5", conversationId: "c1", direction: "outbound", text: "Line 5", receivedAt: new Date(Date.now() - 395 * 60_000).toISOString() }] }),
+  )
+  await page.goto("/dashboard/chat/c1")
+  const line = (n: number) => page.locator('[data-message-id="l' + n + '"]')
+  const newest = page.getByRole("button", { name: "Go to the newest message" })
+  await expect(line(399)).toBeInViewport({ timeout: 20_000 })
+  // Neither is on the first page of messages.
+  await expect(line(200)).toHaveCount(0)
+  await line(399).getByRole("button", { name: /Line 200/ }).click()
+  await expect(line(200)).toBeInViewport()
+  await expect(line(5)).toHaveCount(0)
+
+  await page.getByRole("searchbox", { name: "Search chats and messages" }).fill("line")
+  const hit = page.getByRole("link", { name: /Line 5$/ })
+  await hit.click()
+  await expect(line(5)).toBeInViewport()
+  // The same one again, after going elsewhere in the chat.
+  await newest.click()
+  await expect(line(5)).not.toBeInViewport()
+  await hit.click()
+  await expect(line(5)).toBeInViewport()
+
+  await page.getByRole("button", { name: "Clear search" }).click()
+  await page.getByRole("button", { name: "Starred" }).click()
+  await expect(page.getByRole("link", { name: /Sample Meera.*Photo/ })).toBeVisible()
+  await page.getByRole("button", { name: "Back to all chats" }).click()
+  await expect(page.getByRole("heading", { name: "Sample Kabir" })).toBeVisible()
+})
+
+test("a search result wins over the unread line, even near the end of the chat", async ({ page }) => {
+  await longChat(page, 45, 30)
+  await page.route(/\/conversations\/search/, (r) =>
+    r.fulfill({ json: [{ id: "l43", conversationId: "c1", direction: "inbound", text: "Line 43", receivedAt: new Date().toISOString() }] }),
+  )
+  // Slow, so the line is placed after the jump.
+  await page.route(/\/conversations\/c1\/read/, async (r) => {
+    await new Promise((done) => setTimeout(done, 1500))
+    await r.fulfill({ json: { previousReadAt: new Date(Date.now() - 30.5 * 60_000).toISOString() } })
+  })
+  await page.goto("/dashboard/chat")
+  await page.getByRole("searchbox", { name: "Search chats and messages" }).fill("line")
+  await page.getByRole("link", { name: /Line 43$/ }).click({ timeout: 20_000 })
+  await expect(page.getByText("30 unread messages")).toBeAttached({ timeout: 10_000 })
+  await page.waitForTimeout(300)
+  await expect(page.locator('[data-message-id="l43"]')).toBeInViewport()
+})
+
+test.describe("messages on a phone", () => {
+  test.use({ viewport: PHONE, hasTouch: true, isMobile: true })
+  test("swipe right to reply; press and hold opens the menu", async ({ page }) => {
+    await useSampleApi(page)
+    await page.goto("/dashboard/chat/c1")
+    const theirs = bubbleOf(page, "Do you have this in blue?")
+    await expect(theirs).toBeVisible({ timeout: 20_000 })
+    const cdp = await page.context().newCDPSession(page)
+    const touch = async (moves: [number, number][], hold = 0) => {
+      const at = (await theirs.locator(".wa-text").boundingBox())!
+      const [x, y] = [at.x + 40, at.y + at.height / 2]
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] })
+      if (hold) await page.waitForTimeout(hold)
+      for (const [dx, dy] of moves) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + dx, y: y + dy }] })
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+    }
+    const bar = page.getByRole("group", { name: "Replying to Sample Meera" })
+    // Too short, and up and down, do nothing.
+    await touch([[12, 0], [40, 0]])
+    await touch([[2, -15], [80, -40]])
+    await expect(bar).toHaveCount(0)
+    await touch([[15, 0], [50, 0], [90, 0]])
+    await expect(bar).toBeVisible()
+    await expect(page.getByRole("textbox", { name: "Message" })).toBeFocused()
+    await page.getByRole("button", { name: "Cancel reply" }).tap()
+
+    await touch([], 900)
+    await expect(page.getByRole("menuitem", { name: "React 👍" })).toBeVisible()
+    await page.getByRole("menuitem", { name: "Forward" }).tap()
+    await expect(page.getByRole("dialog", { name: "Forward to" })).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+  })
 })

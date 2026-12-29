@@ -118,6 +118,19 @@ describe("Composer sending", () => {
     expect(typing).toHaveBeenCalledTimes(3)
   })
 
+  it("says typing again once any message of ours went out, which cleared it on their phone", () => {
+    const bar = (lastSentId: string) => (
+      <Composer accountId="a1" conversationId="c1" canSuggest={false} lastSentId={lastSentId} onSend={onSend} onFile={onFile} onAttach={() => {}} onInteractive={() => {}} onTemplate={() => {}} />
+    )
+    const { rerender } = render(bar("m1"))
+    type("a")
+    type("ab")
+    expect(typing).toHaveBeenCalledTimes(1)
+    rerender(bar("the AI's answer"))
+    type("abc")
+    expect(typing).toHaveBeenCalledTimes(2)
+  })
+
   it("attaches a pasted picture, but pastes text that comes with one", () => {
     show()
     const file = new File(["x"], "a.png", { type: "image/png" })

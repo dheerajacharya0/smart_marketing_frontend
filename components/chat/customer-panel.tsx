@@ -9,8 +9,10 @@ import { ConversationAssignee, ConversationLabels } from "@/components/chat/conv
 import { NotesPanel } from "@/components/chat/notes-panel"
 import { PaymentLinksStrip } from "@/components/chat/payment-links-strip"
 import { CustomerThread } from "@/components/customer/customer-thread"
+import { MessageHits } from "@/components/chat/message-hits"
 import { Button } from "@/components/ui/button"
 import type { Conversation } from "@/hooks/use-whatsapp-conversations"
+import { useStarredMessages } from "@/hooks/use-queries"
 import { listContacts } from "@/services/api"
 
 /**
@@ -44,6 +46,8 @@ export function CustomerPanel({
     },
     staleTime: 60_000,
   })
+
+  const { data: starred } = useStarredMessages(accountId, phoneNumberId, conversation.id)
 
   return (
     <aside
@@ -84,6 +88,16 @@ export function CustomerPanel({
           />
           <AiTagsNote conversationId={conversation.id} accountId={accountId} />
         </section>
+
+        {!!starred?.length && (
+          <section className="space-y-1">
+            <h3 className="text-sm font-semibold">Starred messages</h3>
+            <div className="-mx-3 max-h-80 overflow-y-auto">
+              {/* Closed on the way: on a phone the panel covers the chat. */}
+              <MessageHits hits={starred} now={Date.now()} nameOf={() => conversation.name} onOpen={onClose} />
+            </div>
+          </section>
+        )}
 
         <section className="space-y-3">
           <h3 className="text-sm font-semibold">So far</h3>

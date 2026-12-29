@@ -20,6 +20,12 @@ describe("reactions", () => {
     }
   })
 
+  it("of ours that WhatsApp refused leave the one before", () => {
+    const refused = { ...react(3, "🙏", "outbound"), status: "failed" }
+    expect(mapChatEvents([refused, react(2, "👍", "outbound"), text])[0].reactions).toEqual([{ sender: "me", emoji: "👍" }])
+    expect(mapChatEvents([refused, text]).map((m) => m.reactions)).toEqual([undefined])
+  })
+
   it("never become a message when theirs isn't loaded", () => {
     expect(mapChatEvents([react(2, "👍", "inbound", "older"), text]).map((m) => m.content)).toEqual(["Hello"])
   })

@@ -136,32 +136,9 @@ interface EmojiPickerProps {
 
 export function EmojiPicker({ onSelect, disabled, onClosed }: EmojiPickerProps) {
   const [open, setOpen] = useState(false)
-  const [query, setQuery] = useState("")
-
-  const results = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (!q) return GROUPS
-    return GROUPS.map((group) => ({
-      ...group,
-      emoji: group.emoji.filter((e) => e.keywords.includes(q)),
-    })).filter((group) => group.emoji.length > 0)
-  }, [query])
-
-  const pick = (char: string) => {
-    onSelect(char)
-    // The popover stays open: picking two or three in a row is normal, and
-    // reopening it each time would be the annoying half of that.
-    setQuery("")
-  }
 
   return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next)
-        if (!next) setQuery("")
-      }}
-    >
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
@@ -185,6 +162,34 @@ export function EmojiPicker({ onSelect, disabled, onClosed }: EmojiPickerProps) 
           onClosed()
         }}
       >
+        {/* It stays open: picking two or three in a row is normal, and
+            reopening it each time would be the annoying half of that. */}
+        <EmojiGrid onPick={onSelect} />
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/** The emoji themselves, with a search. */
+export function EmojiGrid({ onPick }: { onPick: (emoji: string) => void }) {
+  const [query, setQuery] = useState("")
+
+  const results = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (!q) return GROUPS
+    return GROUPS.map((group) => ({
+      ...group,
+      emoji: group.emoji.filter((e) => e.keywords.includes(q)),
+    })).filter((group) => group.emoji.length > 0)
+  }, [query])
+
+  const pick = (char: string) => {
+    onPick(char)
+    setQuery("")
+  }
+
+  return (
+    <>
         <div className="border-b border-border-subtle p-2">
           <Input
             autoFocus
@@ -225,7 +230,6 @@ export function EmojiPicker({ onSelect, disabled, onClosed }: EmojiPickerProps) 
             )}
           </div>
         </ScrollArea>
-      </PopoverContent>
-    </Popover>
+    </>
   )
 }

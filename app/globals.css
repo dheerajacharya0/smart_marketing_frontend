@@ -2643,6 +2643,57 @@ body:has(.wa-look) :is([data-radix-popper-content-wrapper], [role="dialog"], [ro
   }
 }
 
+/* On a phone, holding a message opens its menu, which has Copy, and not the
+   phone's text selection. Safari only knows the prefixed name. */
+@media (pointer: coarse) {
+  .chat-messages {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
+/* Swiping a message right to reply: `--swipe` runs from 0 to 1 and a little over. */
+.chat-message[data-can-reply] {
+  touch-action: pan-y pinch-zoom;
+}
+
+.chat-message > .chat-bubble {
+  transition: transform 160ms ease-out;
+}
+
+.chat-message[data-swiping] > .chat-bubble {
+  transform: translateX(calc(var(--swipe, 0) * 3.5rem));
+  transition: none;
+}
+
+.chat-swipe-icon {
+  opacity: 0;
+  transform: translateY(-50%);
+}
+
+.chat-message[data-swiping] > .chat-swipe-icon {
+  opacity: var(--swipe, 0);
+}
+
+/* The message a quote or a search result led to. */
+.chat-message-flash::after {
+  content: "";
+  position: absolute;
+  inset: -0.125rem -3rem;
+  z-index: 1;
+  pointer-events: none;
+  background-color: hsl(var(--primary) / 0.22);
+  opacity: 0;
+  animation: chat-message-flash 1.6s ease-out;
+}
+
+@keyframes chat-message-flash {
+  0%,
+  45% {
+    opacity: 1;
+  }
+}
+
 /* The wallpaper, behind the messages and the bottom bar alike. */
 .chat-thread-ground {
   position: relative;

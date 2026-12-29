@@ -19,6 +19,7 @@ import {
   Plus,
   Search,
   SearchX,
+  Star,
   Tag,
   UserCheck,
   UserMinus,
@@ -40,23 +41,22 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/empty-state"
 import { LoadFailed } from "@/components/load-failed"
-import { ChatAvatar, ChatRow } from "@/components/chat/chat-row"
+import { ChatRow } from "@/components/chat/chat-row"
+import { MessageHits } from "@/components/chat/message-hits"
 import { ConversationLabels } from "@/components/chat/conversation-meta"
 import { useChatActions } from "@/hooks/use-chat-actions"
 import { useFlowHandoffs } from "@/hooks/use-flow-handoffs"
-import { useContactTags, useMessageSearch } from "@/hooks/use-queries"
+import { useContactTags, useMessageSearch, useStarredMessages } from "@/hooks/use-queries"
 import { useTeamMembers } from "@/hooks/use-team-members"
 import { useChatDrafts } from "@/hooks/use-chat-drafts"
 import { useWhatsappConversations, type Conversation } from "@/hooks/use-whatsapp-conversations"
 import {
   ALL_CHATS,
   byPinnedThenNewest,
-  chatTime,
   inView,
   isMuted,
   isUnread,
   matchesSearch,
-  searchSnippet,
   type ChatView,
 } from "@/lib/chat-list"
 import { displayLabel } from "@/lib/team-display"
@@ -79,6 +79,9 @@ export function ChatSidebar() {
   const drafts = useChatDrafts()
 
   const [view, setView] = useState<ChatView>(ALL_CHATS)
+  /** The viewer's starred messages, in place of the chats. */
+  const [starredOpen, setStarredOpen] = useState(false)
+  const starred = useStarredMessages(context?.accountId, context?.phoneNumberId, undefined, starredOpen)
   const [query, setQuery] = useState("")
   const search = query.trim()
   // Typing filters names at once; messages are looked up once it pauses.
@@ -186,12 +189,18 @@ export function ChatSidebar() {
 
   return (
     <div className="flex h-full w-full flex-col border-r border-border-subtle bg-card lg:w-80 xl:w-96">
-      {view.show === "archived" ? (
+      {view.show === "archived" || starredOpen ? (
         <div className="flex items-center gap-2 border-b border-border-subtle px-2 py-2">
-          <Button variant="ghost" size="icon" className="h-11 w-11" aria-label="Back to all chats" onClick={() => setView(ALL_CHATS)}>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-11 w-11"
+            aria-label="Back to all chats"
+            onClick={() => (starredOpen ? setStarredOpen(false) : setView(ALL_CHATS))}
+          >
             <ArrowLeft className="h-5 w-5" />
           </Button>
-          <h2 className="text-lg font-semibold">Archived</h2>
+          <h2 className="text-lg font-semibold">{starredOpen ? "Starred messages" : "Archived"}</h2>
         </div>
       ) : (
         <div className="space-y-2 px-3 pb-2 pt-3">
@@ -260,6 +269,9 @@ export function ChatSidebar() {
               options={[[ANY, "Anyone"], [UNASSIGNED, "Unassigned"], ...teammates.map((a): [string, string] => [a.userId, a.name])]}
               onChange={(value) => setView({ ...view, assignee: value === ANY ? undefined : value })}
             />
+            <Chip on={false} onClick={() => setStarredOpen(true)}>
+              <Star className="h-3.5 w-3.5" aria-hidden /> Starred
+            </Chip>
           </div>
         </div>
       )}
@@ -287,6 +299,22 @@ export function ChatSidebar() {
             description="Link a WhatsApp Business account to start receiving messages."
             className="px-4 py-10"
           />
+        ) : starredOpen ? (
+          starred.isError ? (
+            <LoadFailed className="px-4 py-10" message="Couldn't load your starred messages." onRetry={() => void starred.refetch()} />
+          ) : !starred.data ? (
+            <p className="px-4 py-3 text-sm text-muted-foreground">Loading…</p>
+          ) : starred.data.length === 0 ? (
+            <EmptyState
+              plain
+              icon={Star}
+              title="No starred messages"
+              description="Star a message to find it here later. Only you see your stars."
+              className="px-4 py-10"
+            />
+          ) : (
+            <MessageHits hits={starred.data} now={now} nameOf={(id) => find(id)?.name ?? "Customer"} />
+          )
         ) : (
           <>
             {!search && !filtered && archived.length > 0 && (
@@ -344,16 +372,16 @@ export function ChatSidebar() {
               )}
             </ContextMenu>
 
-            {search.length >= 2 && (
-              <MessageHits
-                hits={messageHits}
-                state={settled !== search || hits.isLoading ? "loading" : hits.isError ? "failed" : "done"}
-                onRetry={() => void hits.refetch()}
-                search={search}
-                now={now}
-                nameOf={(id) => find(id)?.name ?? ""}
-              />
-            )}
+            {search.length < 2 ? null : settled !== search || hits.isLoading ? (
+              <p className="px-4 py-3 text-sm text-muted-foreground">Searching messages…</p>
+            ) : hits.isError ? (
+              <LoadFailed className="px-4 py-6" message="Couldn't search messages." onRetry={() => void hits.refetch()} />
+            ) : messageHits.length > 0 ? (
+              <>
+                <ListHeading>Messages</ListHeading>
+                <MessageHits hits={messageHits} search={search} now={now} nameOf={(id) => find(id)?.name ?? ""} />
+              </>
+            ) : null}
 
             {rows.length === 0 && (search.length < 2 || (messageHits.length === 0 && settled === search && hits.isSuccess)) ? (
               search || filtered ? (
@@ -491,52 +519,6 @@ function RowMenu({
 
 function ListHeading({ children }: { children: ReactNode }) {
   return <h2 className="px-4 pb-1 pt-3 text-sm font-medium text-primary-emphasis">{children}</h2>
-}
-
-function MessageHits({
-  hits,
-  state,
-  onRetry,
-  search,
-  now,
-  nameOf,
-}: {
-  hits: { id: string; conversationId: string; direction: "inbound" | "outbound"; text: string; receivedAt: string }[]
-  state: "loading" | "failed" | "done"
-  onRetry: () => void
-  search: string
-  now: number
-  nameOf: (conversationId: string) => string
-}) {
-  if (state === "loading") return <p className="px-4 py-3 text-sm text-muted-foreground">Searching messages…</p>
-  if (state === "failed") return <LoadFailed className="px-4 py-6" message="Couldn't search messages." onRetry={onRetry} />
-  if (hits.length === 0) return null
-  return (
-    <>
-      <ListHeading>Messages</ListHeading>
-      {hits.map((hit) => {
-        const { before, match, after } = searchSnippet(hit.text, search)
-        const name = nameOf(hit.conversationId)
-        return (
-          <Link key={hit.id} href={`/dashboard/chat/${hit.conversationId}`} className="flex items-center gap-3 px-3 hover:bg-accent">
-            <ChatAvatar name={name} />
-            <span className="min-w-0 flex-1 border-b border-border-subtle py-3">
-              <span className="flex items-baseline justify-between gap-2">
-                <span className="truncate text-base">{name}</span>
-                <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{chatTime(new Date(hit.receivedAt), now)}</span>
-              </span>
-              <span className="mt-0.5 block truncate text-sm text-foreground-secondary">
-                {hit.direction === "outbound" && "You: "}
-                {before}
-                <mark className="bg-transparent font-semibold text-primary-emphasis">{match}</mark>
-                {after}
-              </span>
-            </span>
-          </Link>
-        )
-      })}
-    </>
-  )
 }
 
 const chipClass = (on: boolean) =>

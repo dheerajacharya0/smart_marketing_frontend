@@ -85,7 +85,7 @@ const said = (text: string) => ({ type: "text", text: { body: text } })
 
 const messages = [
   message("m7", 21.3, "inbound", { type: "reaction", reaction: { message_id: "wa-m5", emoji: "❤️" } }, { messageType: "reaction" }),
-  message("m6", 21.4, "inbound", said("Is the blue one still available? I need it by Saturday.")),
+  message("m6", 21.4, "inbound", { ...said("Is the blue one still available? I need it by Saturday."), context: { id: "wa-m5" } }),
   message("m5", 22, "outbound", { ...said("We have it in blue and green."), body: "We have it in blue and green." }, { source: "ai" }),
   message("m4", 23, "inbound", said("Do you have this in blue?")),
   message("m3", 70, "outbound", { body: "Your order is delivered. Thank you!" }),
@@ -237,6 +237,8 @@ function answer(path: string, query: URLSearchParams, options: SampleOptions): u
   const one = path.match(/^\/chat\/conversations\/([^/]+)\/([a-z-]+)/)
   if (one && !["unread", "search"].includes(one[1])) {
     const row = chats.find((c) => c.id === one[1]) ?? chats[0]
+    if (path.endsWith("/forward")) return []
+    if (path.endsWith("/info")) return { sentAt: ago(22), deliveredAt: ago(21.9), readAt: null }
     if (one[2] === "messages") {
       return options.empty ? [] : messages
     }
@@ -269,6 +271,10 @@ function answer(path: string, query: URLSearchParams, options: SampleOptions): u
     [/^\/whatsapp\/health/, []],
     [/^\/whatsapp\/session-window/, sessionWindow(query.get("to"))],
     [/^\/whatsapp\/templates/, templates],
+    [/^\/chat\/starred/, list([
+      { id: "m3", conversationId: "c4", direction: "outbound", type: "text", text: "Your order is delivered. Thank you!", receivedAt: ago(70) },
+      { id: "m0", conversationId: "c1", direction: "inbound", type: "image", text: "", receivedAt: ago(98) },
+    ].filter((m) => !query.get("conversationId") || m.conversationId === query.get("conversationId")))],
     [/^\/chat\/conversations\/unread/, { total: 3, conversations: 2, byPhoneNumber: { p1: 3 }, silenced: [{ id: "c6", until: null }] }],
     [/^\/chat\/conversations\/search/, [
       { id: "m3", conversationId: "c4", direction: "outbound", text: "Your order is delivered. Thank you!", receivedAt: ago(70) },
@@ -320,6 +326,8 @@ export async function useSampleApi(target: Page, options: SampleOptions = {}) {
   await target.context().addCookies([
     { name: "userData", value: encodeURIComponent(JSON.stringify(user)), domain: "localhost", path: "/" },
   ])
+  // Made-up sessions don't belong in the real error reports.
+  await target.route("**/monitoring?*", (route) => route.abort())
   await target.route("http://localhost:3000/**", async (route: Route) => {
     const url = new URL(route.request().url())
     const headers = {

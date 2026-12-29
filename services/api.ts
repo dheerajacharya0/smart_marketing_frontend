@@ -1762,6 +1762,8 @@ export async function sendWhatsappMessage(details: {
   phoneNumberId: string
   to: string
   message: string
+  /** The WhatsApp id of the message this answers. */
+  replyTo?: string
 }): Promise<WhatsappSendResult> {
   return apiRequest<WhatsappSendResult>(WHATSAPP_ENDPOINTS.SEND, {
     method: "POST",
@@ -1811,6 +1813,7 @@ export async function sendWhatsappMedia(details: {
   mediaId?: string
   caption?: string
   filename?: string
+  replyTo?: string
 }): Promise<WhatsappSendResult> {
   return apiRequest<WhatsappSendResult>(WHATSAPP_ENDPOINTS.SEND_MEDIA, {
     method: "POST",
@@ -3009,6 +3012,62 @@ export async function markChatConversationRead(
   return apiRequest(CHAT_ENDPOINTS.MARK_READ(conversationId, accountId), {
     method: "POST",
   })
+}
+
+/** Our emoji on a message of the customer's; an empty one takes it back. */
+export async function reactToMessage(conversationId: string, messageId: string, accountId: string, emoji: string): Promise<void> {
+  await apiRequest(CHAT_ENDPOINTS.REACT(conversationId, messageId), {
+    method: "POST",
+    body: JSON.stringify({ accountId, emoji }),
+  })
+}
+
+export interface ForwardResult {
+  conversationId: string
+  sent: boolean
+  code?: string
+  message?: string
+}
+
+/** Up to five chats. One that fails doesn't stop the others. */
+export async function forwardMessage(
+  conversationId: string,
+  messageId: string,
+  accountId: string,
+  conversationIds: string[]
+): Promise<ForwardResult[]> {
+  return apiRequest<ForwardResult[]>(CHAT_ENDPOINTS.FORWARD(conversationId, messageId), {
+    method: "POST",
+    // A video goes down once, up again, then out to each chat. Giving up early
+    // would say it failed, and forwarding it again would send it twice.
+    timeoutMs: 120_000,
+    body: JSON.stringify({ accountId, conversationIds }),
+  })
+}
+
+/** For the signed-in user alone; the rest of the team doesn't see it. */
+export async function starMessage(conversationId: string, messageId: string, accountId: string, starred: boolean): Promise<void> {
+  await apiRequest(CHAT_ENDPOINTS.STAR(conversationId, messageId), {
+    method: "PATCH",
+    body: JSON.stringify({ accountId, starred }),
+  })
+}
+
+export interface StarredHit extends MessageHit {
+  /** The kind of message, for one without words. */
+  type: string | null
+}
+
+export async function listStarredMessages(accountId: string, phoneNumberId: string, conversationId?: string): Promise<StarredHit[]> {
+  return apiRequest<StarredHit[]>(CHAT_ENDPOINTS.STARRED(accountId, phoneNumberId, conversationId))
+}
+
+export async function getMessageInfo(
+  conversationId: string,
+  messageId: string,
+  accountId: string
+): Promise<{ sentAt: string; deliveredAt: string | null; readAt: string | null }> {
+  return apiRequest(CHAT_ENDPOINTS.MESSAGE_INFO(conversationId, messageId, accountId))
 }
 
 /** Shows the customer "typing…" for up to 25 seconds, or until a message goes out. */
