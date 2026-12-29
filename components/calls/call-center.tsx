@@ -24,6 +24,7 @@ import {
   formatCallDuration,
   isFinalCall,
   linkStateOf,
+  ringingLoader,
   type CallLinkState,
 } from "@/lib/calls"
 import {
@@ -167,15 +168,17 @@ export function CallCenter() {
     [showEnded],
   )
 
+  const [ringingLoads] = useState(ringingLoader)
   const loadRinging = useCallback(() => {
     if (!accountId) return
-    getRingingCalls(accountId)
+    ringingLoads
+      .load(getRingingCalls(accountId))
       .then(setRinging)
       .catch(() => {
         // A dashboard that can't take calls (a scoped agent) gets a 403 here;
         // it simply never rings.
       })
-  }, [accountId])
+  }, [accountId, ringingLoads])
 
   useEffect(loadRinging, [loadRinging])
 
@@ -185,6 +188,7 @@ export function CallCenter() {
       (msg) => {
         if (msg.type !== "call") return
         const update = msg.call
+        ringingLoads.note(update)
         setRinging((list) => applyCallUpdate(list, update))
 
         // The call on screen stopped ringing without us touching it: the
@@ -209,7 +213,7 @@ export function CallCenter() {
           endLocally(endedLabelFor(update))
         }
       },
-      [endLocally, showEnded],
+      [endLocally, showEnded, ringingLoads],
     ),
     loadRinging,
   )

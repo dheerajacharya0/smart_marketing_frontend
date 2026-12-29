@@ -1,11 +1,12 @@
 "use client"
 
-import { useMemo, useState } from "react"
-import { Smile } from "lucide-react"
+import { useMemo, useState, type ReactNode } from "react"
+import { Smile, Sticker } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
 
 /**
@@ -132,9 +133,13 @@ interface EmojiPickerProps {
   disabled?: boolean
   /** Where the keyboard goes next, instead of back to the button. */
   onClosed?: () => void
+  /** The sticker tray, given what closes this. */
+  stickers: (close: () => void) => ReactNode
+  /** On a phone: its keyboard has the emoji already. */
+  stickersOnly: boolean
 }
 
-export function EmojiPicker({ onSelect, disabled, onClosed }: EmojiPickerProps) {
+export function EmojiPicker({ onSelect, disabled, onClosed, stickers, stickersOnly }: EmojiPickerProps) {
   const [open, setOpen] = useState(false)
 
   return (
@@ -144,18 +149,18 @@ export function EmojiPicker({ onSelect, disabled, onClosed }: EmojiPickerProps) 
           variant="ghost"
           size="icon"
           type="button"
-          title="Emoji"
-          aria-label="Insert emoji"
+          title={stickersOnly ? "Stickers" : "Emoji and stickers"}
+          aria-label={stickersOnly ? "Stickers" : "Insert emoji"}
           disabled={disabled}
           className={cn("h-11 w-11 rounded-full", open && "bg-accent text-accent-foreground")}
         >
-          <Smile className="h-5 w-5" />
+          {stickersOnly ? <Sticker className="h-5 w-5" /> : <Smile className="h-5 w-5" />}
         </Button>
       </PopoverTrigger>
       <PopoverContent
         align="start"
         side="top"
-        className="w-80 p-0"
+        className="w-80 max-w-[calc(100vw-1rem)] p-0"
         onCloseAutoFocus={(e) => {
           if (!onClosed) return
           e.preventDefault()
@@ -164,7 +169,22 @@ export function EmojiPicker({ onSelect, disabled, onClosed }: EmojiPickerProps) 
       >
         {/* It stays open: picking two or three in a row is normal, and
             reopening it each time would be the annoying half of that. */}
-        <EmojiGrid onPick={onSelect} />
+        {stickersOnly ? (
+          stickers(() => setOpen(false))
+        ) : (
+          <Tabs defaultValue="emoji">
+            <TabsList className="grid w-full grid-cols-2 rounded-b-none">
+              <TabsTrigger value="emoji">Emoji</TabsTrigger>
+              <TabsTrigger value="stickers">Stickers</TabsTrigger>
+            </TabsList>
+            <TabsContent value="emoji" className="mt-0">
+              <EmojiGrid onPick={onSelect} />
+            </TabsContent>
+            <TabsContent value="stickers" className="mt-0">
+              {stickers(() => setOpen(false))}
+            </TabsContent>
+          </Tabs>
+        )}
       </PopoverContent>
     </Popover>
   )

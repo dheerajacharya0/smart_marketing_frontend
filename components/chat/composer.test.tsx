@@ -10,6 +10,7 @@ import { Composer } from "./composer"
 
 const onSend = vi.fn()
 const onFile = vi.fn()
+const onVoice = vi.fn()
 const show = (id = "c1") =>
   render(
     <Composer
@@ -21,6 +22,11 @@ const show = (id = "c1") =>
       onAttach={() => {}}
       onInteractive={() => {}}
       onTemplate={() => {}}
+      onVoice={onVoice}
+      onSticker={async () => {}}
+      onLocation={() => {}}
+      onContact={() => {}}
+      phoneNumberId="p1"
     />,
   )
 const box = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message" })
@@ -120,7 +126,12 @@ describe("Composer sending", () => {
 
   it("says typing again once any message of ours went out, which cleared it on their phone", () => {
     const bar = (lastSentId: string) => (
-      <Composer accountId="a1" conversationId="c1" canSuggest={false} lastSentId={lastSentId} onSend={onSend} onFile={onFile} onAttach={() => {}} onInteractive={() => {}} onTemplate={() => {}} />
+      <Composer accountId="a1" conversationId="c1" canSuggest={false} lastSentId={lastSentId} onSend={onSend} onFile={onFile} onAttach={() => {}} onInteractive={() => {}} onTemplate={() => {}}
+      onVoice={onVoice}
+      onSticker={async () => {}}
+      onLocation={() => {}}
+      onContact={() => {}}
+      phoneNumberId="p1" />
     )
     const { rerender } = render(bar("m1"))
     type("a")

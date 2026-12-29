@@ -15,7 +15,7 @@ const WORDS: Record<string, string> = {
   button: "Button reply",
   template: "Template",
   flow: "Form",
-  revoke: "Message deleted",
+  revoke: "This message was deleted",
   edit: "Message edited",
   unsupported: "Unsupported message",
   media_placeholder: "Photo, video or file",

@@ -2539,7 +2539,8 @@
 }
 
 .signal-rise {
-  animation: signal-rise var(--duration-slow) var(--ease-out-soft) both;
+  /* Not held once it has run, as with .signal-fade below. */
+  animation: signal-rise var(--duration-slow) var(--ease-out-soft) backwards;
   animation-delay: calc(var(--signal-index, 0) * 30ms);
 }
 
@@ -2549,7 +2550,8 @@
 }
 
 .signal-fade {
-  animation: signal-fade var(--duration-slow) var(--ease-out-soft) both;
+  /* Nothing held once it has run: that would keep a layer for every message. */
+  animation: signal-fade var(--duration-slow) var(--ease-out-soft) backwards;
 }
 
 @keyframes signal-flash-up {
@@ -2666,12 +2668,15 @@ body:has(.wa-look) :is([data-radix-popper-content-wrapper], [role="dialog"], [ro
   transition: none;
 }
 
+/* Gone, not see-through: a long chat has hundreds, and the browser goes over
+   every hidden effect on every frame of a scroll. */
 .chat-swipe-icon {
-  opacity: 0;
+  display: none;
   transform: translateY(-50%);
 }
 
 .chat-message[data-swiping] > .chat-swipe-icon {
+  display: block;
   opacity: var(--swipe, 0);
 }
 
@@ -2725,19 +2730,28 @@ body:has(.wa-look) :is([data-radix-popper-content-wrapper], [role="dialog"], [ro
 }
 
 .wa-look .chat-bubble-in {
-  background-color: hsl(var(--card));
+  --bubble: hsl(var(--card));
+  background-color: var(--bubble);
 }
 
 .wa-look .chat-bubble-out {
-  background-color: color-mix(in srgb, hsl(var(--primary)) 18%, hsl(var(--card)));
+  --bubble: color-mix(in srgb, hsl(var(--primary)) 18%, hsl(var(--card)));
+  background-color: var(--bubble);
 }
 
 .dark .wa-look .chat-bubble-out {
-  background-color: color-mix(in srgb, hsl(var(--primary)) 26%, hsl(var(--card)));
+  --bubble: color-mix(in srgb, hsl(var(--primary)) 26%, hsl(var(--card)));
 }
 
 .wa-look .chat-bubble-out.chat-bubble-failed {
-  background-color: color-mix(in srgb, hsl(var(--destructive)) 12%, hsl(var(--card)));
+  --bubble: color-mix(in srgb, hsl(var(--destructive)) 12%, hsl(var(--card)));
+}
+
+/* A sticker stands on the wallpaper itself. */
+.wa-look .chat-bubble.chat-bubble-sticker:not(.chat-bubble-failed) {
+  --bubble: transparent;
+  background: none;
+  box-shadow: none;
 }
 
 .wa-look .chat-bubble-out.chat-bubble-tail {
@@ -2748,26 +2762,27 @@ body:has(.wa-look) :is([data-radix-popper-content-wrapper], [role="dialog"], [ro
   border-radius: 0 0.5rem 0.5rem;
 }
 
+/* Drawn with a gradient: clipping one for each message slows the scroll down. */
 .wa-look .chat-bubble-tail::before {
   content: "";
   position: absolute;
   top: 0;
   width: 0.5rem;
   height: 0.8125rem;
-  background-color: inherit;
 }
 
 .wa-look .chat-bubble-out.chat-bubble-tail::before {
   left: 100%;
-  clip-path: polygon(0 0, 100% 0, 0 100%);
+  background-image: linear-gradient(to bottom right, var(--bubble) 50%, transparent 51%);
 }
 
 .wa-look .chat-bubble-in.chat-bubble-tail::before {
   right: 100%;
-  clip-path: polygon(0 0, 100% 0, 100% 100%);
+  background-image: linear-gradient(to bottom left, var(--bubble) 50%, transparent 51%);
 }
 
 .wa-look .chat-day-chip {
+  backdrop-filter: none;
   background-color: hsl(var(--card));
   border: 0;
 }
@@ -2823,12 +2838,6 @@ body:has(.wa-look) :is([data-radix-popper-content-wrapper], [role="dialog"], [ro
 
 .chat-bubble-in.chat-bubble-tail {
   border-bottom-left-radius: 0.3rem;
-}
-
-/* A message still in flight. Not a spinner — the bubble itself sits back
-   until the send resolves. */
-.chat-bubble-pending {
-  opacity: 0.7;
 }
 
 /* A send that failed. The whole bubble changes, not just the tick: a message

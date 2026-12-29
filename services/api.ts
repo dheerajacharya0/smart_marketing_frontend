@@ -1813,9 +1813,44 @@ export async function sendWhatsappMedia(details: {
   mediaId?: string
   caption?: string
   filename?: string
+  /** Recorded in the chat: the customer sees a voice message. OGG/Opus only. */
+  voice?: boolean
   replyTo?: string
 }): Promise<WhatsappSendResult> {
   return apiRequest<WhatsappSendResult>(WHATSAPP_ENDPOINTS.SEND_MEDIA, {
+    method: "POST",
+    body: JSON.stringify(details),
+  })
+}
+
+export async function sendWhatsappLocation(details: {
+  accountId: string
+  phoneNumberId: string
+  to: string
+  latitude: number
+  longitude: number
+  name?: string
+  address?: string
+  replyTo?: string
+}): Promise<WhatsappSendResult> {
+  return apiRequest<WhatsappSendResult>(WHATSAPP_ENDPOINTS.SEND_LOCATION, {
+    method: "POST",
+    body: JSON.stringify(details),
+  })
+}
+
+export async function sendWhatsappContact(details: {
+  accountId: string
+  phoneNumberId: string
+  to: string
+  name: string
+  /** Digits only, country code included. */
+  phone: string
+  /** Gives the card a "Message" button in place of "Invite to WhatsApp". */
+  onWhatsapp: boolean
+  replyTo?: string
+}): Promise<WhatsappSendResult> {
+  return apiRequest<WhatsappSendResult>(WHATSAPP_ENDPOINTS.SEND_CONTACT, {
     method: "POST",
     body: JSON.stringify(details),
   })
@@ -3034,16 +3069,33 @@ export async function forwardMessage(
   conversationId: string,
   messageId: string,
   accountId: string,
-  conversationIds: string[]
+  conversationIds: string[],
+  /** The message it answers. To one chat only. */
+  replyTo?: string
 ): Promise<ForwardResult[]> {
   return apiRequest<ForwardResult[]>(CHAT_ENDPOINTS.FORWARD(conversationId, messageId), {
     method: "POST",
     // A video goes down once, up again, then out to each chat. Giving up early
     // would say it failed, and forwarding it again would send it twice.
     timeoutMs: 120_000,
-    body: JSON.stringify({ accountId, conversationIds }),
+    body: JSON.stringify({ accountId, conversationIds, ...(replyTo && { replyTo }) }),
   })
 }
+
+/** A sticker or place that can be sent again, by forwarding its message. */
+export interface ReusableMessage<T> {
+  id: string
+  conversationId: string
+  content: T
+}
+export type ReusableSticker = ReusableMessage<{ id?: string }>
+export type ReusablePlace = ReusableMessage<{ latitude: number | string; longitude: number | string; name?: string; address?: string }>
+
+export const listStickers = (accountId: string, phoneNumberId: string) =>
+  apiRequest<ReusableSticker[]>(CHAT_ENDPOINTS.REUSABLE(accountId, phoneNumberId, "sticker"))
+
+export const listSentPlaces = (accountId: string, phoneNumberId: string) =>
+  apiRequest<ReusablePlace[]>(CHAT_ENDPOINTS.REUSABLE(accountId, phoneNumberId, "location"))
 
 /** For the signed-in user alone; the rest of the team doesn't see it. */
 export async function starMessage(conversationId: string, messageId: string, accountId: string, starred: boolean): Promise<void> {
@@ -3066,7 +3118,7 @@ export async function getMessageInfo(
   conversationId: string,
   messageId: string,
   accountId: string
-): Promise<{ sentAt: string; deliveredAt: string | null; readAt: string | null }> {
+): Promise<{ sentAt: string; deliveredAt: string | null; readAt: string | null; playedAt?: string | null }> {
   return apiRequest(CHAT_ENDPOINTS.MESSAGE_INFO(conversationId, messageId, accountId))
 }
 

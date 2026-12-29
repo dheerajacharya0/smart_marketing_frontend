@@ -221,6 +221,8 @@ export const WHATSAPP_ENDPOINTS = {
    */
   UPLOAD_MEDIA: `${API_BASE_URL}/whatsapp/media`,
   SEND_MEDIA: `${API_BASE_URL}/whatsapp/send-media`,
+  SEND_LOCATION: `${API_BASE_URL}/whatsapp/send-location`,
+  SEND_CONTACT: `${API_BASE_URL}/whatsapp/send-contact`,
   SEND_INTERACTIVE: `${API_BASE_URL}/whatsapp/send-interactive`,
   MEDIA_METADATA: (mediaId: string, accountId: string) =>
     `${API_BASE_URL}/whatsapp/media/${mediaId}?accountId=${accountId}`,
@@ -343,6 +345,9 @@ export const CHAT_ENDPOINTS = {
     `${API_BASE_URL}/chat/conversations/${conversationId}/messages/${messageId}/star`,
   MESSAGE_INFO: (conversationId: string, messageId: string, accountId: string) =>
     `${API_BASE_URL}/chat/conversations/${conversationId}/messages/${messageId}/info?accountId=${accountId}`,
+  /** Stickers seen in this number's chats, or places sent from them, newest first. */
+  REUSABLE: (accountId: string, phoneNumberId: string, type: "sticker" | "location") =>
+    `${API_BASE_URL}/chat/reusable?${new URLSearchParams({ accountId, phoneNumberId, type })}`,
   /** Messages the signed-in user starred. */
   STARRED: (accountId: string, phoneNumberId: string, conversationId?: string) =>
     `${API_BASE_URL}/chat/starred?${new URLSearchParams({ accountId, phoneNumberId, ...(conversationId && { conversationId }) })}`,
