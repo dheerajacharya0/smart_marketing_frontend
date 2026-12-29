@@ -1,10 +1,11 @@
 "use client"
 
 import { useEffect, useState, type ReactNode } from "react"
-import { AlertTriangle, ChevronDown, CornerUpLeft, Forward, MousePointerClick, Sparkles, Star } from "lucide-react"
+import { AlertTriangle, Ban, ChevronDown, CornerUpLeft, Forward, MousePointerClick, Sparkles, Star } from "lucide-react"
 import { Tick, tickStateOf, statusLabelOf } from "@/components/status-pill"
 import { MediaBubble } from "@/components/chat/media-bubble"
 import { InteractiveBubble } from "@/components/chat/interactive-bubble"
+import { ContactsBubble, LocationBubble } from "@/components/chat/place-bubble"
 import { Quote } from "@/components/chat/quote"
 import { LinkedText } from "@/components/linked-text"
 import type { ConversationMessage } from "@/hooks/use-chat-messages"
@@ -66,12 +67,11 @@ export function MessageBubble({
   const hasFailed = isOut && isTerminalFailure(message.status)
   // In flight: an optimistic bubble, or one Meta has only `accepted` — queued,
   // not delivered. Both are "sending", and neither has earned a tick.
-  const isPending = !hasFailed && message.id.startsWith("pending-")
   // Time and delivery state on every bubble. Both are per-message — three
   // messages sent together can end up sent, delivered and failed — so
   // grouping must not collapse them. After a text it sits at the end of the
   // last line, or on a line of its own when that one is full.
-  const isText = !message.media && !message.interactive
+  const isText = !message.media && !message.interactive && !message.location && !message.contacts
   const meta = (
     <span
       className={cn(
@@ -80,8 +80,9 @@ export function MessageBubble({
       )}
     >
       {message.starred && <Star role="img" aria-label="Starred" className="h-3 w-3 fill-current" />}
+      {message.edited && <span>Edited</span>}
       <span className="tabular-nums">{formatTime(message.timestamp)}</span>
-      {isOut && <DeliveryState message={message} />}
+      {isOut && !message.deleted && <DeliveryState message={message} />}
     </span>
   )
 
@@ -103,14 +104,14 @@ export function MessageBubble({
           "chat-bubble signal-fade",
           isOut ? "chat-bubble-out" : "chat-bubble-in",
           isFirstOfGroup && "chat-bubble-tail",
-          isPending && "chat-bubble-pending",
+          message.media?.type === "sticker" && "chat-bubble-sticker",
           hasFailed && "chat-bubble-failed",
           // Room for the reaction hanging off the bottom edge.
           message.reactions && "mb-6",
         )}
       >
         {/* A right-click for a mouse that doesn't think of one, and for the keyboard. */}
-        <button
+        {!message.deleted && <button
           type="button"
           aria-label="Message options"
           aria-haspopup="menu"
@@ -119,12 +120,13 @@ export function MessageBubble({
             e.currentTarget.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: at.left, clientY: at.bottom }))
           }}
           className={cn(
-            "focus-ring absolute right-0.5 top-0.5 z-[1] hidden h-6 w-7 items-center justify-center rounded-md bg-card/90 text-foreground-secondary opacity-0 shadow-xs transition-opacity",
-            "focus-visible:opacity-100 group-hover/message:opacity-100 [@media(hover:hover)]:flex",
+            // Without a colour until it is wanted, rather than see-through: see .chat-swipe-icon.
+            "focus-ring absolute right-0.5 top-0.5 z-[1] hidden h-6 w-7 items-center justify-center rounded-md text-transparent [@media(hover:hover)]:flex",
+            "focus-visible:bg-card/90 focus-visible:text-foreground-secondary group-hover/message:bg-card/90 group-hover/message:text-foreground-secondary group-hover/message:shadow-xs",
           )}
         >
           <ChevronDown className="h-4 w-4" aria-hidden />
-        </button>
+        </button>}
         {message.forwarded && (
           <p className="mb-0.5 flex items-center gap-1 text-xs italic text-foreground-secondary">
             <Forward className="h-3 w-3" aria-hidden /> Forwarded
@@ -144,6 +146,16 @@ export function MessageBubble({
           />
         ) : message.interactive ? (
           <InteractiveBubble interactive={message.interactive} />
+        ) : message.location ? (
+          <LocationBubble location={message.location} />
+        ) : message.contacts ? (
+          <ContactsBubble contacts={message.contacts} />
+        ) : message.deleted ? (
+          <p className="wa-text flow-root italic text-foreground-secondary">
+            <Ban className="mr-1.5 inline h-4 w-4 align-[-0.2em]" aria-hidden />
+            {message.content}
+            <span className="not-italic">{meta}</span>
+          </p>
         ) : (
           <>
             {message.sentByAi && (

@@ -46,6 +46,7 @@ export function MessageMenu({
   /** Runs once the menu is gone and no longer holds the focus. */
   const next = useRef<(() => void) | null>(null)
   const message = id ? find(id) : undefined
+  const reactTarget = reactingTo && find(reactingTo.id)
 
   const swipe = useSwipeToReply((swiped) => {
     const target = find(swiped)
@@ -162,7 +163,7 @@ export function MessageMenu({
         )}
       </ContextMenu>
 
-      <Dialog open={!!reactingTo} onOpenChange={(now) => !now && setReactingTo(null)}>
+      <Dialog open={!!reactTarget && !reactTarget.deleted} onOpenChange={(now) => !now && setReactingTo(null)}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle>React</DialogTitle>

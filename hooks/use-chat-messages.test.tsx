@@ -53,6 +53,74 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
+describe("older messages", () => {
+  // Photos sent together have one time, and a page can end between them.
+  const together = (n: number, from: number, to: number) => text(n, n >= from && n <= to ? { receivedAt: at(from) } : {})
+  const everyOne = (ids: string[], count: number) => {
+    expect(ids).toEqual([...new Set(ids)])
+    expect(ids).toHaveLength(count)
+  }
+
+  it("load without losing one that shares its second with the oldest here", async () => {
+    stored = Array.from({ length: 80 }, (_, i) => together(i + 1, 28, 33))
+    const chat = await open()
+    expect(chat.now().messages).toHaveLength(50)
+    await act(() => chat.now().loadOlder())
+    everyOne(chat.now().messages.map((m) => m.id), 80)
+    expect(chat.now().hasMore).toBe(false)
+  })
+
+  it("the same when going far back to one message, page after page", async () => {
+    stored = Array.from({ length: 600 }, (_, i) => text(i + 1))
+    const chat = await open()
+    await act(async () => void (await chat.now().loadBackTo("e1", at(1))))
+    everyOne(chat.now().messages.map((m) => m.id), 600)
+  })
+})
+
+describe("while the chat opens", () => {
+  it("keeps a message that comes in before the first page does", async () => {
+    let answer = () => {}
+    api.getChatMessages.mockReturnValueOnce(new Promise((done) => (answer = () => done([text(2), text(1)]))))
+    const { result } = renderHook(() => useChatMessages("c1", "a1"), {
+      wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>,
+    })
+    await arrives("message", text(3))
+    await act(async () => answer())
+    expect(result.current.messages.map((m) => m.id)).toEqual(["e1", "e2", "e3"])
+  })
+})
+
+describe("loading again after a send", () => {
+  it("doesn't bring back the words from before an edit", async () => {
+    const chat = await open()
+    let answer = () => {}
+    const before = [...stored].reverse()
+    api.getChatMessages.mockReturnValueOnce(new Promise((done) => (answer = () => done(before))))
+    act(() => chat.now().refetch())
+    await act(async () => socket.message({ type: "message_updated", conversation: { id: "c1" }, event: text(2, { payload: { text: { body: "new words" }, editedAt: at(9) } }) }))
+    await act(async () => answer())
+    expect(chat.find("e2")).toMatchObject({ content: "new words", edited: true })
+  })
+
+  it("keeps what came in while it was loading, and the older ones", async () => {
+    stored = Array.from({ length: 80 }, (_, i) => text(i + 1))
+    const chat = await open()
+    await act(() => chat.now().loadOlder())
+    expect(chat.now().messages).toHaveLength(80)
+    let answer = () => {}
+    const before = [...stored].reverse().slice(0, 50)
+    api.getChatMessages.mockReturnValueOnce(new Promise((done) => (answer = () => done(before))))
+    act(() => chat.now().refetch())
+    await arrives("message", text(81))
+    await arrives("message", text(82))
+    await act(async () => socket.message({ type: "message_updated", conversation: { id: "c1" }, event: text(80, { payload: { revoked: true } }) }))
+    await act(async () => answer())
+    expect(chat.now().messages).toHaveLength(82)
+    expect(chat.find("e80")).toMatchObject({ deleted: true })
+  })
+})
+
 describe("reacting", () => {
   it("shows at once, and the stored row takes over without a flicker or a second emoji", async () => {
     let answer = () => {}
@@ -140,5 +208,34 @@ describe("going back to an old message", () => {
     await act(async () => void (found = await chat.now().loadBackTo("deleted", at(500))))
     expect(found).toBe(false)
     expect(api.getChatMessages).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe("edited and deleted messages", () => {
+  const changes = (event: object) => act(async () => socket.message({ type: "message_updated", conversation: { id: "c1" }, event }))
+
+  it("change where they are, and in the messages that quote them", async () => {
+    stored = [text(1, { starred: true }), text(2, { payload: { text: { body: "t2" }, context: { id: "w1" } } })]
+    const chat = await open()
+    const read = api.markChatConversationRead.mock.calls.length
+    await changes(text(1, { payload: { text: { body: "new words" }, editedAt: at(3) } }))
+    expect(chat.now().messages).toHaveLength(2)
+    expect(chat.find("e1")).toMatchObject({ content: "new words", edited: true, starred: true })
+    expect(chat.find("e2")!.quote).toMatchObject({ content: "new words" })
+
+    await changes(text(1, { messageType: "revoke", payload: { revoked: true } }))
+    expect(chat.find("e1")).toMatchObject({ content: "This message was deleted", deleted: true, starred: false })
+    expect(chat.find("e1")!.forwardable).toBeUndefined()
+    // Nothing new was read.
+    expect(api.markChatConversationRead.mock.calls.length).toBe(read)
+  })
+
+  it("lose their reactions when deleted, and one not loaded is left alone", async () => {
+    stored.push(ourReaction(3, "w1", "👍") as never)
+    const chat = await open()
+    await changes(text(1, { payload: { revoked: true } }))
+    expect(chat.find("e1")!.reactions).toBeUndefined()
+    await changes(text(9, { payload: { revoked: true } }))
+    expect(chat.now().messages).toHaveLength(2)
   })
 })

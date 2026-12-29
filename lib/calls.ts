@@ -17,6 +17,22 @@ export function applyCallUpdate(
   return [update, ...others]
 }
 
+/**
+ * Loads the ringing calls without losing what changes meanwhile: a call that
+ * starts just then must ring, and one that ends must not go on ringing.
+ */
+export function ringingLoader() {
+  const loads = new Set<WhatsappCall[]>()
+  return {
+    note: (update: WhatsappCall) => loads.forEach((missed) => missed.push(update)),
+    load: (request: Promise<WhatsappCall[]>): Promise<WhatsappCall[]> => {
+      const missed: WhatsappCall[] = []
+      loads.add(missed)
+      return request.then((calls) => missed.reduce(applyCallUpdate, calls)).finally(() => loads.delete(missed))
+    },
+  }
+}
+
 /** "1:05", "12:40", "1:02:03" — for the in-call timer and the call log. */
 export function formatCallDuration(totalSeconds: number): string {
   const s = Math.max(0, Math.floor(totalSeconds))

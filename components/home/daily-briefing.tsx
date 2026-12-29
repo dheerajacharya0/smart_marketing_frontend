@@ -64,7 +64,7 @@ export function DailyBriefing({
 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useChatSocket(accountId, (msg) => {
-    if ((msg.type !== "message" && msg.type !== "flow_handoff") || timer.current) return
+    if ((msg.type !== "message" && msg.type !== "message_updated" && msg.type !== "flow_handoff") || timer.current) return
     timer.current = setTimeout(() => {
       timer.current = null
       void queryClient.invalidateQueries({ queryKey: queryKeys.conversations(accountId ?? "") })

@@ -8,6 +8,8 @@ import type { WhatsappCall } from "@/services/api"
 export type ChatSocketMessage =
   | { type: "message"; conversation: any; event: any }
   | { type: "status"; conversation: any; event: any }
+  // A message was edited, or deleted for everyone. The event is its new content.
+  | { type: "message_updated"; conversation: any; event: any }
   // A WhatsApp call changed state: started ringing, was answered, ended.
   | { type: "call"; call: WhatsappCall }
   | {

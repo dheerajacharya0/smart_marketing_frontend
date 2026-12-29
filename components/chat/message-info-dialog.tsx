@@ -28,6 +28,7 @@ export function MessageInfoDialog({
     placeholderData: (previous) => previous,
   })
   const rows = [
+    ...(message.media?.voice ? ([["read", "Played", data?.playedAt]] as const) : []),
     ["read", "Read", data?.readAt],
     // WhatsApp can report "read" and never "delivered".
     ["delivered", "Delivered", data?.deliveredAt ?? data?.readAt],
@@ -45,7 +46,7 @@ export function MessageInfoDialog({
         ) : (
           <dl className="divide-y divide-border-subtle">
             {rows.map(([state, label, at]) => (
-              <div key={state} className="flex min-h-12 items-center gap-3">
+              <div key={label} className="flex min-h-12 items-center gap-3">
                 <Tick state={state} />
                 <dt className="flex-1 text-base">{label}</dt>
                 <dd className="text-sm tabular-nums text-foreground-secondary">

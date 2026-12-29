@@ -172,6 +172,12 @@ export function setOpenConversation(conversationId: string | null) {
   if (conversationId) patchConversation(conversationId, READ)
 }
 
+/**
+ * A live change to the rows. `replayed`: put on a list that was read around
+ * the same time, so that list may have it already, or something newer.
+ */
+type Change = (rows: Conversation[], replayed: boolean) => Conversation[]
+
 export function useWhatsappConversations() {
   const [context, setContext] = useState<WhatsappContext | null>(null)
   const [availableContexts, setAvailableContexts] = useState<WhatsappContext[]>([])
@@ -187,6 +193,13 @@ export function useWhatsappConversations() {
     rowsRef.current = conversations
   }, [conversations])
 
+  // A list takes a moment to arrive, and what changes meanwhile isn't in it.
+  const loads = useRef(new Set<Change[]>())
+  const change = useCallback((apply: Change) => {
+    loads.current.forEach((missed) => missed.push(apply))
+    setConversations((prev) => apply(prev, false))
+  }, [])
+
   // Only the newest list read may write: an older one landing last would put
   // stale rows back.
   const latestList = useRef(0)
@@ -196,7 +209,9 @@ export function useWhatsappConversations() {
       setConversations([])
       return []
     }
-    const res: any = await getChatConversations(ctx.accountId)
+    const missed: Change[] = []
+    loads.current.add(missed)
+    const res: any = await getChatConversations(ctx.accountId).finally(() => loads.current.delete(missed))
     const list = Array.isArray(res) ? res : res?.data
     const mapped = (Array.isArray(list) ? list : [])
       .map(mapConversation)
@@ -208,7 +223,7 @@ export function useWhatsappConversations() {
     // Superseded: still hand the rows to a caller polling for them, but leave
     // the list on screen to the newer read.
     if (id !== latestList.current) return mapped
-    setConversations(mapped)
+    setConversations(missed.reduce((rows, apply) => apply(rows, true), mapped))
     // A list that loaded answers any earlier failure (a reconnect or poll
     // recovering from one).
     setError(null)
@@ -277,11 +292,17 @@ export function useWhatsappConversations() {
       const since = msg.at ?? new Date().toISOString()
       const known = id && rowsRef.current.some((c) => c.id === id)
       if (known) {
-        setConversations((prev) => prev.map((c) => (c.id === id ? { ...c, needsPersonAt: since } : c)))
+        change((prev) => prev.map((c) => (c.id === id ? { ...c, needsPersonAt: since } : c)))
       } else if (id) {
         // A chat the list doesn't have yet: read it in.
         loadConversationsFor(contextRef.current).catch(swallow("hooks/use-whatsapp-conversations.ts"))
       }
+      return
+    }
+    if (msg.type === "message_updated") {
+      // Nothing new to read and no new place in the list: only the words change.
+      const { lastMessage, lastIsReaction, lastMessageAt } = mapConversation(msg.conversation)
+      change((prev) => prev.map((c) => (c.id === msg.conversation.id && c.lastMessageAt <= lastMessageAt ? { ...c, lastMessage, lastIsReaction } : c)))
       return
     }
     if (msg.type !== "message" && msg.type !== "status") return
@@ -290,17 +311,19 @@ export function useWhatsappConversations() {
     // The count in a payload is one number for the whole team. This user's own
     // goes up by one for a new message from the customer; a reaction isn't one.
     const isNew = msg.type === "message" && msg.event?.direction === "inbound" && msg.event.messageType !== "reaction"
-    setConversations((prev) => {
+    change((prev, replayed) => {
       const before = prev.find((c) => c.id === updated.id)
+      if (replayed && before && before.lastMessageAt > updated.lastMessageAt) return prev
+      const counted = replayed && before?.lastMessageAt.getTime() === updated.lastMessageAt.getTime()
       const merged = keepHandoff(updated, msg.conversation, before)
       Object.assign(merged, ticksAfter(merged, msg.type, msg.event))
-      if (before) merged.unreadCount = before.unreadCount + (isNew ? 1 : 0)
+      if (before) merged.unreadCount = before.unreadCount + (isNew && !counted ? 1 : 0)
       // Being read wins over any count for the open thread.
       if (merged.id === openConversationId) Object.assign(merged, READ)
       const next = [merged, ...prev.filter((c) => c.id !== updated.id)]
       return next.sort((a, b) => b.lastMessageAt.getTime() - a.lastMessageAt.getTime())
     })
-  }, [loadConversationsFor])
+  }, [loadConversationsFor, change])
 
   // Row updates published from elsewhere in the inbox (see above).
   useEffect(() => {
@@ -308,7 +331,7 @@ export function useWhatsappConversations() {
       const updated = mapConversation(raw)
       if (contextRef.current && updated.phoneNumberId !== contextRef.current.phoneNumberId) return
       // Its unread count is the whole team's; this user's own stays.
-      setConversations((prev) =>
+      change((prev) =>
         prev.map((c) => (c.id === updated.id ? { ...keepHandoff(updated, raw, c), unreadCount: c.unreadCount } : c)),
       )
     }
@@ -316,13 +339,13 @@ export function useWhatsappConversations() {
     return () => {
       conversationSubscribers.delete(apply)
     }
-  }, [])
+  }, [change])
 
   // A thread being opened clears its badge here and now; a pin, archive, mute
   // or unread mark shows before the server has answered.
   useEffect(() => {
     const patch: PatchSubscriber = (conversationId, changes) => {
-      setConversations((prev) => prev.map((c) => (c.id === conversationId ? { ...c, ...changes } : c)))
+      change((prev) => prev.map((c) => (c.id === conversationId ? { ...c, ...changes } : c)))
     }
     patchSubscribers.add(patch)
     // A list that mounts while a thread is already open (navigating back to
@@ -331,7 +354,7 @@ export function useWhatsappConversations() {
     return () => {
       patchSubscribers.delete(patch)
     }
-  }, [])
+  }, [change])
 
   // Events during a disconnect aren't replayed server-side — re-fetch on reconnect.
   const handleReconnect = useCallback(() => {

@@ -3,6 +3,7 @@
 import { swallow } from "@/lib/observability"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Download, FileText, ImageOff, Loader2, Play, RefreshCw } from "lucide-react"
+import { AudioPlayer } from "@/components/chat/audio-player"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import type { MessageMedia } from "@/hooks/use-chat-messages"
 import { getMediaObjectUrl } from "@/lib/whatsapp-media-cache"
@@ -54,7 +55,8 @@ function useMediaSource(media: MessageMedia, accountId: string, autoLoad: boolea
 
   // Lazy-load: only start fetching bytes once the bubble scrolls into view.
   useEffect(() => {
-    if (!autoLoad || media.link || !media.id) return
+    // Our own recording is here already when its saved message takes over.
+    if (!autoLoad || media.link || !media.id || src) return
     const el = containerRef.current
     if (!el) return
     const observer = new IntersectionObserver(
@@ -68,7 +70,7 @@ function useMediaSource(media: MessageMedia, accountId: string, autoLoad: boolea
     )
     observer.observe(el)
     return () => observer.disconnect()
-  }, [autoLoad, media.id, media.link, load])
+  }, [autoLoad, media.id, media.link, load, src])
 
   return { src, state, load, containerRef }
 }
@@ -141,7 +143,7 @@ function ImageBubble({ media, accountId, expiredDays }: BubbleProps) {
             <img
               src={src}
               alt={media.caption || media.type}
-              className={`${sizeClass} rounded-md object-cover`}
+              className={`${sizeClass} object-contain`}
             />
           ) : (
             <button
@@ -210,7 +212,8 @@ function VideoBubble({ media, accountId, expiredDays }: BubbleProps) {
 }
 
 function AudioBubble({ media, accountId, expiredDays }: BubbleProps) {
-  const { src, state, load, containerRef } = useMediaSource(media, accountId, false)
+  // A voice message is small, and shows how long it is before it is played.
+  const { src, state, load, containerRef } = useMediaSource(media, accountId, media.voice === true)
   const sizeClass = "h-12 w-64 max-w-full"
 
   return (
@@ -222,17 +225,8 @@ function AudioBubble({ media, accountId, expiredDays }: BubbleProps) {
         </div>
       ) : state === "error" ? (
         <MediaErrorPlaceholder onRetry={load} className={sizeClass} />
-      ) : state === "ready" && src ? (
-        <audio controls src={src} className="w-64 max-w-full" />
       ) : (
-        <button
-          onClick={load}
-          disabled={state === "loading"}
-          className={`flex items-center justify-center gap-2 rounded-md bg-muted text-sm text-muted-foreground hover:bg-muted/80 ${sizeClass}`}
-        >
-          {state === "loading" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-          Voice / audio message
-        </button>
+        <AudioPlayer src={src} voice={media.voice} loading={state === "loading"} onLoad={load} />
       )}
     </div>
   )

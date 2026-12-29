@@ -4,18 +4,25 @@ import React, { useState, useRef, useEffect, useMemo } from "react"
 import Link from "next/link"
 import { getErrorMessage } from "@/lib/errors"
 import { Button } from "@/components/ui/button"
-import { ArrowLeft, Bot, ChevronDown, FileUp, LayoutTemplate, Loader2, MessagesSquare, PlugZap, X } from "lucide-react"
+import { ArrowLeft, Bot, FileUp, LayoutTemplate, Loader2, MessagesSquare, PlugZap, X } from "lucide-react"
 import {
   ApiError,
   sendWhatsappMessage,
   sendWhatsappMedia,
   sendWhatsappInteractive,
+  sendWhatsappLocation,
+  sendWhatsappContact,
+  uploadWhatsappMedia,
+  forwardMessage,
   listWhatsappTemplates,
   isOutside24hWindow,
   type WhatsappTemplate,
   type WhatsappMediaType,
+  type WhatsappSendResult,
+  type ReusableSticker,
   type InteractiveInput,
 } from "@/services/api"
+import { fitPhoto } from "@/lib/shrink-photo"
 import { checkMediaFile, supportedMediaSummary } from "@/lib/media-upload"
 import { useQueryClient } from "@tanstack/react-query"
 import { useAiAutoReply, useContactTags, useRazorpayConnection, useSessionWindow, queryKeys } from "@/hooks/use-queries"
@@ -27,10 +34,13 @@ import { EmptyState } from "@/components/empty-state"
 import { LoadFailed } from "@/components/load-failed"
 import { AnsweringBar } from "@/components/chat/answering-bar"
 import { Composer } from "@/components/chat/composer"
+import { ContactCardDialog, type CardToSend } from "@/components/chat/contact-card-dialog"
 import { ForwardDialog } from "@/components/chat/forward-dialog"
+import { LocationDialog, type PlaceToSend } from "@/components/chat/location-dialog"
 import { MessageInfoDialog } from "@/components/chat/message-info-dialog"
 import { MessageMenu } from "@/components/chat/message-menu"
 import { CustomerPanel } from "@/components/chat/customer-panel"
+import { ToNewest } from "@/components/chat/to-newest"
 import { TemplateDialog } from "@/components/chat/template-dialog"
 import { CallButton } from "@/components/calls/call-button"
 import { Explain } from "@/components/explain"
@@ -55,12 +65,22 @@ import { quoteText } from "@/lib/message-actions"
 import { askForMessage, useMessageAsk } from "@/lib/open-at-message"
 import { replyWindow } from "@/lib/reply-window"
 import { unreadLine, type UnreadLine } from "@/lib/unread-line"
+import { withPending, type PendingMessage } from "@/lib/pending-messages"
 import { cn } from "@/lib/utils"
 import { whoAnswers } from "@/lib/who-answers"
 
+interface VoiceToSend {
+  id: string
+  file: File
+  voice: boolean
+  answers?: string
+}
+
 export default function ChatDetailPage({ params }: { params: Promise<{ chatId: string }> }) {
   const { chatId } = React.use(params)
-  const [pendingMessages, setPendingMessages] = useState<ConversationMessage[]>([])
+  const [pendingMessages, setPendingMessages] = useState<PendingMessage[]>([])
+  /** WhatsApp id of what was sent from here, to the pending message it was. */
+  const [sentAs, setSentAs] = useState<ReadonlyMap<string, string>>(new Map())
 
   const {
     context,
@@ -94,17 +114,20 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
     refetch,
   } = useChatMessages(chatId, context?.accountId ?? null)
   const loading = conversationsLoading || messagesLoading
-  const [replyTo, setReplyTo] = useState<ConversationMessage | null>(null)
-  const [forwarding, setForwarding] = useState<ConversationMessage | null>(null)
+  const [replyingTo, setReplyTo] = useState<ConversationMessage | null>(null)
+  const [forwardId, setForwardId] = useState<string | null>(null)
   const [infoId, setInfoId] = useState<string | null>(null)
   const messages = useMemo(
-    () => [...threadMessages, ...pendingMessages],
-    [threadMessages, pendingMessages],
+    () => withPending(threadMessages, pendingMessages, sentAs),
+    [threadMessages, pendingMessages, sentAs],
   )
+  // As it reads now: the customer may edit or delete it meanwhile.
+  const replyNow = replyingTo && (messages.find((m) => m.id === replyingTo.id) ?? replyingTo)
+  const replyTo = replyNow?.deleted ? null : replyNow
   // AI reply suggestions answer the customer, so they need something from
   // them; the backend refuses otherwise, and the click would be wasted.
   const hasCustomerMessage = useMemo(
-    () => threadMessages.some((m) => m.sender === "them"),
+    () => threadMessages.some((m) => m.sender === "them" && !m.deleted),
     [threadMessages],
   )
 
@@ -131,6 +154,10 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
   const [isDraggingFile, setIsDraggingFile] = useState(false)
   const [interactiveKind, setInteractiveKind] = useState<InteractiveKind | null>(null)
   const [paymentOpen, setPaymentOpen] = useState(false)
+  const [locationOpen, setLocationOpen] = useState(false)
+  const [contactOpen, setContactOpen] = useState(false)
+  /** Recordings that didn't go out, kept to send again. */
+  const [unsentVoice, setUnsentVoice] = useState<VoiceToSend[]>([])
   // The "Request payment" button shows only once the account has connected
   // its own Razorpay (Integrations → Payments).
   const { data: razorpay } = useRazorpayConnection(context?.accountId)
@@ -241,6 +268,46 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
     toast.success("Media sent")
     refetch()
   }
+
+  /** Sends one of the other kinds, answering the picked message if there is one. */
+  const sendOther = async (
+    send: (to: { accountId: string; phoneNumberId: string; to: string; replyTo?: string }) => Promise<unknown>,
+  ) => {
+    if (!context || !conversation) throw new Error("No conversation selected")
+    try {
+      await send({
+        accountId: context.accountId,
+        phoneNumberId: context.phoneNumberId,
+        to: conversation.contactWaId,
+        ...(replyTo?.waMessageId && { replyTo: replyTo.waMessageId }),
+      })
+    } catch (err) {
+      // The window may have closed since the page last checked.
+      if (isOutside24hWindow(err)) invalidateSessionWindow()
+      throw err
+    }
+    setReplyTo(null)
+    setUnread(null)
+    thread.stick()
+    refetch()
+  }
+
+  const handleSendSticker = (sticker: ReusableSticker | File) =>
+    sendOther(async (to) => {
+      if (sticker instanceof File) {
+        const { id } = await uploadWhatsappMedia({ ...to, type: "sticker", file: sticker })
+        return sendWhatsappMedia({ ...to, type: "sticker", mediaId: id })
+      }
+      const [result] = await forwardMessage(sticker.conversationId, sticker.id, to.accountId, [chatId], to.replyTo)
+      if (!result?.sent) throw new Error(result?.message || "Couldn't send the sticker")
+    })
+
+  const handleSendLocation = async (place: PlaceToSend) => {
+    await sendOther((to) => sendWhatsappLocation({ ...to, ...place }))
+    if (context) void queryClient.invalidateQueries({ queryKey: ["sent-places", context.accountId, context.phoneNumberId] })
+  }
+
+  const handleSendContact = (card: CardToSend) => sendOther((to) => sendWhatsappContact({ ...to, ...card }))
 
   const handleSendPaymentLink = async (input: PaymentRequestInput) => {
     if (!context || !conversation) throw new Error("No conversation selected")
@@ -371,26 +438,15 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
     return () => clearTimeout(id)
   }, [flashId])
 
-  // What came in below while the reader is up in the thread.
-  const newestSeen = useRef(0)
-  if (!thread.away) newestSeen.current = messages.at(-1)?.timestamp.getTime() ?? 0
-  const newBelow = thread.away
-    ? threadMessages.filter((m) => m.sender === "them" && m.timestamp.getTime() > newestSeen.current).length
-    : 0
-
-  // Drop an optimistic bubble once the real outbound row for it lands (webhook
-  // -> refetch). Without this the thread shows the message twice, once stuck on
-  // "accepted" forever.
+  // Forget a pending message once the saved one is here. Never drawn twice
+  // meanwhile: see withPending.
   useEffect(() => {
-    if (pendingMessages.length === 0) return
-    const known = new Set(
-      threadMessages.map((m) => m.waMessageId).filter((id): id is string => Boolean(id))
-    )
-    if (known.size === 0) return
-    setPendingMessages((prev) =>
-      prev.filter((m) => !(m.waMessageId && known.has(m.waMessageId)))
-    )
-  }, [threadMessages, pendingMessages.length])
+    const known = new Set(threadMessages.map((m) => m.waMessageId))
+    const landed = (m: PendingMessage) => !!m.waMessageId && known.has(m.waMessageId)
+    if (pendingMessages.some(landed)) setPendingMessages((prev) => prev.filter((m) => !landed(m)))
+  }, [threadMessages, pendingMessages])
+  const threadNow = useRef(threadMessages)
+  threadNow.current = threadMessages
 
   // One at a time, in the order written: two sent side by side can arrive swapped.
   const sending = useRef<Promise<void>>(Promise.resolve())
@@ -408,27 +464,71 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
     ])
     const answers = replyTo?.waMessageId ?? undefined
     setReplyTo(null)
-    sending.current = sending.current.then(() => deliver(content, pendingId, answers))
+    sending.current = sending.current.then(() =>
+      deliver(pendingId, (to) => sendWhatsappMessage({ ...to, message: content, ...(answers && { replyTo: answers }) })),
+    )
     return true
   }
 
-  const deliver = async (content: string, pendingId: string, answers?: string) => {
+  const handleSendVoice = (file: File, voice: boolean) => {
+    const answers = replyTo?.waMessageId ?? undefined
+    sendVoice({ id: `pending-voice-${Date.now()}-${++sentCount.current}`, file, voice, answers }, replyTo ?? undefined)
+    setReplyTo(null)
+  }
+  const sendVoice = (note: VoiceToSend, quote?: ConversationMessage) => {
+    const { id, file, voice, answers } = note
+    setUnread(null)
+    setUnsentVoice((prev) => prev.filter((v) => v.id !== id))
+    setPendingMessages((prev) => [
+      ...prev,
+      {
+        id,
+        content: "[audio]",
+        sender: "me",
+        timestamp: new Date(),
+        media: { type: "audio", voice: true, link: URL.createObjectURL(file) },
+        quote: quote ?? threadMessages.find((m) => answers && m.waMessageId === answers),
+      },
+    ])
+    sending.current = sending.current.then(() =>
+      deliver(
+        id,
+        async (to) => {
+          const uploaded = await uploadWhatsappMedia({ ...to, type: "audio", file })
+          return sendWhatsappMedia({ ...to, type: "audio", mediaId: uploaded.id, ...(voice && { voice }), ...(answers && { replyTo: answers }) })
+        },
+        () => {
+          // Out of the thread and above the box, where it can be sent again.
+          setPendingMessages((prev) => prev.filter((m) => m.id !== id))
+          setUnsentVoice((prev) => [...prev, note])
+        },
+      ),
+    )
+  }
+
+  const deliver = async (
+    pendingId: string,
+    send: (to: { accountId: string; phoneNumberId: string; to: string }) => Promise<WhatsappSendResult>,
+    onFailed?: () => void,
+  ) => {
     if (!context || !conversation) return
+    const sentAfter = threadNow.current.at(-1)?.timestamp.getTime() ?? 0
+    setPendingMessages((prev) => prev.map((m) => (m.id === pendingId ? { ...m, sentAfter } : m)))
     try {
-      const result = await sendWhatsappMessage({
+      const result = await send({
         accountId: context.accountId,
         phoneNumberId: context.phoneNumberId,
         to: conversation.contactWaId,
-        message: content,
-        ...(answers && { replyTo: answers }),
       })
       // `accepted` means Meta queued it — NOT delivered. Carry that status onto
       // the bubble and hold it until the delivery webhook replaces this row with
       // the real one (matched on waMessageId).
+      const { messageId } = result
+      if (messageId) setSentAs((prev) => new Map(prev).set(messageId, pendingId))
       setPendingMessages((prev) =>
         prev.map((m) =>
           m.id === pendingId
-            ? { ...m, status: result.deliveryStatus ?? "accepted", waMessageId: result.messageId ?? null }
+            ? { ...m, status: result.deliveryStatus ?? "accepted", waMessageId: messageId ?? null, sentAfter: messageId ? undefined : m.sentAfter }
             : m
         )
       )
@@ -441,6 +541,7 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
           m.id === pendingId
             ? {
                 ...m,
+                sentAfter: undefined,
                 status: "failed",
                 errorCode: err instanceof ApiError ? (err.metaCode ?? null) : null,
                 errorDetails: getErrorMessage(err) || null,
@@ -448,6 +549,7 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
             : m
         )
       )
+      onFailed?.()
       if (isOutside24hWindow(err)) {
         // Branch on the code, never the message text. The window state we had
         // was stale, so re-read it — that flips the composer to the template UI.
@@ -505,12 +607,16 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
     e.preventDefault()
     setIsDraggingFile(false)
     const file = e.dataTransfer.files?.[0]
-    if (file) attachFile(file)
+    if (file) void attachFile(file)
   }
 
-  const infoMessage = infoId ? messages.find((m) => m.id === infoId) : undefined
+  // As they are now: a window about a message closes when that is deleted.
+  const stillThere = (id: string | null) => (id ? messages.find((m) => m.id === id && !m.deleted) : undefined)
+  const infoMessage = stillThere(infoId)
+  const forwarding = stillThere(forwardId)
 
-  const attachFile = (file: File) => {
+  const attachFile = async (picked: File) => {
+    const file = await fitPhoto(picked)
     const check = checkMediaFile(file)
     if (!check) {
       toast.error(`WhatsApp can't send that file type. Supported: ${supportedMediaSummary()}.`)
@@ -686,7 +792,7 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
             canWrite={!windowClosed}
             onReply={setReplyTo}
             onReact={(message, emoji) => void react(message, emoji)}
-            onForward={setForwarding}
+            onForward={(message) => setForwardId(message.id)}
             onStar={(message) => void star(message, !message.starred)}
             onInfo={(message) => setInfoId(message.id)}
           >
@@ -696,7 +802,7 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
               {/* One flat list: a run split by the unread line must not redraw its messages. */}
               {group.runs.flatMap((run) =>
                 run.map((msg, i) => (
-                  <React.Fragment key={msg.id}>
+                  <React.Fragment key={msg.shownAs ?? msg.id}>
                     {unread?.messageId === msg.id && (
                       // Every loaded message is unread and there are older ones: at least this many.
                       <UnreadDivider count={unread.count} more={hasMore && messages[0].id === msg.id} />
@@ -725,23 +831,7 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
         <div className="h-2" />
         </div>
       </div>
-      {thread.away && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={thread.stick}
-          aria-label={newBelow ? `${newBelow} new. Go to the newest message` : "Go to the newest message"}
-          className="absolute bottom-3 right-4 z-10 h-11 w-11 rounded-full bg-card text-foreground-secondary shadow-md hover:bg-card"
-        >
-          <ChevronDown className="h-6 w-6" />
-          {newBelow > 0 && (
-            <span aria-hidden className="absolute -top-1.5 right-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary-emphasis px-1.5 text-xs font-semibold tabular-nums text-card">
-              {newBelow}
-            </span>
-          )}
-        </Button>
-      )}
+      <ToNewest away={thread.away} onClick={thread.stick} messages={messages} />
       </div>
       {windowClosed ? (
         <div className="space-y-3 border-t border-border-subtle bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
@@ -761,9 +851,22 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
           )}
         </div>
       ) : (
+        <>
+        {unsentVoice.map((note) => (
+          <div key={note.id} role="alert" className="flex items-center gap-2 border-t border-border-subtle bg-card py-1 pl-4 pr-2 text-sm">
+            <span className="min-w-0 flex-1 text-destructive">Voice message not sent</span>
+            <Button variant="ghost" className="h-11" onClick={() => setUnsentVoice((prev) => prev.filter((v) => v.id !== note.id))}>
+              Discard
+            </Button>
+            <Button variant="outline" className="h-11" onClick={() => sendVoice(note)}>
+              Send again
+            </Button>
+          </div>
+        ))}
         <Composer
           key={chatId}
           accountId={context.accountId}
+          phoneNumberId={context.phoneNumberId}
           conversationId={chatId}
           canSuggest={hasCustomerMessage}
           replyingTo={
@@ -776,12 +879,28 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
           onCancelReply={() => setReplyTo(null)}
           lastSentId={threadMessages.findLast((m) => m.sender === "me")?.id}
           onSend={handleSendMessage}
-          onFile={attachFile}
+          onFile={(file) => void attachFile(file)}
+          onVoice={handleSendVoice}
+          onSticker={handleSendSticker}
+          onLocation={() => setLocationOpen(true)}
+          onContact={() => setContactOpen(true)}
           onAttach={setAttachmentType}
           onInteractive={setInteractiveKind}
           onTemplate={() => setTemplateOpen(true)}
           onPayment={paymentsReady ? () => setPaymentOpen(true) : undefined}
         />
+        </>
+      )}
+      {locationOpen && (
+        <LocationDialog
+          accountId={context.accountId}
+          phoneNumberId={context.phoneNumberId}
+          onSend={handleSendLocation}
+          onClose={() => setLocationOpen(false)}
+        />
+      )}
+      {contactOpen && (
+        <ContactCardDialog accountId={context.accountId} onSend={handleSendContact} onClose={() => setContactOpen(false)} />
       )}
 
       {conversation && (
@@ -817,7 +936,7 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
           conversationId={chatId}
           accountId={context.accountId}
           chats={conversations}
-          onClose={() => setForwarding(null)}
+          onClose={() => setForwardId(null)}
         />
       )}
       {infoMessage && (

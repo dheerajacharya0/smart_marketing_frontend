@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { uploadWhatsappMedia, type WhatsappMediaType } from "@/services/api"
+import { fitPhoto } from "@/lib/shrink-photo"
 import {
   checkMediaFile,
   formatBytes,
@@ -94,18 +95,19 @@ export function AttachmentDialog({
   const [previewFailed, setPreviewFailed] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
-  const selectFile = (next: File | null) => {
+  /** The last file picked: a big photo takes a moment to shrink. */
+  const latest = useRef<File | null>(null)
+  const selectFile = async (picked: File | null) => {
+    latest.current = picked
     setError(null)
     setFileError(null)
-    if (!next) {
-      setFile(null)
-      setCategory(null)
-      return
-    }
+    setFile(null)
+    setCategory(null)
+    if (!picked) return
+    const next = await fitPhoto(picked)
+    if (latest.current !== picked) return
     const check = checkMediaFile(next)
     if (!check) {
-      setFile(null)
-      setCategory(null)
       setFileError(`WhatsApp can't send that file type. Supported: ${supportedMediaSummary()}.`)
       return
     }
@@ -129,9 +131,20 @@ export function AttachmentDialog({
     setFile(null)
     setCategory(null)
     setFileError(null)
-    if (initialFile) selectFile(initialFile)
+    void selectFile(initialFile ?? null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, type, initialFile])
+
+  const [photo, setPhoto] = useState<string | null>(null)
+  useEffect(() => {
+    if (!file?.type.startsWith("image/")) return
+    const url = URL.createObjectURL(file)
+    setPhoto(url)
+    return () => {
+      setPhoto(null)
+      URL.revokeObjectURL(url)
+    }
+  }, [file])
 
   // The file decides the category once one is picked; before that, the menu
   // item that opened the dialog does.
@@ -211,14 +224,19 @@ export function AttachmentDialog({
               onDrop={(e) => {
                 e.preventDefault()
                 setDragging(false)
-                selectFile(e.dataTransfer.files?.[0] ?? null)
+                void selectFile(e.dataTransfer.files?.[0] ?? null)
               }}
               onClick={() => inputRef.current?.click()}
               className={`flex cursor-pointer flex-col items-center justify-center rounded-md border-2 border-dashed p-6 text-center transition-colors ${
                 dragging ? "border-primary bg-primary/5" : "border-muted-foreground/25"
               }`}
             >
-              <FileUp className="mb-2 h-6 w-6 text-muted-foreground" />
+              {photo ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={photo} alt="The photo to send" className="mb-2 max-h-48 rounded object-contain" />
+              ) : (
+                <FileUp className="mb-2 h-6 w-6 text-muted-foreground" />
+              )}
               {file ? (
                 <>
                   <p className="text-sm font-medium">{file.name}</p>
@@ -238,7 +256,7 @@ export function AttachmentDialog({
                 ref={inputRef}
                 type="file"
                 className="hidden"
-                onChange={(e) => selectFile(e.target.files?.[0] ?? null)}
+                onChange={(e) => void selectFile(e.target.files?.[0] ?? null)}
               />
             </div>
 
@@ -247,7 +265,7 @@ export function AttachmentDialog({
                 variant="ghost"
                 size="sm"
                 onClick={() => {
-                  selectFile(null)
+                  void selectFile(null)
                   if (inputRef.current) inputRef.current.value = ""
                 }}
               >

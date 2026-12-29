@@ -107,14 +107,14 @@ const nextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           {
             // Lock down browser features. `microphone=(self)` — WebRTC calls
-            // (lib/call-webrtc.ts) capture audio only, never video, so camera
-            // stays off. `payment` is allowed for the Razorpay Checkout iframe.
+            // (lib/call-webrtc.ts) capture audio only, never video. Camera and
+            // location are for the inbox: a photo, or the spot to send. `payment` is allowed for the Razorpay Checkout iframe.
             // Everything else is denied; unknown tokens are ignored by browsers.
             key: "Permissions-Policy",
             value: [
-              "camera=()",
+              "camera=(self)",
               "microphone=(self)",
-              "geolocation=()",
+              "geolocation=(self)",
               'payment=(self "https://checkout.razorpay.com")',
               "usb=()",
               "accelerometer=()",

@@ -40,6 +40,52 @@ async function open(rows: object[] = [raw(), raw({ id: "c2", contactWaId: "912" 
 const message = (event: object, conversation = {}) =>
   act(() => socket.send({ type: "message", conversation: { ...raw(), ...conversation }, event }))
 
+describe("what happens while the list loads", () => {
+  const at = (second: number) => new Date(Date.UTC(2026, 11, 29, 10, 0, second)).toISOString()
+  const said = (words: string, second: number) => ({ lastMessagePreview: words, lastMessageAt: at(second), lastMessageDirection: "inbound" })
+  /** Reloads the list; the answer comes when the test says so. */
+  async function reload() {
+    const { result } = renderHook(() => useWhatsappConversations())
+    await waitFor(() => expect(result.current.conversations).toHaveLength(2))
+    let answer: (rows: object[]) => void = () => {}
+    list.mockReturnValueOnce(new Promise((done) => (answer = done)))
+    let done: Promise<unknown> = Promise.resolve()
+    act(() => void (done = result.current.refetchConversations()))
+    return {
+      row: (id = "c1") => result.current.conversations.find((c) => c.id === id)!,
+      first: () => result.current.conversations[0].id,
+      answer: (rows: object[]) => act(async () => (answer(rows), void (await done))),
+    }
+  }
+  const c2 = raw({ id: "c2", contactWaId: "912", ...said("two", 5) })
+  const old = raw({ ...said("old words", 1), unreadCount: 1 })
+
+  it("a new message, a pin and an edit are not undone by the older list", async () => {
+    list.mockResolvedValue([old, c2])
+    const page = await reload()
+    message({ direction: "inbound", messageType: "text" }, { ...said("new words", 9), unreadCount: 1 })
+    act(() => patchConversation("c1", { pinnedAt: at(9) }))
+    act(() => socket.send({ type: "message_updated", conversation: { ...c2, lastMessagePreview: "two, edited" }, event: {} }))
+    await page.answer([old, c2])
+    expect(page.row()).toMatchObject({ lastMessage: "new words", unreadCount: 2, pinnedAt: at(9) })
+    expect(page.row("c2").lastMessage).toBe("two, edited")
+    expect(page.first()).toBe("c1")
+  })
+
+  it("nor counted twice, or put back, when the list has it already", async () => {
+    list.mockResolvedValue([old, c2])
+    const page = await reload()
+    message({ direction: "inbound", messageType: "text" }, { ...said("new words", 9), unreadCount: 1 })
+    await page.answer([raw({ ...said("new words", 9), unreadCount: 2 }), c2])
+    expect(page.row()).toMatchObject({ lastMessage: "new words", unreadCount: 2 })
+
+    const again = await reload()
+    message({ direction: "inbound", messageType: "text" }, { ...said("newer", 11), unreadCount: 1 })
+    await again.answer([raw({ ...said("newest", 12), unreadCount: 4 }), c2])
+    expect(again.row()).toMatchObject({ lastMessage: "newest", unreadCount: 4 })
+  })
+})
+
 describe("a row in the inbox", () => {
   it("keeps this user's own unread count over the team's shared one", async () => {
     const row = await open([raw({ unreadCount: 4 })])

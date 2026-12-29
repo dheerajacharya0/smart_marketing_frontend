@@ -20,6 +20,8 @@ const STATUS_RANK: Record<string, number> = {
   sent: 1,
   delivered: 2,
   read: 3,
+  /** A voice note they listened to. */
+  played: 3,
   failed: 4,
 }
 
@@ -40,6 +42,7 @@ export function mergeStatus(
   incoming?: string | null
 ): string | undefined {
   if (!incoming) return current ?? undefined
+  if (incoming.toLowerCase() === "played") incoming = "read"
   if (!current) return incoming
   return statusRank(incoming) >= statusRank(current) ? incoming : current
 }

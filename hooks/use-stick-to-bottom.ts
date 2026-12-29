@@ -1,9 +1,29 @@
 "use client"
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 
 /** How close to the bottom, in px, still counts as "at the bottom". */
 export const STICK_THRESHOLD_PX = 80
+
+function awayStore() {
+  let now = false
+  const listeners = new Set<() => void>()
+  return {
+    set: (next: boolean) => {
+      if (next === now) return
+      now = next
+      listeners.forEach((l) => l())
+    },
+    get: () => now,
+    subscribe: (l: () => void) => {
+      listeners.add(l)
+      return () => void listeners.delete(l)
+    },
+  }
+}
+export type Away = ReturnType<typeof awayStore>
+
+export const useAway = (away: Away) => useSyncExternalStore(away.subscribe, away.get, () => false)
 
 /**
  * Keep a chat thread pinned to its newest message.
@@ -24,13 +44,15 @@ export const STICK_THRESHOLD_PX = 80
  * - `reveal()`: scroll up to an element above the view, such as the "unread
  *   messages" line, and stay there.
  * - `show()`: bring any loaded message to the middle, and stay there.
- * - `away`: the reader is up in the thread, not at the newest message.
+ * - `away`: whether the reader is up in the thread, not at the newest message.
+ *   For `useAway()` in the part that shows it, so that scrolling doesn't draw
+ *   the whole thread again.
  */
 export function useStickToBottom(resetKey: string, ready: boolean) {
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const contentRef = useRef<HTMLDivElement | null>(null)
   const stuck = useRef(true)
-  const [away, setAway] = useState(false)
+  const [away] = useState(awayStore)
   /** Distance from the bottom to restore after a prepend; null when none. */
   const restoreFromBottom = useRef<number | null>(null)
 
@@ -52,9 +74,9 @@ export function useStickToBottom(resetKey: string, ready: boolean) {
 
   const stick = useCallback(() => {
     stuck.current = true
-    setAway(false)
+    away.set(false)
     toBottom()
-  }, [toBottom])
+  }, [toBottom, away])
 
   const reveal = useCallback((target: HTMLElement) => {
     const el = scrollRef.current
@@ -91,10 +113,10 @@ export function useStickToBottom(resetKey: string, ready: boolean) {
   // A new conversation opens at its newest message.
   useLayoutEffect(() => {
     stuck.current = true
-    setAway(false)
+    away.set(false)
     restoreFromBottom.current = null
     toBottom()
-  }, [resetKey, ready, toBottom])
+  }, [resetKey, ready, toBottom, away])
 
   useEffect(() => {
     const el = scrollRef.current
@@ -103,7 +125,7 @@ export function useStickToBottom(resetKey: string, ready: boolean) {
       // A prepend in progress moves scrollTop itself; not the reader's doing.
       if (restoreFromBottom.current !== null) return
       stuck.current = el.scrollHeight - el.scrollTop - el.clientHeight <= STICK_THRESHOLD_PX
-      setAway(!stuck.current)
+      away.set(!stuck.current)
     }
     el.addEventListener("scroll", onScroll, { passive: true })
     if (typeof ResizeObserver === "undefined") {
@@ -117,7 +139,7 @@ export function useStickToBottom(resetKey: string, ready: boolean) {
       observer.disconnect()
     }
     // Re-attached per conversation: the elements are new after a loading state.
-  }, [resetKey, ready, settle])
+  }, [resetKey, ready, settle, away])
 
   return { scrollRef, contentRef, stick, reveal, show, away, keepPlaceOnPrepend, settle, settleAfterRender }
 }

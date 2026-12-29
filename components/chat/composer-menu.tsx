@@ -1,6 +1,6 @@
 "use client"
 
-import { FileText, Film, Image as ImageIcon, IndianRupee, LayoutTemplate, List, MousePointerClick, Music, Paperclip } from "lucide-react"
+import { Camera, FileText, Film, Image as ImageIcon, IndianRupee, LayoutTemplate, List, MapPin, MousePointerClick, Music, Paperclip, UserRound } from "lucide-react"
 
 import type { AttachmentType } from "@/components/chat/attachment-dialog"
 import type { InteractiveKind } from "@/components/chat/interactive-dialog"
@@ -10,11 +10,17 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 /** Everything that can be sent besides plain text, behind the paperclip. */
 export function ComposerMenu({
   onAttach,
+  onCamera,
+  onLocation,
+  onContact,
   onInteractive,
   onTemplate,
   onPayment,
 }: {
   onAttach: (type: AttachmentType) => void
+  onCamera: () => void
+  onLocation: () => void
+  onContact: () => void
   onInteractive: (kind: InteractiveKind) => void
   onTemplate: () => void
   /** Left out until the account has connected its own Razorpay. */
@@ -22,9 +28,12 @@ export function ComposerMenu({
 }) {
   const items = [
     { label: "Photo", icon: ImageIcon, run: () => onAttach("image") },
+    { label: "Camera", icon: Camera, run: onCamera },
     { label: "Video", icon: Film, run: () => onAttach("video") },
     { label: "Document", icon: FileText, run: () => onAttach("document") },
     { label: "Audio", icon: Music, run: () => onAttach("audio") },
+    { label: "Location", icon: MapPin, run: onLocation },
+    { label: "Contact", icon: UserRound, run: onContact },
     { label: "Template", icon: LayoutTemplate, run: onTemplate },
     { label: "Reply buttons", icon: MousePointerClick, run: () => onInteractive("buttons") },
     { label: "List to choose from", icon: List, run: () => onInteractive("list") },
@@ -37,7 +46,7 @@ export function ComposerMenu({
           <Paperclip className="h-5 w-5" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" side="top" className="w-60">
+      <DropdownMenuContent align="end" side="top" className="max-h-[var(--radix-dropdown-menu-content-available-height)] w-60 overflow-y-auto">
         {items.map((item) => (
           <DropdownMenuItem key={item.label} onClick={item.run} className="min-h-11 gap-3">
             <item.icon className="h-5 w-5 text-foreground-secondary" /> {item.label}

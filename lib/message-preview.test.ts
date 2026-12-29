@@ -4,7 +4,7 @@ import { readablePreview } from "./message-preview"
 describe("readablePreview", () => {
   it("says what a message is instead of showing its code", () => {
     expect(readablePreview("[image]")).toBe("Photo")
-    expect(readablePreview("[revoke]")).toBe("Message deleted")
+    expect(readablePreview("[revoke]")).toBe("This message was deleted")
     expect(readablePreview("[document] Bill.pdf")).toBe("Document: Bill.pdf")
   })
 

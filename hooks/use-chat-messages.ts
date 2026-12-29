@@ -16,6 +16,13 @@ import { queryKeys } from "@/hooks/use-queries"
 import { swallow } from "@/lib/observability"
 
 const PAGE_SIZE = 50
+
+/**
+ * Where to load older messages from: the oldest one here, itself included.
+ * WhatsApp gives whole seconds, so photos sent together share one, and a page
+ * can end between them. The ones that come again are dropped.
+ */
+const upTo = (receivedAt: string) => new Date(Date.parse(receivedAt) + 1).toISOString()
 /** The most the backend gives at once, for going back to an old message. */
 const BIG_PAGE = 200
 const MAX_BIG_PAGES = 15
@@ -48,6 +55,20 @@ export interface MessageMedia {
   caption?: string
   filename?: string
   mimeType?: string
+  /** Recorded in a chat, not a sound file somebody attached. */
+  voice?: boolean
+}
+
+export interface MessageLocation {
+  latitude: number
+  longitude: number
+  name?: string
+  address?: string
+}
+
+export interface MessageContact {
+  name: string
+  phones: string[]
 }
 
 export interface MessageInteractive {
@@ -104,8 +125,15 @@ export interface ConversationMessage {
   forwarded?: boolean
   /** By the signed-in user. */
   starred?: boolean
-  /** Text or a file that can go to another chat as it is. */
+  /** Text, a file, a place or a contact card: can go to another chat as it is. */
   forwardable?: boolean
+  location?: MessageLocation
+  contacts?: MessageContact[]
+  edited?: boolean
+  /** For everyone, by whoever sent it. Its content is gone. */
+  deleted?: boolean
+  /** Sent from this screen: the pending message whose bubble it goes on in. */
+  shownAs?: string
 }
 
 // Media details live under payload.<type> for both directions (Meta echoes the
@@ -121,10 +149,29 @@ function extractMedia(payload: any): MessageMedia | undefined {
       caption: m.caption || undefined,
       filename: m.filename || undefined,
       mimeType: m.mime_type || m.mimeType || undefined,
+      voice: (type === "audio" && m.voice) || undefined,
     }
   }
   return undefined
 }
+
+/** Numbers from Meta, text in what we send. */
+function extractLocation(payload: any): MessageLocation | undefined {
+  const { latitude, longitude, name, address } = payload?.location ?? {}
+  if (latitude == null || longitude == null || !Number.isFinite(Number(latitude)) || !Number.isFinite(Number(longitude))) return undefined
+  return { latitude: Number(latitude), longitude: Number(longitude), name: name || undefined, address: address || undefined }
+}
+
+function extractContacts(payload: any): MessageContact[] | undefined {
+  if (!Array.isArray(payload?.contacts) || !payload.contacts.length) return undefined
+  return payload.contacts.map((c: any) => ({
+    name: c?.name?.formatted_name || "Contact",
+    phones: (Array.isArray(c?.phones) ? c.phones : []).map((p: any) => p?.phone || (p?.wa_id ? `+${p.wa_id}` : "")).filter(Boolean),
+  }))
+}
+
+/** Rows stored before the backend applied a delete keep WhatsApp's own shape. */
+const isDeleted = (e: any) => e.payload?.revoked === true || e.payload?.type === "revoke"
 
 // Outbound interactive payloads: Meta request shape (interactive.type,
 // body.text, action.*) or our backend input shape (kind, bodyText, ...).
@@ -291,7 +338,7 @@ function extractOutboundContent(payload: any): string {
   const media = extractMedia(payload)
   if (media) return media.caption || media.filename || `[${media.type}]`
   if (payload?.type === "media_placeholder") return MEDIA_PLACEHOLDER_TEXT
-  return "[message]"
+  return extractOtherInbound(payload) ?? "[message]"
 }
 
 /**
@@ -312,7 +359,7 @@ function extractOutboundTemplateParams(payload: any): string[] | undefined {
   return params.map((p: any) => p.text ?? p.value ?? "")
 }
 
-/** Text or a file, which the backend can send again; see its forward. */
+/** What the backend can send again; see its forward. */
 function isForwardable(payload: any): boolean {
   if (payload?.template) return false
   const interactive = extractInteractive(payload)
@@ -321,7 +368,9 @@ function isForwardable(payload: any): boolean {
       (typeof payload?.body === "string" && payload.body) ||
       extractMenuReply(payload) ||
       (interactive && interactive.kind !== "cta_url" && payload?.interactive) ||
-      extractMedia(payload),
+      extractMedia(payload) ||
+      extractLocation(payload) ||
+      extractContacts(payload),
   )
 }
 
@@ -329,9 +378,16 @@ function mapSingleEvent(e: any): ConversationMessage {
   const inbound = e.direction === "inbound"
   // Meta's own shape names it `id`, what we send `message_id`.
   const context = e.payload?.context
+  const deleted = isDeleted(e)
   return {
     id: e.id,
-    content: inbound ? extractInboundContent(e.payload) : extractOutboundContent(e.payload),
+    content: deleted
+      ? inbound
+        ? "This message was deleted"
+        : "You deleted this message"
+      : inbound
+        ? extractInboundContent(e.payload)
+        : extractOutboundContent(e.payload),
     sender: inbound ? ("them" as const) : ("me" as const),
     timestamp: new Date(e.receivedAt),
     // A message sent from the WhatsApp Business app (coexistence echo) has
@@ -355,6 +411,10 @@ function mapSingleEvent(e: any): ConversationMessage {
     forwarded: context?.forwarded || context?.frequently_forwarded ? true : undefined,
     starred: e.starred ? true : undefined,
     forwardable: isForwardable(e.payload) ? true : undefined,
+    location: extractLocation(e.payload),
+    contacts: extractContacts(e.payload),
+    edited: e.payload?.editedAt ? true : undefined,
+    deleted: deleted ? true : undefined,
     reactionTo: e.payload?.reaction
       ? { waMessageId: e.payload.reaction.message_id ?? "", emoji: e.payload.reaction.emoji || null }
       : undefined,
@@ -379,7 +439,7 @@ export function foldReactions(messages: ConversationMessage[]): ConversationMess
   return messages
     .filter((m) => !m.reactionTo)
     .map((m) => {
-      const found = m.waMessageId ? byMessage.get(m.waMessageId) : undefined
+      const found = m.waMessageId && !m.deleted ? byMessage.get(m.waMessageId) : undefined
       const reactions = [...(found ?? [])].flatMap(([sender, emoji]) => (emoji ? [{ sender, emoji }] : []))
       return reactions.length ? { ...m, reactions } : m
     })
@@ -458,6 +518,39 @@ function mapChatRows(events: any[]): ConversationMessage[] {
     .sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime())
 }
 
+/**
+ * Loaded messages added to the ones here. Something can come in live while they
+ * load, so what is here stays, and is not taken back to how it was.
+ */
+function withLoaded(prev: ConversationMessage[], fresh: ConversationMessage[]): ConversationMessage[] {
+  const byId = new Map(prev.map((m) => [m.id, m]))
+  fresh.forEach((m) => {
+    const existing = byId.get(m.id)
+    // Deleted or edited since this was asked for.
+    if (existing?.deleted) return
+    if (existing?.edited && !m.edited) {
+      byId.set(m.id, { ...existing, status: mergeStatus(existing.status, m.status) })
+      return
+    }
+    // A socket status can be ahead of what this fetch returns, so the
+    // refetched row must not walk the bubble back down the progression.
+    byId.set(
+      m.id,
+      existing
+        ? {
+            ...m,
+            status: mergeStatus(existing.status, m.status),
+            quote: m.quote ?? existing.quote,
+            errorCode: m.errorCode ?? existing.errorCode,
+            errorTitle: m.errorTitle ?? existing.errorTitle,
+            errorDetails: m.errorDetails ?? existing.errorDetails,
+          }
+        : m
+    )
+  })
+  return Array.from(byId.values()).sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime())
+}
+
 export function useChatMessages(conversationId: string | null, accountId: string | null) {
   const [messages, setMessages] = useState<ConversationMessage[]>([])
   const messagesRef = useRef(messages)
@@ -487,14 +580,15 @@ export function useChatMessages(conversationId: string | null, accountId: string
     const list: any[] = Array.isArray(res) ? res : []
     oldestLoadedRef.current = list.length ? list[list.length - 1].receivedAt : null
     setHasMore(list.length === PAGE_SIZE)
-    setMessages(mapChatRows(list))
+    const fresh = mapChatRows(list)
+    setMessages((prev) => withLoaded(prev, fresh))
   }, [conversationId, accountId])
 
   const loadOlder = useCallback(async () => {
     if (!conversationId || !accountId || !oldestLoadedRef.current || loadingOlder) return
     setLoadingOlder(true)
     try {
-      const res: any = await getChatMessages(conversationId, accountId, oldestLoadedRef.current, PAGE_SIZE)
+      const res: any = await getChatMessages(conversationId, accountId, upTo(oldestLoadedRef.current), PAGE_SIZE)
       const events = Array.isArray(res) ? res : []
       const list = Array.isArray(events) ? events : []
       if (list.length) {
@@ -528,9 +622,9 @@ export function useChatMessages(conversationId: string | null, accountId: string
       let before = oldestLoadedRef.current
       let more = true
       for (let i = 0; i < MAX_BIG_PAGES && before && more; i++) {
-        const list: any[] = await getChatMessages(conversationId, accountId, before, BIG_PAGE)
+        const list: any[] = await getChatMessages(conversationId, accountId, upTo(before), BIG_PAGE)
         if (currentKeyRef.current !== key) return false
-        found.push(...list)
+        found.push(...list.filter((e) => !found.some((f) => f.id === e.id)))
         more = list.length === BIG_PAGE
         before = list.at(-1)?.receivedAt ?? before
         if (list.some((e) => e.id === messageId) || (before && Date.parse(before) < target)) break
@@ -577,15 +671,6 @@ export function useChatMessages(conversationId: string | null, accountId: string
     oldestLoadedRef.current = null
     firstLoad()
   }, [firstLoad])
-
-  // Refresh after a send and the like: best effort. A failure keeps the thread
-  // on screen (callers fire and forget — it was an unhandled rejection), and a
-  // success also answers an earlier failed first load.
-  const refresh = useCallback(() => {
-    loadLatest()
-      .then(() => setError(null))
-      .catch(swallow("hooks/use-chat-messages.ts"))
-  }, [loadLatest])
 
   const looking = useLooking()
   const lookingRef = useRef(looking)
@@ -643,37 +728,41 @@ export function useChatMessages(conversationId: string | null, accountId: string
     const events = Array.isArray(res) ? res : []
     const list = Array.isArray(events) ? events : []
     const fresh = mapChatRows(list)
-    setMessages((prev) => {
-      const byId = new Map(prev.map((m) => [m.id, m]))
-      fresh.forEach((m) => {
-        const existing = byId.get(m.id)
-        // A socket status can be ahead of what this fetch returns, so the
-        // refetched row must not walk the bubble back down the progression.
-        byId.set(
-          m.id,
-          existing
-            ? {
-                ...m,
-                status: mergeStatus(existing.status, m.status),
-                quote: m.quote ?? existing.quote,
-                errorCode: m.errorCode ?? existing.errorCode,
-                errorTitle: m.errorTitle ?? existing.errorTitle,
-                errorDetails: m.errorDetails ?? existing.errorDetails,
-              }
-            : m
-        )
-      })
-      return Array.from(byId.values()).sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime())
-    })
+    setMessages((prev) => withLoaded(prev, fresh))
   }, [conversationId, accountId])
+
+  // Refresh after a send and the like: best effort. A failure keeps the thread
+  // on screen (callers fire and forget — it was an unhandled rejection), and a
+  // success also answers an earlier failed first load.
+  const refresh = useCallback(() => {
+    // Added to what is here: a message can come in while this loads, and the
+    // older ones already loaded are still being read.
+    const load = oldestLoadedRef.current ? mergeLatest : loadLatest
+    load()
+      .then(() => setError(null))
+      .catch(swallow("hooks/use-chat-messages.ts"))
+  }, [loadLatest, mergeLatest])
 
   // Live updates over the WS for the currently-open thread. Other
   // conversations' events are handled by useWhatsappConversations instead.
   const handleSocketMessage = useCallback(
     (msg: ChatSocketMessage) => {
-      if (msg.type !== "message" && msg.type !== "status") return
+      if (msg.type !== "message" && msg.type !== "status" && msg.type !== "message_updated") return
       if (msg.conversation?.id !== conversationId) return
       const event = msg.event
+      if (msg.type === "message_updated") {
+        const now = mapSingleEvent(event)
+        // Its star went with it.
+        if (now.deleted && accountId) queryClient.invalidateQueries({ queryKey: queryKeys.starred(accountId) })
+        setMessages((prev) =>
+          prev.map((m) => {
+            // The event has neither the message it answers nor whose star it has.
+            if (m.id === now.id) return { ...now, status: mergeStatus(m.status, now.status), quote: m.quote, starred: !now.deleted && m.starred }
+            return m.quote?.id === now.id ? { ...m, quote: now } : m
+          }),
+        )
+        return
+      }
       if (event.direction === "status") {
         if (!event.waMessageId) return
         // The socket delivers the *status* row, and the backend mirrors the
@@ -721,7 +810,7 @@ export function useChatMessages(conversationId: string | null, accountId: string
         else readKeyRef.current = null
       }
     },
-    [conversationId, markRead, mergeLatest]
+    [conversationId, accountId, queryClient, markRead, mergeLatest]
   )
 
   // Events during a disconnect aren't replayed server-side — re-fetch on reconnect.
