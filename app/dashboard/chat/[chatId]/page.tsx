@@ -27,6 +27,9 @@ import { EmptyState } from "@/components/empty-state"
 import { LoadFailed } from "@/components/load-failed"
 import { AnsweringBar } from "@/components/chat/answering-bar"
 import { Composer } from "@/components/chat/composer"
+import { ForwardDialog } from "@/components/chat/forward-dialog"
+import { MessageInfoDialog } from "@/components/chat/message-info-dialog"
+import { MessageMenu } from "@/components/chat/message-menu"
 import { CustomerPanel } from "@/components/chat/customer-panel"
 import { TemplateDialog } from "@/components/chat/template-dialog"
 import { CallButton } from "@/components/calls/call-button"
@@ -48,6 +51,8 @@ import { useAccountRole } from "@/hooks/use-account-role"
 import { useTeamMembers } from "@/hooks/use-team-members"
 import { formatTimeLeft } from "@/lib/briefing"
 import { formatDateTimeShort, lastMessageLabel } from "@/lib/format-date"
+import { quoteText } from "@/lib/message-actions"
+import { askForMessage, useMessageAsk } from "@/lib/open-at-message"
 import { replyWindow } from "@/lib/reply-window"
 import { unreadLine, type UnreadLine } from "@/lib/unread-line"
 import { cn } from "@/lib/utils"
@@ -83,9 +88,15 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
     loadingOlder,
     hasMore,
     loadOlder,
+    loadBackTo,
+    react,
+    star,
     refetch,
   } = useChatMessages(chatId, context?.accountId ?? null)
   const loading = conversationsLoading || messagesLoading
+  const [replyTo, setReplyTo] = useState<ConversationMessage | null>(null)
+  const [forwarding, setForwarding] = useState<ConversationMessage | null>(null)
+  const [infoId, setInfoId] = useState<string | null>(null)
   const messages = useMemo(
     () => [...threadMessages, ...pendingMessages],
     [threadMessages, pendingMessages],
@@ -224,7 +235,9 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
       phoneNumberId: context.phoneNumberId,
       to: conversation.contactWaId,
       ...details,
+      ...(replyTo?.waMessageId && { replyTo: replyTo.waMessageId }),
     })
+    setReplyTo(null)
     toast.success("Media sent")
     refetch()
   }
@@ -293,6 +306,11 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
     })
   }
 
+  const shownText = (msg: ConversationMessage) => {
+    const content = renderMessageContent(msg)
+    return typeof content === "string" ? content : msg.content
+  }
+
   // Pinned to the newest message while the agent is at the bottom, including
   // while images and the composer finish loading; see useStickToBottom.
   const thread = useStickToBottom(chatId, !loading && Boolean(context))
@@ -308,13 +326,50 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingCount])
 
+  const jumped = useRef(false)
   // Someone with messages to catch up on starts at the first one.
   useEffect(() => {
-    if (!unread) return
+    // Opened at one message on purpose: stay there.
+    if (!unread || jumped.current) return
     const line = thread.contentRef.current?.querySelector<HTMLElement>("[data-unread-line]")
     if (line) thread.reveal(line)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unread])
+
+  // Opening the chat at one message: from a quote, a search or a star.
+  const [goingTo, setGoingTo] = useState<string | null>(null)
+  const [flashId, setFlashId] = useState<string | null>(null)
+  const goTo = async (target: { id: string; receivedAt: string }) => {
+    try {
+      if (await loadBackTo(target.id, target.receivedAt)) setGoingTo(target.id)
+      else toast.error("That message couldn't be found in this chat")
+    } catch (err) {
+      toast.error(getErrorMessage(err) || "Couldn't load that message")
+    }
+  }
+  const ask = useMessageAsk(chatId)
+  useEffect(() => {
+    if (!ask || loading || messagesError || !context) return
+    askForMessage(null)
+    void goTo(ask)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ask, loading, messagesError, context])
+  // Once it is on the page.
+  useEffect(() => {
+    if (!goingTo) return
+    const row = thread.contentRef.current?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(goingTo)}"]`)
+    if (!row) return
+    setGoingTo(null)
+    jumped.current = true
+    thread.show(row)
+    setFlashId(goingTo)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [goingTo, messages])
+  useEffect(() => {
+    if (!flashId) return
+    const id = setTimeout(() => setFlashId(null), 1600)
+    return () => clearTimeout(id)
+  }, [flashId])
 
   // What came in below while the reader is up in the thread.
   const newestSeen = useRef(0)
@@ -349,13 +404,15 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
     setUnread(null)
     setPendingMessages((prev) => [
       ...prev,
-      { id: pendingId, content, sender: "me", timestamp: new Date() },
+      { id: pendingId, content, sender: "me", timestamp: new Date(), quote: replyTo ?? undefined },
     ])
-    sending.current = sending.current.then(() => deliver(content, pendingId))
+    const answers = replyTo?.waMessageId ?? undefined
+    setReplyTo(null)
+    sending.current = sending.current.then(() => deliver(content, pendingId, answers))
     return true
   }
 
-  const deliver = async (content: string, pendingId: string) => {
+  const deliver = async (content: string, pendingId: string, answers?: string) => {
     if (!context || !conversation) return
     try {
       const result = await sendWhatsappMessage({
@@ -363,6 +420,7 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
         phoneNumberId: context.phoneNumberId,
         to: conversation.contactWaId,
         message: content,
+        ...(answers && { replyTo: answers }),
       })
       // `accepted` means Meta queued it — NOT delivered. Carry that status onto
       // the bubble and hold it until the delivery webhook replaces this row with
@@ -449,6 +507,8 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
     const file = e.dataTransfer.files?.[0]
     if (file) attachFile(file)
   }
+
+  const infoMessage = infoId ? messages.find((m) => m.id === infoId) : undefined
 
   const attachFile = (file: File) => {
     const check = checkMediaFile(file)
@@ -620,10 +680,21 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
             hint="Outside the 24-hour reply window only approved templates can start a conversation."
           />
         ) : (
-          messageGroups.map((group) => (
+          <MessageMenu
+            find={(id) => messages.find((m) => m.id === id)}
+            textOf={shownText}
+            canWrite={!windowClosed}
+            onReply={setReplyTo}
+            onReact={(message, emoji) => void react(message, emoji)}
+            onForward={setForwarding}
+            onStar={(message) => void star(message, !message.starred)}
+            onInfo={(message) => setInfoId(message.id)}
+          >
+          {messageGroups.map((group) => (
             <div key={group.date.toDateString()} className="relative">
               <DaySeparator date={group.date} />
-              {group.runs.map((run) =>
+              {/* One flat list: a run split by the unread line must not redraw its messages. */}
+              {group.runs.flatMap((run) =>
                 run.map((msg, i) => (
                   <React.Fragment key={msg.id}>
                     {unread?.messageId === msg.id && (
@@ -636,12 +707,20 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
                       accountId={context.accountId}
                       isFirstOfGroup={i === 0}
                       renderContent={renderMessageContent}
+                      canWrite={!windowClosed}
+                      flash={flashId === msg.id}
+                      onOpenQuote={(quoted) => {
+                        // Answered while it was still being sent, it has another id by now.
+                        const { id, timestamp } = threadMessages.find((m) => m.waMessageId === quoted.waMessageId) ?? quoted
+                        void goTo({ id, receivedAt: timestamp.toISOString() })
+                      }}
                     />
                   </React.Fragment>
                 )),
               )}
             </div>
-          ))
+          ))}
+          </MessageMenu>
         )}
         <div className="h-2" />
         </div>
@@ -687,6 +766,15 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
           accountId={context.accountId}
           conversationId={chatId}
           canSuggest={hasCustomerMessage}
+          replyingTo={
+            replyTo && {
+              id: replyTo.id,
+              name: replyTo.sender === "me" ? "You" : conversation?.name || "Customer",
+              text: quoteText(replyTo, shownText(replyTo)),
+            }
+          }
+          onCancelReply={() => setReplyTo(null)}
+          lastSentId={threadMessages.findLast((m) => m.sender === "me")?.id}
           onSend={handleSendMessage}
           onFile={attachFile}
           onAttach={setAttachmentType}
@@ -722,6 +810,18 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
           initialFile={droppedFile}
           onSend={handleSendMedia}
         />
+      )}
+      {forwarding && (
+        <ForwardDialog
+          message={forwarding}
+          conversationId={chatId}
+          accountId={context.accountId}
+          chats={conversations}
+          onClose={() => setForwarding(null)}
+        />
+      )}
+      {infoMessage && (
+        <MessageInfoDialog message={infoMessage} conversationId={chatId} accountId={context.accountId} onClose={() => setInfoId(null)} />
       )}
       {paymentOpen && (
         <PaymentRequestDialog

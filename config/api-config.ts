@@ -335,6 +335,17 @@ export const CHAT_ENDPOINTS = {
     `${API_BASE_URL}/chat/conversations/unread?accountId=${accountId}`,
   MARK_READ: (conversationId: string, accountId: string) =>
     `${API_BASE_URL}/chat/conversations/${conversationId}/read?accountId=${accountId}`,
+  REACT: (conversationId: string, messageId: string) =>
+    `${API_BASE_URL}/chat/conversations/${conversationId}/messages/${messageId}/reaction`,
+  FORWARD: (conversationId: string, messageId: string) =>
+    `${API_BASE_URL}/chat/conversations/${conversationId}/messages/${messageId}/forward`,
+  STAR: (conversationId: string, messageId: string) =>
+    `${API_BASE_URL}/chat/conversations/${conversationId}/messages/${messageId}/star`,
+  MESSAGE_INFO: (conversationId: string, messageId: string, accountId: string) =>
+    `${API_BASE_URL}/chat/conversations/${conversationId}/messages/${messageId}/info?accountId=${accountId}`,
+  /** Messages the signed-in user starred. */
+  STARRED: (accountId: string, phoneNumberId: string, conversationId?: string) =>
+    `${API_BASE_URL}/chat/starred?${new URLSearchParams({ accountId, phoneNumberId, ...(conversationId && { conversationId }) })}`,
   /** Shows the customer "typing…". */
   TYPING: (conversationId: string, accountId: string) =>
     `${API_BASE_URL}/chat/conversations/${conversationId}/typing?accountId=${accountId}`,

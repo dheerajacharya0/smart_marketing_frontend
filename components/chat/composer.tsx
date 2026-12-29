@@ -1,11 +1,12 @@
 "use client"
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
-import { SendHorizontal } from "lucide-react"
+import { SendHorizontal, X } from "lucide-react"
 import { toast } from "react-hot-toast"
 
 import { ComposerMenu } from "@/components/chat/composer-menu"
 import { EmojiPicker } from "@/components/chat/emoji-picker"
+import { Quote } from "@/components/chat/quote"
 import { ReplySuggestions } from "@/components/chat/reply-suggestions"
 import { Button } from "@/components/ui/button"
 import { isTouchDevice } from "@/hooks/use-looking"
@@ -30,6 +31,9 @@ export function Composer({
   accountId,
   conversationId,
   canSuggest,
+  replyingTo,
+  onCancelReply,
+  lastSentId,
   onSend,
   onFile,
   ...menu
@@ -38,6 +42,11 @@ export function Composer({
   conversationId: string
   /** The customer has written, so the AI has something to answer. */
   canSuggest: boolean
+  /** The message being answered, shown above the box. */
+  replyingTo?: { id: string; name: string; text: string } | null
+  onCancelReply?: () => void
+  /** The newest message from our side, whoever or whatever sent it. */
+  lastSentId?: string
   /** False when it could not be taken: the text stays in the box. */
   onSend: (text: string) => boolean
   /** A picture or file pasted into the box. */
@@ -79,6 +88,18 @@ export function Composer({
     el.setSelectionRange(el.value.length, el.value.length)
   }, [])
 
+  // Picked something to answer: go on typing.
+  const replyingId = replyingTo?.id
+  useEffect(() => {
+    if (replyingId) box.current?.focus({ preventScroll: true })
+  }, [replyingId])
+
+  // Any message of ours, the AI's too, ends "typing…" on their phone: the next
+  // key says it again.
+  useEffect(() => {
+    typingSaidAt.current = 0
+  }, [lastSentId])
+
   const latest = useRef(text)
   latest.current = text
   // Only what changed here since the last save. Leaving must not write an old
@@ -118,7 +139,6 @@ export function Composer({
     setText("")
     latest.current = ""
     keepDraft()
-    // The message itself ends "typing…" on their phone.
     typingSaidAt.current = 0
   }
 
@@ -153,6 +173,14 @@ export function Composer({
           />
         </div>
       )}
+      {replyingTo && (
+        <div className="flex items-center gap-1 rounded-xl bg-card p-1.5 shadow-xs" role="group" aria-label={`Replying to ${replyingTo.name}`}>
+          <Quote name={replyingTo.name} text={replyingTo.text} lines={1} className="flex-1" />
+          <Button type="button" variant="ghost" size="icon" aria-label="Cancel reply" onClick={onCancelReply} className="h-11 w-11 shrink-0 rounded-full">
+            <X className="h-5 w-5" />
+          </Button>
+        </div>
+      )}
       <div className="flex items-end gap-2">
         <div className="flex min-w-0 flex-1 items-end rounded-3xl bg-card px-1 shadow-xs">
           {/* A phone's keyboard has its own emoji key. */}
@@ -178,6 +206,7 @@ export function Composer({
               // word is being composed (Hindi, Japanese) it picks the word;
               // Safari only says so with key code 229.
               const composing = e.nativeEvent.isComposing || e.keyCode === 229
+              if (e.key === "Escape" && !composing && replyingTo) onCancelReply?.()
               if (e.key !== "Enter" || e.shiftKey || composing || isTouchDevice()) return
               e.preventDefault()
               send()

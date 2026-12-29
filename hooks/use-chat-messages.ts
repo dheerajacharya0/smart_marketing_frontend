@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { getChatMessages, markChatConversationRead } from "@/services/api"
+import { getChatMessages, markChatConversationRead, reactToMessage, starMessage } from "@/services/api"
 import {
   publishConversationUpdate,
   setOpenConversation,
 } from "@/hooks/use-whatsapp-conversations"
 import { getErrorMessage } from "@/lib/errors"
-import { failureFromPayload, mergeStatus } from "@/lib/message-status"
+import { failureFromPayload, isTerminalFailure, mergeStatus } from "@/lib/message-status"
 import { toast } from "react-hot-toast"
 import { useChatSocket, type ChatSocketMessage } from "@/hooks/use-chat-socket"
 import { useLooking } from "@/hooks/use-looking"
@@ -16,6 +16,9 @@ import { queryKeys } from "@/hooks/use-queries"
 import { swallow } from "@/lib/observability"
 
 const PAGE_SIZE = 50
+/** The most the backend gives at once, for going back to an old message. */
+const BIG_PAGE = 200
+const MAX_BIG_PAGES = 15
 
 /**
  * Marking a thread read is a write whose only visible effect is a badge
@@ -93,6 +96,16 @@ export interface ConversationMessage {
   reactionTo?: { waMessageId: string; emoji: string | null }
   // Sent by the AI auto-reply outside business hours, not by a person.
   sentByAi?: boolean
+  /** The WhatsApp id of the message this one answers. */
+  replyTo?: string
+  /** That message, when it is in this chat. */
+  quote?: ConversationMessage
+  /** The customer passed this on from another chat. */
+  forwarded?: boolean
+  /** By the signed-in user. */
+  starred?: boolean
+  /** Text or a file that can go to another chat as it is. */
+  forwardable?: boolean
 }
 
 // Media details live under payload.<type> for both directions (Meta echoes the
@@ -299,8 +312,23 @@ function extractOutboundTemplateParams(payload: any): string[] | undefined {
   return params.map((p: any) => p.text ?? p.value ?? "")
 }
 
+/** Text or a file, which the backend can send again; see its forward. */
+function isForwardable(payload: any): boolean {
+  if (payload?.template) return false
+  const interactive = extractInteractive(payload)
+  return Boolean(
+    payload?.text?.body ||
+      (typeof payload?.body === "string" && payload.body) ||
+      extractMenuReply(payload) ||
+      (interactive && interactive.kind !== "cta_url" && payload?.interactive) ||
+      extractMedia(payload),
+  )
+}
+
 function mapSingleEvent(e: any): ConversationMessage {
   const inbound = e.direction === "inbound"
+  // Meta's own shape names it `id`, what we send `message_id`.
+  const context = e.payload?.context
   return {
     id: e.id,
     content: inbound ? extractInboundContent(e.payload) : extractOutboundContent(e.payload),
@@ -322,6 +350,11 @@ function mapSingleEvent(e: any): ConversationMessage {
     interactive: !inbound ? extractInteractive(e.payload) : undefined,
     isMenuReply: inbound ? !!extractMenuReply(e.payload) : undefined,
     sentByAi: !inbound && e.source === "ai" ? true : undefined,
+    replyTo: context?.id || context?.message_id || undefined,
+    quote: e.quoted ? mapSingleEvent(e.quoted) : undefined,
+    forwarded: context?.forwarded || context?.frequently_forwarded ? true : undefined,
+    starred: e.starred ? true : undefined,
+    forwardable: isForwardable(e.payload) ? true : undefined,
     reactionTo: e.payload?.reaction
       ? { waMessageId: e.payload.reaction.message_id ?? "", emoji: e.payload.reaction.emoji || null }
       : undefined,
@@ -336,12 +369,13 @@ function mapSingleEvent(e: any): ConversationMessage {
  */
 export function foldReactions(messages: ConversationMessage[]): ConversationMessage[] {
   const byMessage = new Map<string, Map<"me" | "them", string | null>>()
-  for (const { reactionTo, sender } of messages) {
-    if (!reactionTo) continue
+  for (const { reactionTo, sender, status } of messages) {
+    // One of ours that WhatsApp refused never reached the message.
+    if (!reactionTo || isTerminalFailure(status)) continue
     const reactions = byMessage.get(reactionTo.waMessageId) ?? new Map()
     byMessage.set(reactionTo.waMessageId, reactions.set(sender, reactionTo.emoji))
   }
-  if (byMessage.size === 0) return messages
+  if (!messages.some((m) => m.reactionTo)) return messages
   return messages
     .filter((m) => !m.reactionTo)
     .map((m) => {
@@ -349,6 +383,13 @@ export function foldReactions(messages: ConversationMessage[]): ConversationMess
       const reactions = [...(found ?? [])].flatMap(([sender, emoji]) => (emoji ? [{ sender, emoji }] : []))
       return reactions.length ? { ...m, reactions } : m
     })
+}
+
+/** Finds the message each reply answers among the loaded ones, when the row came without it. */
+function withQuotes(messages: ConversationMessage[]): ConversationMessage[] {
+  if (!messages.some((m) => m.replyTo && !m.quote)) return messages
+  const byId = new Map(messages.map((m) => [m.waMessageId, m]))
+  return messages.map((m) => (m.replyTo && !m.quote ? { ...m, quote: byId.get(m.replyTo) } : m))
 }
 
 // What the status rows for one outbound message add up to. Meta redelivers
@@ -419,6 +460,8 @@ function mapChatRows(events: any[]): ConversationMessage[] {
 
 export function useChatMessages(conversationId: string | null, accountId: string | null) {
   const [messages, setMessages] = useState<ConversationMessage[]>([])
+  const messagesRef = useRef(messages)
+  messagesRef.current = messages
   const [loading, setLoading] = useState(true)
   const [loadingOlder, setLoadingOlder] = useState(false)
   const [hasMore, setHasMore] = useState(true)
@@ -470,6 +513,40 @@ export function useChatMessages(conversationId: string | null, accountId: string
       setLoadingOlder(false)
     }
   }, [conversationId, accountId, loadingOlder])
+
+  /**
+   * Loads back to an older message, for opening the chat at it. False when it
+   * isn't there, or is too far back to load.
+   */
+  const loadBackTo = useCallback(
+    async (messageId: string, receivedAt: string) => {
+      if (messagesRef.current.some((m) => m.id === messageId)) return true
+      if (!conversationId || !accountId) return false
+      const key = `${conversationId}:${accountId}`
+      const target = Date.parse(receivedAt)
+      const found: any[] = []
+      let before = oldestLoadedRef.current
+      let more = true
+      for (let i = 0; i < MAX_BIG_PAGES && before && more; i++) {
+        const list: any[] = await getChatMessages(conversationId, accountId, before, BIG_PAGE)
+        if (currentKeyRef.current !== key) return false
+        found.push(...list)
+        more = list.length === BIG_PAGE
+        before = list.at(-1)?.receivedAt ?? before
+        if (list.some((e) => e.id === messageId) || (before && Date.parse(before) < target)) break
+      }
+      if (found.length) {
+        oldestLoadedRef.current = before
+        setHasMore(more)
+        setMessages((prev) => {
+          const seen = new Set(prev.map((m) => m.id))
+          return [...mapChatRows(found).filter((m) => !seen.has(m.id)), ...prev]
+        })
+      }
+      return found.some((e) => e.id === messageId)
+    },
+    [conversationId, accountId],
+  )
 
   // The thread's first load: the only one whose failure takes over the view.
   const latestFirstLoad = useRef(0)
@@ -578,6 +655,7 @@ export function useChatMessages(conversationId: string | null, accountId: string
             ? {
                 ...m,
                 status: mergeStatus(existing.status, m.status),
+                quote: m.quote ?? existing.quote,
                 errorCode: m.errorCode ?? existing.errorCode,
                 errorTitle: m.errorTitle ?? existing.errorTitle,
                 errorDetails: m.errorDetails ?? existing.errorDetails,
@@ -603,6 +681,13 @@ export function useChatMessages(conversationId: string | null, accountId: string
         // errorCode/Title/Details are null here and Meta's `errors[]` inside
         // the payload is the only copy of the reason we get in realtime.
         const failure = failureFromPayload(event.payload)
+        // Its emoji goes away with no bubble to say why.
+        if (
+          isTerminalFailure(event.status) &&
+          messagesRef.current.some((m) => m.waMessageId === event.waMessageId && m.reactionTo)
+        ) {
+          toast.error("WhatsApp didn't take the reaction")
+        }
         setMessages((prev) =>
           prev.map((m) =>
             m.waMessageId === event.waMessageId
@@ -624,6 +709,11 @@ export function useChatMessages(conversationId: string | null, accountId: string
         if (prev.some((m) => m.id === event.id)) return prev
         return [...prev, mapSingleEvent(event)].sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime())
       })
+      // It answers something older than what is loaded; the backend adds that.
+      const answers = mapSingleEvent(event).replyTo
+      if (answers && !messagesRef.current.some((m) => m.waMessageId === answers)) {
+        mergeLatest().catch(swallow("hooks/use-chat-messages.ts"))
+      }
       if (event.direction === "inbound") {
         // A message arriving on the thread you're looking at is already read, so
         // advance the cursor rather than letting the badge tick up and back down.
@@ -631,7 +721,7 @@ export function useChatMessages(conversationId: string | null, accountId: string
         else readKeyRef.current = null
       }
     },
-    [conversationId, markRead]
+    [conversationId, markRead, mergeLatest]
   )
 
   // Events during a disconnect aren't replayed server-side — re-fetch on reconnect.
@@ -655,6 +745,49 @@ export function useChatMessages(conversationId: string | null, accountId: string
 
   useChatSocket(accountId, handleSocketMessage, handleReconnect)
 
-  const folded = useMemo(() => foldReactions(messages), [messages])
-  return { messages: folded, readBefore, loading, error, retry: firstLoad, loadingOlder, hasMore, loadOlder, refetch: refresh }
+  /** Shows at once; goes back to how it was, with the reason, when it fails. */
+  const react = useCallback(
+    async (message: ConversationMessage, emoji: string) => {
+      if (!conversationId || !accountId || !message.waMessageId) return
+      const key = `${conversationId}:${accountId}`
+      const row: ConversationMessage = {
+        id: `pending-reaction-${message.id}-${Date.now()}`,
+        content: "",
+        sender: "me",
+        timestamp: new Date(),
+        reactionTo: { waMessageId: message.waMessageId, emoji: emoji || null },
+      }
+      setMessages((prev) => [...prev, row])
+      try {
+        await reactToMessage(conversationId, message.id, accountId, emoji)
+        // The stored row takes over from the one drawn here.
+        await mergeLatest().catch(swallow("hooks/use-chat-messages.ts"))
+      } catch (err) {
+        toast.error(getErrorMessage(err) || "Couldn't send the reaction")
+      }
+      if (currentKeyRef.current === key) setMessages((prev) => prev.filter((m) => m.id !== row.id))
+    },
+    [conversationId, accountId, mergeLatest],
+  )
+
+  const star = useCallback(
+    async (message: ConversationMessage, starred: boolean) => {
+      if (!conversationId || !accountId) return
+      const mark = (on: boolean) =>
+        setMessages((prev) => prev.map((m) => (m.id === message.id ? { ...m, starred: on || undefined } : m)))
+      mark(starred)
+      try {
+        await starMessage(conversationId, message.id, accountId, starred)
+        mark(starred)
+        queryClient.invalidateQueries({ queryKey: queryKeys.starred(accountId) })
+      } catch (err) {
+        mark(!starred)
+        toast.error(getErrorMessage(err) || "Couldn't save the star")
+      }
+    },
+    [conversationId, accountId, queryClient],
+  )
+
+  const folded = useMemo(() => withQuotes(foldReactions(messages)), [messages])
+  return { messages: folded, readBefore, loading, error, retry: firstLoad, loadingOlder, hasMore, loadOlder, loadBackTo, react, star, refetch: refresh }
 }

@@ -28,6 +28,7 @@ import {
   getMetaPaymentStatus,
   getWabaHealth,
   getUnreadTotal,
+  listStarredMessages,
   searchChatMessages,
   listAlerts,
   listSupportTickets,
@@ -101,6 +102,7 @@ export const queryKeys = {
   unreadTotal: (accountId: string) => ["unread-total", accountId] as const,
   messageSearch: (accountId: string, phoneNumberId: string, text: string) =>
     ["message-search", accountId, phoneNumberId, text] as const,
+  starred: (accountId: string) => ["starred-messages", accountId] as const,
   phoneNumbers: (accountId: string) => ["phone-numbers", accountId] as const,
   partnerAccessStatus: (accountId: string) => ["partner-access-status", accountId] as const,
   templates: (accountId: string, wabaId: string) => ["templates", accountId, wabaId] as const,
@@ -1138,6 +1140,15 @@ export function useConversationAiTags(accountId: string | null | undefined, conv
 }
 
 /** Messages on this number containing the text. Idle under two letters, like the server. */
+/** The signed-in user's stars, in one chat or in all of a number's. */
+export function useStarredMessages(accountId: string | undefined, phoneNumberId: string | undefined, conversationId?: string, enabled = true) {
+  return useQuery({
+    queryKey: [...queryKeys.starred(accountId ?? ""), phoneNumberId ?? "", conversationId ?? ""],
+    queryFn: () => listStarredMessages(accountId as string, phoneNumberId as string, conversationId),
+    enabled: enabled && Boolean(accountId && phoneNumberId),
+  })
+}
+
 export function useMessageSearch(accountId: string | undefined, phoneNumberId: string | undefined, text: string) {
   return useQuery({
     queryKey: queryKeys.messageSearch(accountId ?? "", phoneNumberId ?? "", text),

@@ -1,10 +1,11 @@
 "use client"
 
 import { useEffect, useState, type ReactNode } from "react"
-import { MousePointerClick, AlertTriangle, Sparkles } from "lucide-react"
+import { AlertTriangle, ChevronDown, CornerUpLeft, Forward, MousePointerClick, Sparkles, Star } from "lucide-react"
 import { Tick, tickStateOf, statusLabelOf } from "@/components/status-pill"
 import { MediaBubble } from "@/components/chat/media-bubble"
 import { InteractiveBubble } from "@/components/chat/interactive-bubble"
+import { Quote } from "@/components/chat/quote"
 import { LinkedText } from "@/components/linked-text"
 import type { ConversationMessage } from "@/hooks/use-chat-messages"
 import {
@@ -15,6 +16,7 @@ import {
   QUEUED_STALE_MS,
   type MessageFailure,
 } from "@/lib/message-status"
+import { canReply, quoteText } from "@/lib/message-actions"
 import { cn } from "@/lib/utils"
 
 /**
@@ -33,6 +35,8 @@ function formatTime(date: Date) {
   return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
 }
 
+const textOf = (content: ReactNode) => (typeof content === "string" ? content : "")
+
 interface MessageBubbleProps {
   message: ConversationMessage
   /** Who reacted, for a screen reader. */
@@ -41,6 +45,11 @@ interface MessageBubbleProps {
   isFirstOfGroup: boolean
   /** Resolves template placeholders — the raw row only carries the parameters. */
   renderContent: (message: ConversationMessage) => ReactNode
+  /** The 24 hours are open, so it can be swiped to reply. */
+  canWrite: boolean
+  /** Just jumped to: it lights up for a moment. */
+  flash: boolean
+  onOpenQuote: (quoted: ConversationMessage) => void
 }
 
 export function MessageBubble({
@@ -49,6 +58,9 @@ export function MessageBubble({
   accountId,
   isFirstOfGroup,
   renderContent,
+  canWrite,
+  flash,
+  onOpenQuote,
 }: MessageBubbleProps) {
   const isOut = message.sender === "me"
   const hasFailed = isOut && isTerminalFailure(message.status)
@@ -67,6 +79,7 @@ export function MessageBubble({
         isText ? "relative -bottom-1 float-right ml-2.5 mt-1" : "mt-1",
       )}
     >
+      {message.starred && <Star role="img" aria-label="Starred" className="h-3 w-3 fill-current" />}
       <span className="tabular-nums">{formatTime(message.timestamp)}</span>
       {isOut && <DeliveryState message={message} />}
     </span>
@@ -74,13 +87,17 @@ export function MessageBubble({
 
   return (
     <div
+      data-message-id={message.id}
+      data-can-reply={canWrite && canReply(message) ? "" : undefined}
       className={cn(
-        "flex",
+        "chat-message group/message relative flex",
+        flash && "chat-message-flash",
         isOut ? "justify-end" : "justify-start",
         // Tight inside a group, roomier between groups.
         isFirstOfGroup ? "mt-3" : "mt-0.5",
       )}
     >
+      <CornerUpLeft aria-hidden className="chat-swipe-icon absolute left-1 top-1/2 h-5 w-5 text-foreground-secondary" />
       <div
         className={cn(
           "chat-bubble signal-fade",
@@ -92,6 +109,32 @@ export function MessageBubble({
           message.reactions && "mb-6",
         )}
       >
+        {/* A right-click for a mouse that doesn't think of one, and for the keyboard. */}
+        <button
+          type="button"
+          aria-label="Message options"
+          aria-haspopup="menu"
+          onClick={(e) => {
+            const at = e.currentTarget.getBoundingClientRect()
+            e.currentTarget.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: at.left, clientY: at.bottom }))
+          }}
+          className={cn(
+            "focus-ring absolute right-0.5 top-0.5 z-[1] hidden h-6 w-7 items-center justify-center rounded-md bg-card/90 text-foreground-secondary opacity-0 shadow-xs transition-opacity",
+            "focus-visible:opacity-100 group-hover/message:opacity-100 [@media(hover:hover)]:flex",
+          )}
+        >
+          <ChevronDown className="h-4 w-4" aria-hidden />
+        </button>
+        {message.forwarded && (
+          <p className="mb-0.5 flex items-center gap-1 text-xs italic text-foreground-secondary">
+            <Forward className="h-3 w-3" aria-hidden /> Forwarded
+          </p>
+        )}
+        {message.quote && (
+          <button type="button" onClick={() => onOpenQuote(message.quote!)} className="focus-ring mb-1 block w-full rounded-md">
+            <Quote name={message.quote.sender === "me" ? "You" : contactName} text={quoteText(message.quote, textOf(renderContent(message.quote)))} />
+          </button>
+        )}
         {message.media ? (
           <MediaBubble
             media={message.media}

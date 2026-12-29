@@ -23,6 +23,7 @@ export const STICK_THRESHOLD_PX = 80
  *   added above leave the reader where they were instead of jumping.
  * - `reveal()`: scroll up to an element above the view, such as the "unread
  *   messages" line, and stay there.
+ * - `show()`: bring any loaded message to the middle, and stay there.
  * - `away`: the reader is up in the thread, not at the newest message.
  */
 export function useStickToBottom(resetKey: string, ready: boolean) {
@@ -63,6 +64,17 @@ export function useStickToBottom(resetKey: string, ready: boolean) {
     if (hidden <= 0) return
     stuck.current = false
     el.scrollTop -= hidden
+  }, [])
+
+  const show = useCallback((target: HTMLElement) => {
+    const el = scrollRef.current
+    if (!el) return
+    stuck.current = false
+    restoreFromBottom.current = null
+    const box = target.getBoundingClientRect()
+    const view = el.getBoundingClientRect()
+    // A message taller than the view shows from its start.
+    el.scrollTop += box.top - view.top - Math.max(56, (view.height - box.height) / 2)
   }, [])
 
   /** settle() once the next render has been painted. */
@@ -107,5 +119,5 @@ export function useStickToBottom(resetKey: string, ready: boolean) {
     // Re-attached per conversation: the elements are new after a loading state.
   }, [resetKey, ready, settle])
 
-  return { scrollRef, contentRef, stick, reveal, away, keepPlaceOnPrepend, settle, settleAfterRender }
+  return { scrollRef, contentRef, stick, reveal, show, away, keepPlaceOnPrepend, settle, settleAfterRender }
 }
