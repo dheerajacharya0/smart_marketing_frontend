@@ -1,9 +1,10 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { getErrorMessage, getFieldError } from "@/lib/errors"
 import { PhoneNumberInput } from "@/components/phone-number-input"
 import { checkRecipient } from "@/lib/phone-number"
+import { takeNewChatNumber } from "@/lib/new-chat-number"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
@@ -45,6 +46,12 @@ export default function NewChatPage() {
   const [inputs, setInputs] = useState<TemplateInputValues>(EMPTY_TEMPLATE_INPUTS)
   const [headerMedia, setHeaderMedia] = useState<TemplateHeaderMedia | undefined>(undefined)
   const [isSending, setIsSending] = useState(false)
+
+  // From "Message" on a contact card.
+  useEffect(() => {
+    const waId = takeNewChatNumber()
+    if (waId) setPhoneNumber(waId)
+  }, [])
 
   const { context, refetchConversations } = useWhatsappConversations()
 

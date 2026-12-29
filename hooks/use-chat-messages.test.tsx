@@ -78,6 +78,33 @@ describe("older messages", () => {
   })
 })
 
+describe("two loads of older messages at once", () => {
+  it.each(["short one last", "long one last"])("go on from the further one: %s", async (order) => {
+    stored = Array.from({ length: 900 }, (_, i) => text(i + 1))
+    const chat = await open()
+    const answers: (() => void)[] = []
+    const answer = api.getChatMessages.getMockImplementation()!
+    const later = (...args: unknown[]) => new Promise((done) => answers.push(() => done(answer(...args))))
+    api.getChatMessages.mockImplementationOnce(later).mockImplementationOnce(later)
+    let loads: Promise<unknown>[] = []
+    act(() => void (loads = [chat.now().loadOlder(), chat.now().loadBackTo("e600", at(600))]))
+    expect(answers).toHaveLength(2)
+    await act(async () => {
+      for (const i of order === "short one last" ? [1, 0] : [0, 1]) {
+        answers[i]()
+        await loads[i]
+      }
+    })
+    const ids = () => chat.now().messages.map((m) => Number(m.id.slice(1)))
+    const oldest = ids()[0]
+    expect(oldest).toBeLessThanOrEqual(600)
+    expect(ids()).toEqual(Array.from({ length: 901 - oldest }, (_, i) => oldest + i))
+    // The next page is new, not one that is here already.
+    await act(() => chat.now().loadOlder())
+    expect(ids()[0]).toBeLessThan(oldest - 40)
+  })
+})
+
 describe("while the chat opens", () => {
   it("keeps a message that comes in before the first page does", async () => {
     let answer = () => {}

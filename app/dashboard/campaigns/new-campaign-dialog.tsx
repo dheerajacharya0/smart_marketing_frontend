@@ -658,7 +658,7 @@ export function NewCampaignDialog({
           : "All contacts"
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={(now) => !isCreating && handleOpenChange(now)}>
       <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{DIALOG_TITLE[prefill?.kind ?? "new"]}</DialogTitle>

@@ -1,7 +1,8 @@
 "use client"
 
-import React, { useState, useRef, useEffect, useMemo } from "react"
+import React, { useCallback, useState, useRef, useEffect, useMemo } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { getErrorMessage } from "@/lib/errors"
 import { Button } from "@/components/ui/button"
 import { ArrowLeft, Bot, FileUp, LayoutTemplate, Loader2, MessagesSquare, PlugZap, X } from "lucide-react"
@@ -23,23 +24,36 @@ import {
   type InteractiveInput,
 } from "@/services/api"
 import { fitPhoto } from "@/lib/shrink-photo"
-import { checkMediaFile, supportedMediaSummary } from "@/lib/media-upload"
+import { checkMediaFile, MAX_FILES, supportedMediaSummary } from "@/lib/media-upload"
 import { useQueryClient } from "@tanstack/react-query"
 import { useAiAutoReply, useContactTags, useRazorpayConnection, useSessionWindow, queryKeys } from "@/hooks/use-queries"
-import { AttachmentDialog, type AttachmentType } from "@/components/chat/attachment-dialog"
-import { InteractiveDialog, type InteractiveKind } from "@/components/chat/interactive-dialog"
+import type { PickedFile } from "@/components/chat/attachment-dialog"
+import {
+  AttachmentDialog,
+  BlockDialog,
+  ContactCardDialog,
+  CustomerPanel,
+  InteractiveDialog,
+  loadTheRest,
+  LocationDialog,
+  PaymentRequestDialog,
+  SharedMedia,
+} from "@/components/chat/opened-later"
+import { ChatMenu } from "@/components/chat/chat-menu"
+import { ChatSearch } from "@/components/chat/chat-search"
+import type { InteractiveKind } from "@/components/chat/interactive-dialog"
 import { DaySeparator, groupMessages, MessageBubble, UnreadDivider } from "@/components/chat/message-bubble"
 import { ChatAvatar } from "@/components/chat/chat-row"
 import { EmptyState } from "@/components/empty-state"
 import { LoadFailed } from "@/components/load-failed"
 import { AnsweringBar } from "@/components/chat/answering-bar"
 import { Composer } from "@/components/chat/composer"
-import { ContactCardDialog, type CardToSend } from "@/components/chat/contact-card-dialog"
+import type { CardToSend } from "@/components/chat/contact-card-dialog"
 import { ForwardDialog } from "@/components/chat/forward-dialog"
-import { LocationDialog, type PlaceToSend } from "@/components/chat/location-dialog"
+import type { PlaceToSend } from "@/components/chat/location-dialog"
 import { MessageInfoDialog } from "@/components/chat/message-info-dialog"
 import { MessageMenu } from "@/components/chat/message-menu"
-import { CustomerPanel } from "@/components/chat/customer-panel"
+import type { ContactAction } from "@/components/chat/place-bubble"
 import { ToNewest } from "@/components/chat/to-newest"
 import { TemplateDialog } from "@/components/chat/template-dialog"
 import { CallButton } from "@/components/calls/call-button"
@@ -48,15 +62,17 @@ import { NoApprovedTemplates } from "@/components/no-approved-templates"
 import { toast } from "react-hot-toast"
 import { handleFacebookError } from "@/services/facebook-error-handler"
 import { publishConversationUpdate, useWhatsappConversations } from "@/hooks/use-whatsapp-conversations"
-import { useChatMessages, type ConversationMessage } from "@/hooks/use-chat-messages"
+import { useChatMessages, type ConversationMessage, type MessageContact } from "@/hooks/use-chat-messages"
+import { useLatestCallback } from "@/hooks/use-latest-callback"
 import { useFlowHandoffs } from "@/hooks/use-flow-handoffs"
 import { AiPausedBanner } from "@/components/chat/ai-paused-banner"
 import { AI_HANDOFF_PAUSE_MS, aiPausedUntil, handoffSummaryFor } from "@/lib/ai-auto-reply"
-import { PaymentRequestDialog, type PaymentRequestInput } from "@/components/chat/payment-request-dialog"
+import type { PaymentRequestInput } from "@/components/chat/payment-request-dialog"
 import { ChatThreadSkeleton } from "@/components/chat/chat-thread-skeleton"
 import { useStickToBottom } from "@/hooks/use-stick-to-bottom"
 import { showsPaymentLinks } from "@/lib/payment-links"
-import { createPaymentLink } from "@/services/api"
+import { startChatWith } from "@/lib/new-chat-number"
+import { createContact, createPaymentLink } from "@/services/api"
 import { useAccountRole } from "@/hooks/use-account-role"
 import { useTeamMembers } from "@/hooks/use-team-members"
 import { formatTimeLeft } from "@/lib/briefing"
@@ -90,7 +106,17 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
     retry: retryConversations,
   } = useWhatsappConversations()
   const conversation = conversations.find((c) => c.id === chatId)
-  const [showCustomer, setShowCustomer] = useState(false)
+  /** Beside the chat: who this is, or what was shared with them. */
+  const [panel, setPanel] = useState<"customer" | "shared" | null>(null)
+  /** Back from what was shared goes to where it was opened. */
+  const sharedFrom = useRef<"customer" | null>(null)
+  const openShared = (from: "customer" | null) => {
+    sharedFrom.current = from
+    setPanel("shared")
+  }
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [blockOpen, setBlockOpen] = useState(false)
+  const router = useRouter()
 
   // Every label in the account feeds the label autocomplete.
   const { data: accountLabels } = useContactTags(context?.accountId)
@@ -106,6 +132,7 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
     error: messagesError,
     retry: retryMessages,
     loadingOlder,
+    olderFailed,
     hasMore,
     loadOlder,
     loadBackTo,
@@ -114,6 +141,11 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
     refetch,
   } = useChatMessages(chatId, context?.accountId ?? null)
   const loading = conversationsLoading || messagesLoading
+  useEffect(() => {
+    if (loading) return
+    const id = setTimeout(loadTheRest, 1500)
+    return () => clearTimeout(id)
+  }, [loading])
   const [replyingTo, setReplyTo] = useState<ConversationMessage | null>(null)
   const [forwardId, setForwardId] = useState<string | null>(null)
   const [infoId, setInfoId] = useState<string | null>(null)
@@ -146,11 +178,19 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
   const approvedTemplates = useMemo(() => templates.filter((t) => t.status === "APPROVED"), [templates])
   const [templateOpen, setTemplateOpen] = useState(false)
 
-  const [attachmentType, setAttachmentType] = useState<AttachmentType | null>(null)
-  // A file dropped onto the thread. Opens the attachment dialog pre-filled
-  // rather than sending straight away — a caption or the wrong file dropped by
+  const [linkOpen, setLinkOpen] = useState(false)
+  // Files picked, pasted or dropped onto the thread. Looked over in a dialog
+  // rather than sent straight away — a caption or the wrong file dropped by
   // accident both need a confirmation step.
-  const [droppedFile, setDroppedFile] = useState<File | null>(null)
+  const [picked, setPicked] = useState<PickedFile[]>([])
+  /** How many are being made ready. */
+  const [preparing, setPreparing] = useState(0)
+  const fitting = useRef<Promise<void>>(Promise.resolve())
+  /** Picked and not yet sent or taken out, ready or not. */
+  const held = useRef(0)
+  /** Changes when the dialog closes: what is still being made ready is dropped. */
+  const pickRound = useRef(0)
+  const pickCount = useRef(0)
   const [isDraggingFile, setIsDraggingFile] = useState(false)
   const [interactiveKind, setInteractiveKind] = useState<InteractiveKind | null>(null)
   const [paymentOpen, setPaymentOpen] = useState(false)
@@ -249,25 +289,10 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
 
   // Dialog onSend handlers throw on failure so the dialog shows the API
   // message inline (400s are validation errors worth reading).
-  const handleSendMedia = async (details: {
-    type: WhatsappMediaType
-    link?: string
-    mediaId?: string
-    caption?: string
-    filename?: string
-  }) => {
-    if (!context || !conversation) throw new Error("No conversation selected")
-    await sendWhatsappMedia({
-      accountId: context.accountId,
-      phoneNumberId: context.phoneNumberId,
-      to: conversation.contactWaId,
-      ...details,
-      ...(replyTo?.waMessageId && { replyTo: replyTo.waMessageId }),
-    })
-    setReplyTo(null)
-    toast.success("Media sent")
-    refetch()
-  }
+  const handleSendMedia = (
+    details: { type: WhatsappMediaType; link?: string; mediaId?: string; caption?: string; filename?: string },
+    first: boolean,
+  ) => sendOther(({ replyTo: answers, ...to }) => sendWhatsappMedia({ ...to, ...details, ...(first && answers && { replyTo: answers }) }))
 
   /** Sends one of the other kinds, answering the picked message if there is one. */
   const sendOther = async (
@@ -355,7 +380,7 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
   // Outbound template events only carry the template name + raw parameters,
   // not the resolved text — look up the fetched template definition and
   // substitute {{n}} placeholders with the values actually sent.
-  const renderMessageContent = (msg: ConversationMessage) => {
+  const renderMessageContent = useCallback((msg: ConversationMessage) => {
     if (!msg.templateName) return msg.content
     const template = templates.find(
       (t) => t.name === msg.templateName && (!msg.templateLanguage || t.language === msg.templateLanguage)
@@ -371,7 +396,7 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
       const index = tokens.indexOf(tok)
       return index >= 0 && msg.templateParams?.[index] !== undefined ? msg.templateParams[index] : match
     })
-  }
+  }, [templates])
 
   const shownText = (msg: ConversationMessage) => {
     const content = renderMessageContent(msg)
@@ -380,7 +405,10 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
 
   // Pinned to the newest message while the agent is at the bottom, including
   // while images and the composer finish loading; see useStickToBottom.
-  const thread = useStickToBottom(chatId, !loading && Boolean(context))
+  const thread = useStickToBottom(chatId, !loading && Boolean(context), messages[0]?.id, () => {
+    if (!hasMore || loadingOlder || olderFailed || messages.length === 0) return null
+    return loadOlder()
+  })
   // The agent's own send (its optimistic bubble) always brings the thread
   // back down. Anything else arriving, from the customer or sent by
   // automation, AI auto-reply or the Business app, does not pull them away
@@ -406,14 +434,26 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
   // Opening the chat at one message: from a quote, a search or a star.
   const [goingTo, setGoingTo] = useState<string | null>(null)
   const [flashId, setFlashId] = useState<string | null>(null)
+  const lastAsked = useRef<string | null>(null)
   const goTo = async (target: { id: string; receivedAt: string }) => {
+    lastAsked.current = target.id
     try {
-      if (await loadBackTo(target.id, target.receivedAt)) setGoingTo(target.id)
+      const load = loadBackTo(target.id, target.receivedAt)
+      thread.untilLoaded(load)
+      const found = await load
+      // Another was asked for while this one loaded.
+      if (lastAsked.current !== target.id) return
+      if (found) setGoingTo(target.id)
       else toast.error("That message couldn't be found in this chat")
     } catch (err) {
-      toast.error(getErrorMessage(err) || "Couldn't load that message")
+      if (lastAsked.current === target.id) toast.error(getErrorMessage(err) || "Couldn't load that message")
     }
   }
+  const openQuote = useLatestCallback((quoted: ConversationMessage) => {
+    // Answered while it was still being sent, it has another id by now.
+    const { id, timestamp } = threadMessages.find((m) => m.waMessageId === quoted.waMessageId) ?? quoted
+    void goTo({ id, receivedAt: timestamp.toISOString() })
+  })
   const ask = useMessageAsk(chatId)
   useEffect(() => {
     if (!ask || loading || messagesError || !context) return
@@ -563,6 +603,25 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
     }
   }
 
+  const onContact = useLatestCallback(async (contact: MessageContact, action: ContactAction) => {
+    if (!contact.waId || !context) return
+    if (action === "message") {
+      const known = conversations.find((c) => c.contactWaId === contact.waId)
+      if (!known) startChatWith(contact.waId)
+      router.push(known ? `/dashboard/chat/${known.id}` : "/dashboard/chat/new")
+      return
+    }
+    try {
+      await createContact({ accountId: context.accountId, waId: contact.waId, name: contact.name })
+      void queryClient.invalidateQueries({ queryKey: ["contacts"] })
+      void queryClient.invalidateQueries({ queryKey: ["contact-by-number", context.accountId, contact.waId] })
+      toast.success(`${contact.name} is in your contacts`)
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) toast.success(`${contact.name} was already in your contacts`)
+      else toast.error(getErrorMessage(err) || "Couldn't save the contact")
+    }
+  })
+
   // Day sections, each split into runs by sender — see components/chat/message-bubble.tsx.
   const messageGroups = useMemo(() => groupMessages(messages, unread?.messageId), [messages, unread])
 
@@ -606,8 +665,8 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
   const handleFileDrop = (e: React.DragEvent) => {
     e.preventDefault()
     setIsDraggingFile(false)
-    const file = e.dataTransfer.files?.[0]
-    if (file) void attachFile(file)
+    const files = [...e.dataTransfer.files]
+    if (files.length && !blocked) attachFiles(files)
   }
 
   // As they are now: a window about a message closes when that is deleted.
@@ -615,18 +674,33 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
   const infoMessage = stillThere(infoId)
   const forwarding = stillThere(forwardId)
 
-  const attachFile = async (picked: File) => {
-    const file = await fitPhoto(picked)
-    const check = checkMediaFile(file)
-    if (!check) {
-      toast.error(`WhatsApp can't send that file type. Supported: ${supportedMediaSummary()}.`)
-      return
-    }
-    setDroppedFile(file)
-    // The dialog re-derives the category from the file; a sticker has no menu
-    // entry, so open it under "image" and let it correct itself.
-    setAttachmentType(check.category === "sticker" ? "image" : check.category)
+  // One at a time: a phone can't open thirty photos at once. Each shows as
+  // soon as it is ready.
+  const attachFiles = (files: File[]) => {
+    const round = pickRound.current
+    const taken = files.slice(0, MAX_FILES - held.current)
+    if (files.length > taken.length) toast.error(`Only ${MAX_FILES} files can go at once. The rest were left out.`)
+    held.current += taken.length
+    setPreparing((n) => n + taken.length)
+    // After any picked just before, so they stay in order.
+    fitting.current = fitting.current.then(async () => {
+      let refused = false
+      for (const original of taken) {
+        if (round !== pickRound.current) return
+        const file = await fitPhoto(original)
+        if (round !== pickRound.current) return
+        setPreparing((n) => n - 1)
+        if (checkMediaFile(file)) setPicked((prev) => [...prev, { id: `file-${++pickCount.current}`, file }])
+        else {
+          held.current--
+          refused = true
+        }
+      }
+      if (refused) toast.error(`WhatsApp can't send ${files.length > 1 ? "some of those files" : "that file type"}. Supported: ${supportedMediaSummary()}.`)
+    })
   }
+
+  const blocked = Boolean(conversation?.blockedAt)
 
   return (
     <div className="relative flex h-full min-h-0">
@@ -651,7 +725,16 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
             </div>
           </div>
         )}
-      <header className="flex min-h-[3.75rem] items-center gap-1 border-b border-border-subtle bg-card px-2 sm:px-3">
+      {searchOpen && (
+        <ChatSearch
+          accountId={context.accountId}
+          phoneNumberId={context.phoneNumberId}
+          conversationId={chatId}
+          onShow={(hit) => void goTo(hit)}
+          onClose={() => setSearchOpen(false)}
+        />
+      )}
+      <header className={cn("min-h-[3.75rem] items-center gap-1 border-b border-border-subtle bg-card px-2 sm:px-3", searchOpen ? "hidden" : "flex")}>
         {/* Back to the list — the list pane is hidden at this width. */}
         <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0 lg:hidden" aria-label="Back to conversations" asChild>
           <Link href="/dashboard/chat">
@@ -660,9 +743,9 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
         </Button>
         <button
           type="button"
-          onClick={() => setShowCustomer((v) => !v)}
+          onClick={() => setPanel((v) => (v ? null : "customer"))}
           disabled={!conversation}
-          aria-expanded={showCustomer}
+          aria-expanded={panel !== null}
           className="focus-ring flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-md px-1 text-left lg:px-2"
         >
           <ChatAvatar name={conversation?.name || "?"} className="h-10 w-10" />
@@ -680,7 +763,7 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
             </span>
           </span>
         </button>
-        {conversation?.contactWaId ? (
+        {conversation?.contactWaId && !blocked ? (
           <CallButton
             accountId={context.accountId}
             phoneNumberId={context.phoneNumberId}
@@ -689,6 +772,15 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
             conversationId={chatId}
           />
         ) : null}
+        {conversation && (
+          <ChatMenu
+            blocked={blocked}
+            onInfo={() => setPanel("customer")}
+            onSearch={() => setSearchOpen(true)}
+            onShared={() => openShared(null)}
+            onBlock={() => setBlockOpen(true)}
+          />
+        )}
       </header>
 
       {/* One notice at a time, the most pressing: a bot that gave up, then the
@@ -734,30 +826,21 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
 
       {/* Chat messages */}
       <div className="chat-thread-ground relative flex min-h-0 flex-1 flex-col">
-      <div ref={thread.scrollRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-2 sm:px-[6%]">
+      <div
+        ref={thread.scrollRef}
+        className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-2 sm:px-[6%]"
+      >
         <div ref={thread.contentRef}>
-        {hasMore && (
-          <div className="flex justify-center py-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={async () => {
-                // Older rows land above: keep the reader where they are.
-                thread.keepPlaceOnPrepend()
-                try {
-                  await loadOlder()
-                } finally {
-                  // React commits the older rows after this await resolves;
-                  // the resize they cause restores the place. This only
-                  // clears the request when nothing came back.
-                  thread.settleAfterRender()
-                }
-              }}
-              disabled={loadingOlder}
-            >
-              {loadingOlder ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              Load older messages
-            </Button>
+        {hasMore && messages.length > 0 && (
+          // Always as tall, so nothing moves when it starts or stops.
+          <div className="flex h-12 items-center justify-center" role="status">
+            {olderFailed ? (
+              <Button variant="ghost" size="sm" className="h-11" onClick={() => void loadOlder()}>
+                Couldn&apos;t load older messages. Try again
+              </Button>
+            ) : loadingOlder ? (
+              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label="Loading older messages" />
+            ) : null}
           </div>
         )}
 
@@ -815,11 +898,8 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
                       renderContent={renderMessageContent}
                       canWrite={!windowClosed}
                       flash={flashId === msg.id}
-                      onOpenQuote={(quoted) => {
-                        // Answered while it was still being sent, it has another id by now.
-                        const { id, timestamp } = threadMessages.find((m) => m.waMessageId === quoted.waMessageId) ?? quoted
-                        void goTo({ id, receivedAt: timestamp.toISOString() })
-                      }}
+                      onContact={onContact}
+                      onOpenQuote={openQuote}
                     />
                   </React.Fragment>
                 )),
@@ -833,7 +913,13 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
       </div>
       <ToNewest away={thread.away} onClick={thread.stick} messages={messages} />
       </div>
-      {windowClosed ? (
+      {blocked ? (
+        <div className="border-t border-border-subtle bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-center">
+          <Button variant="ghost" className="h-auto min-h-11 whitespace-normal text-foreground-secondary" onClick={() => setBlockOpen(true)}>
+            You blocked {conversation?.name || "this customer"}. Tap to unblock.
+          </Button>
+        </div>
+      ) : windowClosed ? (
         <div className="space-y-3 border-t border-border-subtle bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <p className="text-sm text-foreground-secondary">
             {sessionWindow?.lastInboundAt
@@ -879,12 +965,12 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
           onCancelReply={() => setReplyTo(null)}
           lastSentId={threadMessages.findLast((m) => m.sender === "me")?.id}
           onSend={handleSendMessage}
-          onFile={(file) => void attachFile(file)}
+          onFiles={attachFiles}
           onVoice={handleSendVoice}
           onSticker={handleSendSticker}
           onLocation={() => setLocationOpen(true)}
           onContact={() => setContactOpen(true)}
-          onAttach={setAttachmentType}
+          onLink={() => setLinkOpen(true)}
           onInteractive={setInteractiveKind}
           onTemplate={() => setTemplateOpen(true)}
           onPayment={paymentsReady ? () => setPaymentOpen(true) : undefined}
@@ -914,19 +1000,24 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
           onSent={refetch}
         />
       )}
-      {attachmentType && (
+      {(picked.length > 0 || linkOpen) && (
         <AttachmentDialog
-          open={!!attachmentType}
-          onOpenChange={(open) => {
-            if (!open) {
-              setAttachmentType(null)
-              setDroppedFile(null)
-            }
+          files={linkOpen ? null : picked}
+          preparing={preparing > 0}
+          onAdd={attachFiles}
+          onRemove={(id) => {
+            held.current--
+            setPicked((prev) => prev.filter((f) => f.id !== id))
           }}
-          type={attachmentType}
+          onClose={() => {
+            pickRound.current++
+            setPreparing(0)
+            held.current = 0
+            setLinkOpen(false)
+            setPicked([])
+          }}
           accountId={context.accountId}
           phoneNumberId={context.phoneNumberId}
-          initialFile={droppedFile}
           onSend={handleSendMedia}
         />
       )}
@@ -960,14 +1051,34 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
       )}
       </div>
 
-      {showCustomer && conversation && (
+      {blockOpen && conversation && (
+        <BlockDialog conversation={conversation} accountId={context.accountId} windowClosed={windowClosed} onClose={() => setBlockOpen(false)} />
+      )}
+      {panel === "shared" && (
+        <SharedMedia
+          conversationId={chatId}
+          accountId={context.accountId}
+          onShowInChat={(message) => {
+            setPanel(null)
+            void goTo(message)
+          }}
+          onClose={() => setPanel(sharedFrom.current)}
+        />
+      )}
+      {panel === "customer" && conversation && (
         <CustomerPanel
           conversation={conversation}
           accountId={context.accountId}
           phoneNumberId={context.phoneNumberId}
           knownLabels={knownLabels}
           payments={showsPaymentLinks(razorpay) ? { connected: paymentsReady } : null}
-          onClose={() => setShowCustomer(false)}
+          onSearch={() => {
+            setPanel(null)
+            setSearchOpen(true)
+          }}
+          onShared={() => openShared("customer")}
+          onBlock={() => setBlockOpen(true)}
+          onClose={() => setPanel(null)}
         />
       )}
     </div>

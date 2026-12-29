@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, type ReactNode } from "react"
+import { memo, useEffect, useState, type ReactNode } from "react"
 import { AlertTriangle, Ban, ChevronDown, CornerUpLeft, Forward, MousePointerClick, Sparkles, Star } from "lucide-react"
 import { Tick, tickStateOf, statusLabelOf } from "@/components/status-pill"
 import { MediaBubble } from "@/components/chat/media-bubble"
@@ -51,9 +51,12 @@ interface MessageBubbleProps {
   /** Just jumped to: it lights up for a moment. */
   flash: boolean
   onOpenQuote: (quoted: ConversationMessage) => void
+  /** Write to, or save, someone whose contact card this is. */
+  onContact: React.ComponentProps<typeof ContactsBubble>["onContact"]
 }
 
-export function MessageBubble({
+/** Kept as drawn until something about this message changes: a chat can hold hundreds. */
+export const MessageBubble = memo(function MessageBubble({
   message,
   contactName,
   accountId,
@@ -62,6 +65,7 @@ export function MessageBubble({
   canWrite,
   flash,
   onOpenQuote,
+  onContact,
 }: MessageBubbleProps) {
   const isOut = message.sender === "me"
   const hasFailed = isOut && isTerminalFailure(message.status)
@@ -149,7 +153,7 @@ export function MessageBubble({
         ) : message.location ? (
           <LocationBubble location={message.location} />
         ) : message.contacts ? (
-          <ContactsBubble contacts={message.contacts} />
+          <ContactsBubble contacts={message.contacts} onContact={onContact} />
         ) : message.deleted ? (
           <p className="wa-text flow-root italic text-foreground-secondary">
             <Ban className="mr-1.5 inline h-4 w-4 align-[-0.2em]" aria-hidden />
@@ -212,7 +216,7 @@ export function MessageBubble({
       </div>
     </div>
   )
-}
+})
 
 /**
  * Delivery state as a tick, not as a raw enum. `accepted` is the honest one —

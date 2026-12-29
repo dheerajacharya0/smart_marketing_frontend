@@ -18,7 +18,7 @@ const row = (aiHandoffAt: string | null, aiHandoffSummary: string | null = null)
   labels: [],
   aiHandoffAt,
   aiHandoffSummary,
-  needsPersonAt: null,
+  needsPersonAt: null, blockedAt: null,
   pinnedAt: null,
   archivedAt: null,
   mutedUntil: null,
@@ -72,7 +72,7 @@ describe("keepHandoff, needs a person and labels", () => {
   })
 
   it("takes a cleared wait and an emptied label list", () => {
-    const kept = keepHandoff(row(at), raw({ needsPersonAt: null, labels: [] }), prev)
+    const kept = keepHandoff(row(at), raw({ needsPersonAt: null, blockedAt: null, labels: [] }), prev)
     expect(kept.needsPersonAt).toBeNull()
     expect(kept.labels).toEqual([])
   })

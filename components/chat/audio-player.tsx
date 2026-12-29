@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { Download, Loader2, Mic, Music, Pause, Play } from "lucide-react"
 
 import { clock } from "@/lib/clock"
@@ -11,18 +11,44 @@ const SPEEDS = [1, 1.5, 2]
 /** One at a time: starting a second pauses the first. */
 let playing: HTMLAudioElement | null = null
 
+/** Drawn as one shape twice, the second cut off where it has got to. */
+function Wave({ peaks, done }: { peaks: number[]; done: number }) {
+  const shape = useMemo(
+    () => peaks.map((p, i) => {
+      const half = 1 + p * 9
+      return `M${i * 4 + 1.5} ${10 - half}v${half * 2}`
+    }).join(""),
+    [peaks],
+  )
+  const wave = (
+    <svg viewBox={`0 0 ${peaks.length * 4 - 1} 20`} preserveAspectRatio="none" className="h-5 w-full">
+      <path d={shape} stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" fill="none" />
+    </svg>
+  )
+  return (
+    <span aria-hidden data-wave className="pointer-events-none absolute inset-x-0 top-0 h-5">
+      <span className="absolute inset-0 text-foreground-secondary/40">{wave}</span>
+      <span className="absolute inset-0 text-primary-emphasis" style={{ clipPath: `inset(0 ${100 - done * 100}% 0 0)` }}>{wave}</span>
+      <span className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary-emphasis" style={{ left: `${done * 100}%` }} />
+    </span>
+  )
+}
+
 /** A voice message or sound file: play, move along it, and go faster. */
 export function AudioPlayer({
   src,
   voice,
   loading,
   onLoad,
+  peaks,
 }: {
   /** Null until it has been fetched. */
   src: string | null
   voice?: boolean
   loading: boolean
   onLoad: () => void
+  /** How loud each part is, 0 to 1; a plain line without it. */
+  peaks?: number[] | null
 }) {
   const audio = useRef<HTMLAudioElement>(null)
   const [running, setRunning] = useState(false)
@@ -75,7 +101,8 @@ export function AudioPlayer({
       >
         {loading ? <Loader2 className="h-6 w-6 animate-spin" /> : running ? <Pause className="h-7 w-7 fill-current" /> : <Play className="h-7 w-7 fill-current" />}
       </button>
-      <span className="min-w-0 flex-1">
+      <span className="relative min-w-0 flex-1">
+        {peaks && <Wave peaks={peaks} done={length ? at / length : 0} />}
         <input
           type="range"
           aria-label="Position"
@@ -90,7 +117,7 @@ export function AudioPlayer({
             setAt(to)
             if (audio.current) audio.current.currentTime = to
           }}
-          className="block h-5 w-full cursor-pointer accent-primary"
+          className={cn("relative block h-5 w-full cursor-pointer accent-primary", peaks && "opacity-0 focus-visible:opacity-60")}
         />
         <span className="block text-[11px] leading-4 tabular-nums text-foreground-secondary">{length || at ? clock(at || length) : voice ? "Voice message" : "Audio"}</span>
       </span>

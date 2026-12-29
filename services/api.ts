@@ -259,7 +259,7 @@ async function parseBody(response: Response): Promise<any> {
 
 async function apiRequest<T>(
   url: string,
-  { timeoutMs = REQUEST_TIMEOUT_MS, ...options }: RequestInit & { timeoutMs?: number } = {}
+  { timeoutMs = REQUEST_TIMEOUT_MS, noAnswer, ...options }: RequestInit & { timeoutMs?: number; noAnswer?: string } = {}
 ): Promise<T> {
   // Abort a hung request after timeoutMs. Respect a caller-supplied
   // signal too by not overwriting it when one is passed.
@@ -363,15 +363,42 @@ async function apiRequest<T>(
 
     // An AbortError here is our own timeout firing (or a caller cancel).
     if (error instanceof DOMException && error.name === "AbortError") {
-      throw new ApiError("Request timed out. Please try again.", 408)
+      throw new ApiError(noAnswer ?? "Request timed out. Please try again.", 408)
     }
 
-    // Handle network errors
+    // fetch gives a TypeError when it can't connect, or the connection drops
+    // before the answer: "Failed to fetch" in Chrome, other words elsewhere.
+    if (error instanceof TypeError) {
+      throw new ApiError(noAnswer ?? "Couldn't connect. Check your internet and try again.", 500)
+    }
     throw new ApiError(error instanceof Error ? error.message : "Network error", 500)
   } finally {
     clearTimeout(timeoutId)
   }
 }
+
+/**
+ * What reaches a customer. No answer doesn't mean it didn't go, and trying
+ * again would send it twice: so wait longer, then say just that.
+ */
+async function sendRequest<T>(
+  url: string,
+  details: object,
+  timeoutMs = 60_000,
+  noAnswer = "No answer came back, so it may have been sent. Check the chat before sending it again.",
+): Promise<T> {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) throw new ApiError("You're offline, so nothing was sent.", 500)
+  return apiRequest<T>(url, {
+    method: "POST",
+    body: JSON.stringify(details),
+    timeoutMs,
+    noAnswer,
+  })
+}
+
+/** Every recipient is saved before the answer comes, which takes a while for a long list. */
+const LONG_LIST_TIMEOUT_MS = 180_000
+const CAMPAIGN_NO_ANSWER = "No answer came back, so the campaign may have been created. Check your campaigns before creating it again."
 
 // Auth services
 
@@ -1765,10 +1792,7 @@ export async function sendWhatsappMessage(details: {
   /** The WhatsApp id of the message this answers. */
   replyTo?: string
 }): Promise<WhatsappSendResult> {
-  return apiRequest<WhatsappSendResult>(WHATSAPP_ENDPOINTS.SEND, {
-    method: "POST",
-    body: JSON.stringify(details),
-  })
+  return sendRequest<WhatsappSendResult>(WHATSAPP_ENDPOINTS.SEND, details)
 }
 
 export type WhatsappMediaType = "image" | "video" | "audio" | "document" | "sticker"
@@ -1799,6 +1823,8 @@ export async function uploadWhatsappMedia(details: {
   return apiRequest<{ id: string }>(WHATSAPP_ENDPOINTS.UPLOAD_MEDIA, {
     method: "POST",
     body: form,
+    // Long enough for a weak mobile connection, at 50 kB a second.
+    timeoutMs: 60_000 + details.file.size / 50,
   })
 }
 
@@ -1817,10 +1843,7 @@ export async function sendWhatsappMedia(details: {
   voice?: boolean
   replyTo?: string
 }): Promise<WhatsappSendResult> {
-  return apiRequest<WhatsappSendResult>(WHATSAPP_ENDPOINTS.SEND_MEDIA, {
-    method: "POST",
-    body: JSON.stringify(details),
-  })
+  return sendRequest<WhatsappSendResult>(WHATSAPP_ENDPOINTS.SEND_MEDIA, details)
 }
 
 export async function sendWhatsappLocation(details: {
@@ -1833,10 +1856,7 @@ export async function sendWhatsappLocation(details: {
   address?: string
   replyTo?: string
 }): Promise<WhatsappSendResult> {
-  return apiRequest<WhatsappSendResult>(WHATSAPP_ENDPOINTS.SEND_LOCATION, {
-    method: "POST",
-    body: JSON.stringify(details),
-  })
+  return sendRequest<WhatsappSendResult>(WHATSAPP_ENDPOINTS.SEND_LOCATION, details)
 }
 
 export async function sendWhatsappContact(details: {
@@ -1850,10 +1870,7 @@ export async function sendWhatsappContact(details: {
   onWhatsapp: boolean
   replyTo?: string
 }): Promise<WhatsappSendResult> {
-  return apiRequest<WhatsappSendResult>(WHATSAPP_ENDPOINTS.SEND_CONTACT, {
-    method: "POST",
-    body: JSON.stringify(details),
-  })
+  return sendRequest<WhatsappSendResult>(WHATSAPP_ENDPOINTS.SEND_CONTACT, details)
 }
 
 export interface InteractiveButtonsInput {
@@ -1880,10 +1897,7 @@ export async function sendWhatsappInteractive(details: {
   phoneNumberId: string
   to: string
 } & InteractiveInput): Promise<WhatsappSendResult> {
-  return apiRequest<WhatsappSendResult>(WHATSAPP_ENDPOINTS.SEND_INTERACTIVE, {
-    method: "POST",
-    body: JSON.stringify(details),
-  })
+  return sendRequest<WhatsappSendResult>(WHATSAPP_ENDPOINTS.SEND_INTERACTIVE, details)
 }
 
 export async function getWhatsappMediaMetadata(
@@ -1915,10 +1929,7 @@ export async function sendWhatsappTemplate(details: {
   languageCode: string
   components?: any[]
 }): Promise<WhatsappSendResult> {
-  return apiRequest<WhatsappSendResult>(WHATSAPP_ENDPOINTS.SEND_TEMPLATE, {
-    method: "POST",
-    body: JSON.stringify(details),
-  })
+  return sendRequest<WhatsappSendResult>(WHATSAPP_ENDPOINTS.SEND_TEMPLATE, details)
 }
 
 export async function createWhatsappTemplate(details: {
@@ -2147,9 +2158,23 @@ export interface MessageHit {
   receivedAt: string
 }
 
-/** The newest 50 messages containing this text, in chats the user may open. */
-export async function searchChatMessages(accountId: string, text: string, phoneNumberId: string): Promise<MessageHit[]> {
-  return apiRequest<MessageHit[]>(CHAT_ENDPOINTS.SEARCH_MESSAGES(accountId, text, phoneNumberId))
+/** The newest messages containing this text, in chats the user may open or in just one. */
+export async function searchChatMessages(accountId: string, text: string, phoneNumberId: string, conversationId?: string): Promise<MessageHit[]> {
+  return apiRequest<MessageHit[]>(CHAT_ENDPOINTS.SEARCH_MESSAGES(accountId, text, phoneNumberId, conversationId))
+}
+
+export type SharedKind = "media" | "docs" | "links"
+/** How many `listShared` gives at once: fewer means there are no more. */
+export const SHARED_PAGE = 60
+
+/** What was shared in one chat, newest first, before the message `before`. */
+export async function listShared(conversationId: string, accountId: string, kind: SharedKind, before?: string): Promise<ChatMessage[]> {
+  return apiRequest<ChatMessage[]>(CHAT_ENDPOINTS.SHARED(conversationId, accountId, kind, before))
+}
+
+/** Blocks the customer in WhatsApp, or unblocks them. */
+export async function setChatBlocked(conversationId: string, accountId: string, blocked: boolean): Promise<{ blockedAt: string | null }> {
+  return apiRequest(CHAT_ENDPOINTS.BLOCK(conversationId), { method: "POST", body: JSON.stringify({ accountId, blocked }) })
 }
 
 /**
@@ -3073,13 +3098,8 @@ export async function forwardMessage(
   /** The message it answers. To one chat only. */
   replyTo?: string
 ): Promise<ForwardResult[]> {
-  return apiRequest<ForwardResult[]>(CHAT_ENDPOINTS.FORWARD(conversationId, messageId), {
-    method: "POST",
-    // A video goes down once, up again, then out to each chat. Giving up early
-    // would say it failed, and forwarding it again would send it twice.
-    timeoutMs: 120_000,
-    body: JSON.stringify({ accountId, conversationIds, ...(replyTo && { replyTo }) }),
-  })
+  // A video goes down once, up again, then out to each chat.
+  return sendRequest<ForwardResult[]>(CHAT_ENDPOINTS.FORWARD(conversationId, messageId), { accountId, conversationIds, ...(replyTo && { replyTo }) }, 120_000)
 }
 
 /** A sticker or place that can be sent again, by forwarding its message. */
@@ -3591,6 +3611,7 @@ export async function enrollDripContacts(
 ): Promise<{ enrolled: number; skipped: number }> {
   return apiRequest<{ enrolled: number; skipped: number }>(DRIPS_ENDPOINTS.ENROLL(dripId), {
     method: "POST",
+    timeoutMs: LONG_LIST_TIMEOUT_MS,
     body: JSON.stringify({ accountId, ...payload }),
   })
 }
@@ -4272,10 +4293,7 @@ export async function createCampaign(details: {
   followUpFilter?: FollowUpFilter
   scheduledAt?: string
 }): Promise<Campaign> {
-  return apiRequest<Campaign>(CAMPAIGNS_ENDPOINTS.CREATE, {
-    method: "POST",
-    body: JSON.stringify(details),
-  })
+  return sendRequest<Campaign>(CAMPAIGNS_ENDPOINTS.CREATE, details, LONG_LIST_TIMEOUT_MS, CAMPAIGN_NO_ANSWER)
 }
 
 /**
@@ -4845,10 +4863,7 @@ export async function createPaymentLink(details: {
   message?: string
   expiresInHours?: number
 }): Promise<PaymentLink> {
-  return apiRequest<PaymentLink>(PAYMENTS_ENDPOINTS.LINKS, {
-    method: "POST",
-    body: JSON.stringify(details),
-  })
+  return sendRequest<PaymentLink>(PAYMENTS_ENDPOINTS.LINKS, details)
 }
 
 export async function listChatPaymentLinks(
@@ -4999,6 +5014,7 @@ export async function resendCampaignFailures(
   return apiRequest<{ resent: number; campaign: Campaign }>(CAMPAIGNS_ENDPOINTS.RESEND(campaignId), {
     method: "POST",
     body: JSON.stringify({ accountId, code }),
+    timeoutMs: LONG_LIST_TIMEOUT_MS,
   })
 }
 
@@ -5217,6 +5233,8 @@ export async function importContactsCsv(accountId: string, csv: string): Promise
   return apiRequest<ContactImportResult>(CONTACTS_ENDPOINTS.IMPORT, {
     method: "POST",
     body: JSON.stringify({ accountId, csv }),
+    // Thousands of rows take a while to save.
+    timeoutMs: 120_000,
   })
 }
 
@@ -5561,10 +5579,7 @@ export async function sendWhatsappFlowMessage(details: {
   data?: Record<string, unknown>
   draft?: boolean
 }): Promise<WhatsappSendResult & { flowToken: string }> {
-  return apiRequest<WhatsappSendResult & { flowToken: string }>(
-    WHATSAPP_FLOWS_ENDPOINTS.SEND,
-    { method: "POST", body: JSON.stringify(details) }
-  )
+  return sendRequest<WhatsappSendResult & { flowToken: string }>(WHATSAPP_FLOWS_ENDPOINTS.SEND, details)
 }
 
 export async function listWhatsappFlowResponses(params: {
@@ -5712,10 +5727,7 @@ export async function createCampaignSeries(details: {
   timeZone: string
   runAt: string[]
 }): Promise<CampaignSeries> {
-  return apiRequest<CampaignSeries>(CAMPAIGN_SERIES_ENDPOINTS.CREATE, {
-    method: "POST",
-    body: JSON.stringify(details),
-  })
+  return sendRequest<CampaignSeries>(CAMPAIGN_SERIES_ENDPOINTS.CREATE, details, LONG_LIST_TIMEOUT_MS, CAMPAIGN_NO_ANSWER)
 }
 
 export async function listCampaignSeries(accountId: string): Promise<CampaignSeries[]> {

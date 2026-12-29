@@ -78,7 +78,13 @@ export default function RootLayout({
             {children}
           </ThemeProvider>
         </QueryProvider>
-        <Toaster position="top-right" />
+        {/* On a phone these lie over the buttons at the top, and a tap held them
+            there. Taps go through, except on the ones made with plain toast():
+            those have buttons of their own. */}
+        <Toaster
+          position="top-right"
+          toastOptions={{ success: { style: { pointerEvents: "none" } }, error: { style: { pointerEvents: "none" } } }}
+        />
         <VercelAnalytics />
       </body>
     </html>

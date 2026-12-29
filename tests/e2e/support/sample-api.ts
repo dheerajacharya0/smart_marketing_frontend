@@ -242,6 +242,7 @@ function answer(path: string, query: URLSearchParams, options: SampleOptions): u
     if (one[2] === "messages") {
       return options.empty ? [] : messages
     }
+    if (one[2] === "shared") return []
     if (one[2] === "notes") {
       return [{ id: "o1", conversationId: row.id, authorId: "u1", authorName: "Sample Owner", body: "Prefers calls after 6 pm.", createdAt: ago(40) }]
     }

@@ -1,3 +1,4 @@
+import { memo } from "react"
 import Link from "next/link"
 import { Archive, ArchiveRestore, BellOff, CheckCheck, ChevronDown, MessageCircleMore, Pin } from "lucide-react"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -20,8 +21,11 @@ export function ChatAvatar({ name, className }: { name: string; className?: stri
   )
 }
 
-/** One chat: name and time, then ticks, the last message, and its markers. */
-export function ChatRow({
+/**
+ * One chat: name and time, then ticks, the last message, and its markers.
+ * Kept as drawn until something about this chat changes.
+ */
+export const ChatRow = memo(function ChatRow({
   chat,
   active,
   menuOpen,
@@ -39,7 +43,7 @@ export function ChatRow({
   now: number
   currentUserId: string | null
   actions: ChatActions
-  onArchive: () => void
+  onArchive: (chat: Conversation) => void
 }) {
   const unread = isUnread(chat)
   const muted = isMuted(chat, now)
@@ -75,7 +79,7 @@ export function ChatRow({
                 label: archived ? "Unarchive" : "Archive",
                 icon: archived ? ArchiveRestore : Archive,
                 tone: "bg-foreground-secondary text-background",
-                onTrigger: onArchive,
+                onTrigger: () => onArchive(chat),
               }
         }
       >
@@ -143,7 +147,11 @@ export function ChatRow({
       </button>
     </div>
   )
-}
+})
+
+/** About how tall the row is: with a note under the message, or without. */
+export const rowHeight = (chat: Conversation, now: number) =>
+  chat.needsPersonAt || chat.assigneeId || chat.labels.length > 0 || replyWindow(windowEndOfRow(chat), now)?.urgent ? 91 : 73
 
 /** The one thing worth knowing about a chat before opening it, or nothing. */
 function RowNote({ chat, currentUserId, now }: { chat: Conversation; currentUserId: string | null; now: number }) {

@@ -9,7 +9,7 @@ import { clearDrafts, readDrafts, saveDraft } from "@/lib/chat-drafts"
 import { Composer } from "./composer"
 
 const onSend = vi.fn()
-const onFile = vi.fn()
+const onFiles = vi.fn()
 const onVoice = vi.fn()
 const show = (id = "c1") =>
   render(
@@ -18,8 +18,8 @@ const show = (id = "c1") =>
       conversationId={id}
       canSuggest={false}
       onSend={onSend}
-      onFile={onFile}
-      onAttach={() => {}}
+      onFiles={onFiles}
+      onLink={() => {}}
       onInteractive={() => {}}
       onTemplate={() => {}}
       onVoice={onVoice}
@@ -36,7 +36,7 @@ beforeEach(() => {
   vi.useFakeTimers()
   window.localStorage.clear()
   onSend.mockReset().mockReturnValue(true)
-  onFile.mockReset()
+  onFiles.mockReset()
   toastError.mockReset()
   typing.mockReset().mockResolvedValue(undefined)
 })
@@ -126,7 +126,7 @@ describe("Composer sending", () => {
 
   it("says typing again once any message of ours went out, which cleared it on their phone", () => {
     const bar = (lastSentId: string) => (
-      <Composer accountId="a1" conversationId="c1" canSuggest={false} lastSentId={lastSentId} onSend={onSend} onFile={onFile} onAttach={() => {}} onInteractive={() => {}} onTemplate={() => {}}
+      <Composer accountId="a1" conversationId="c1" canSuggest={false} lastSentId={lastSentId} onSend={onSend} onFiles={onFiles} onLink={() => {}} onInteractive={() => {}} onTemplate={() => {}}
       onVoice={onVoice}
       onSticker={async () => {}}
       onLocation={() => {}}
@@ -146,8 +146,8 @@ describe("Composer sending", () => {
     show()
     const file = new File(["x"], "a.png", { type: "image/png" })
     fireEvent.paste(box(), { clipboardData: { files: [file], types: ["Files", "text/plain"] } })
-    expect(onFile).not.toHaveBeenCalled()
+    expect(onFiles).not.toHaveBeenCalled()
     fireEvent.paste(box(), { clipboardData: { files: [file], types: ["Files"] } })
-    expect(onFile).toHaveBeenCalledWith(file)
+    expect(onFiles).toHaveBeenCalledWith([file])
   })
 })
