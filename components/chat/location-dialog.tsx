@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
-import { History, Loader2, LocateFixed, MapPin, Search } from "lucide-react"
+import { ExternalLink, History, Loader2, LocateFixed, MapPin, Search } from "lucide-react"
 
 import { MapView } from "@/components/chat/map-view"
 import { Button } from "@/components/ui/button"
@@ -10,10 +10,11 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input"
 import { getErrorMessage } from "@/lib/errors"
 import { focusItself } from "@/lib/focus-itself"
-import { isShortMapLink, parseSpot } from "@/lib/map-link"
-import { placesNear, searchPlaces } from "@/lib/places"
+import { parseSpot, placeInLink, shortMapLink } from "@/lib/map-link"
+import { checkRecipient } from "@/lib/phone-number"
+import { placesNear, searchBackup, searchPlaces } from "@/lib/places"
 import { metresBetween, type LatLng } from "@/lib/world-map"
-import { listSentPlaces } from "@/services/api"
+import { expandMapLink, listSentPlaces } from "@/services/api"
 
 export interface PlaceToSend extends LatLng {
   name?: string
@@ -42,11 +43,14 @@ const round = ({ latitude, longitude }: LatLng): LatLng => ({ latitude: Number(l
 export function LocationDialog({
   accountId,
   phoneNumberId,
+  contactPhone,
   onSend,
   onClose,
 }: {
   accountId: string
   phoneNumberId: string
+  /** The customer's number: places in their country come first. */
+  contactPhone?: string
   /** Rejects with what to tell the user. */
   onSend: (place: PlaceToSend) => Promise<void>
   onClose: () => void
@@ -94,7 +98,6 @@ export function LocationDialog({
   }
   useEffect(() => {
     locate(false)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // Until this device is found, the last place sent is the best guess.
@@ -102,15 +105,40 @@ export function LocationDialog({
   const shown = center ?? (last ? { latitude: Number(last.latitude), longitude: Number(last.longitude) } : null)
 
   const words = query.trim()
-  const pasted = words ? parseSpot(words) : null
-  const settledWords = useSettled(words, SETTLE_MS)
-  const searching = words.length >= 2 && !pasted && !isShortMapLink(words)
+  // The long address is behind a short link, and only our server can ask for it.
+  const short = shortMapLink(words)
+  const opened = useQuery({
+    queryKey: ["map-link", short],
+    queryFn: ({ signal }) => expandMapLink(short!, signal),
+    enabled: !!short,
+    staleTime: Infinity,
+    retry: false,
+  })
+  const typed = short ? (opened.data ?? "") : words
+  const pasted = typed ? parseSpot(typed) : null
+  /** Phones share a link with the name of the place in it, and no numbers. */
+  const inLink = pasted ? null : placeInLink(typed)
+  const wanted = inLink ?? typed
+  const settledWords = useSettled(wanted, SETTLE_MS)
+  const searching = wanted.length >= 2 && !pasted && !/^https?:\/\//i.test(wanted)
+  /** A link that leads to no place. */
+  const lost = !!words && !pasted && !searching && !opened.isFetching && (inLink === "" || opened.isError || /^https?:\/\//i.test(wanted))
+  const country = contactPhone ? checkRecipient(contactPhone).country : undefined
   const found = useQuery({
     queryKey: ["places-search", settledWords],
-    queryFn: ({ signal }) => searchPlaces(settledWords, shown, signal),
-    enabled: searching && settledWords === words,
+    queryFn: ({ signal }) => searchPlaces(settledWords, { near: shown, country }, signal),
+    enabled: searching && settledWords === wanted,
     staleTime: Infinity,
-    retry: 1,
+    retry: false,
+  })
+  /** Asked for by hand after the usual search failed. */
+  const [askedAgain, setAskedAgain] = useState("")
+  const backup = useQuery({
+    queryKey: ["places-backup", askedAgain, country],
+    queryFn: ({ signal }) => searchBackup(askedAgain, { country }, signal),
+    enabled: !!askedAgain && askedAgain === wanted,
+    staleTime: Infinity,
+    retry: false,
   })
   const spot = useSettled(shown, SETTLE_MS)
   const near = useQuery({
@@ -118,7 +146,7 @@ export function LocationDialog({
     queryFn: ({ signal }) => placesNear(spot!, signal),
     enabled: !!spot && !words && (!!center || !locating),
     staleTime: Infinity,
-    retry: 1,
+    retry: false,
     placeholderData: keepPreviousData,
   })
 
@@ -156,7 +184,7 @@ export function LocationDialog({
     )
   }
   const away = !!shown && moved.current && (!here || metresBetween(shown, here) > SAME_SPOT_M)
-  const places = searching ? found : near
+  const places = !searching ? near : askedAgain === wanted ? backup : found
 
   return (
     <Dialog open onOpenChange={(open) => !open && !sending && onClose()}>
@@ -212,8 +240,10 @@ export function LocationDialog({
         <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2">
           {pasted ? (
             <ul>{row("pasted", MapPin, pasted.name ?? "Send this place", `${pasted.latitude}, ${pasted.longitude}`, () => void send("pasted", pasted), true)}</ul>
-          ) : words && isShortMapLink(words) ? (
-            <p className="px-2 py-3 text-sm text-destructive">A short link hides the place. Search for its name instead, or open the link and copy the long address.</p>
+          ) : opened.isFetching ? (
+            <p className="px-2 py-3 text-sm text-foreground-secondary">Opening the link…</p>
+          ) : lost ? (
+            <p className="px-2 py-3 text-sm text-destructive">Couldn&apos;t find the place in that link. Search for its name instead.</p>
           ) : (
             <>
               {!words && (
@@ -241,11 +271,35 @@ export function LocationDialog({
                   {places.data?.length ? (
                     <ul>{places.data.map((place) => row(place.id, MapPin, place.name, place.address || undefined, () => void send(place.id, place)))}</ul>
                   ) : places.isError ? (
-                    <p className="px-2 py-3 text-sm text-foreground-secondary">Couldn&apos;t look up places right now. The pin and your own location still work.</p>
+                    <>
+                      <p className="px-2 py-3 text-sm text-foreground-secondary">
+                        Couldn&apos;t look up places right now.{searching ? "" : " The pin and your own location still work."}
+                      </p>
+                      {searching && places !== backup && (
+                        <Button type="button" variant="outline" className="mx-2 mb-2 h-11" onClick={() => setAskedAgain(wanted)}>
+                          Search another map
+                        </Button>
+                      )}
+                    </>
                   ) : places.isSuccess ? (
-                    <p className="px-2 py-3 text-sm text-foreground-secondary">{searching ? "No place found. Try another name, or paste a Google Maps link." : "No named places here. Move the map, or search."}</p>
+                    <p className="px-2 py-3 text-sm text-foreground-secondary">{searching ? "No place found. Try another name, or add the city." : "No named places here. Move the map, or search."}</p>
                   ) : (
                     <p className="px-2 py-3 text-sm text-foreground-secondary">Looking…</p>
+                  )}
+                  {/* Many small shops are only on Google's map, which can't be searched from here for free. */}
+                  {searching && !places.isPending && (
+                    <a
+                      href={`https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query: wanted })}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="focus-ring mt-1 flex min-h-14 items-center gap-4 rounded-md px-2 hover:bg-accent"
+                    >
+                      <ExternalLink className="h-6 w-6 text-foreground-secondary" aria-hidden />
+                      <span className="min-w-0 flex-1 py-1.5">
+                        <span className="block text-base">Not here? Find it on Google Maps</span>
+                        <span className="block text-sm text-foreground-secondary">Press Share there, copy the link, and paste it above.</span>
+                      </span>
+                    </a>
                   )}
                 </>
               )}

@@ -21,6 +21,8 @@ const thread = [
   row("r4", 5, "inbound", { revoked: true }, { messageType: "revoke" }),
   row("r3", 6, "inbound", { type: "text", text: { body: "three blue lamps" }, editedAt: ago(5) }),
   row("r2", 7, "inbound", { type: "text", text: { body: "Where are you?" } }),
+  row("r1", 8, "inbound", { type: "audio", audio: { id: "vo1", voice: true } }, { messageType: "audio" }),
+  row("r0", 9, "inbound", { type: "text", text: { body: "Is it this one? https://lamps.example/blue" } }),
 ]
 
 /** Opens the chat; gives what is posted to the backend. */
@@ -53,10 +55,14 @@ async function openChat(page: Page, fail?: { once: RegExp }, onSocket?: (ws: Web
         failed = true
         return route.fulfill({ status: 500, headers, json: { message: "Sample failure" } })
       }
+      if (pathname.endsWith("/r1/transcript")) return route.fulfill({ headers, json: { transcript: "Two blue lamps, please" } })
       sent.push({ path: pathname, raw, body: raw.startsWith("{") ? JSON.parse(raw) : {} })
       if (pathname === "/whatsapp/media") return route.fulfill({ headers, json: { id: "up1" } })
       if (pathname.endsWith("/forward")) return route.fulfill({ headers, json: [{ conversationId: "c1", sent: true }] })
       return route.fulfill({ headers, json: { messageId: `wa-new${sent.length}`, deliveryStatus: "accepted" } })
+    }
+    if (pathname.endsWith("/r0/link-preview")) {
+      return route.fulfill({ headers, json: { preview: { url: "https://lamps.example/blue", title: "The blue lamp", description: "Hand made", site: "lamps.example", image: `data:image/png;base64,${PIXEL.toString("base64")}` } } })
     }
     if (pathname.startsWith("/whatsapp/media/")) return route.fulfill({ headers, contentType: "image/png", body: PIXEL })
     if (pathname === "/chat/reusable") {
@@ -99,7 +105,7 @@ test("a click records hands-free: pause, go on, send", async ({ page }) => {
   // It plays here too.
   await player.getByRole("button", { name: "Play" }).click()
   await expect(player.getByRole("button", { name: /Speed 1/ })).toBeVisible()
-  await expect(page.getByText("This browser can't play it")).toHaveCount(0)
+  await expect(player.getByText("This browser can't play it")).toHaveCount(0)
 })
 
 test("holding records until let go, and sliding left drops it", async ({ page }) => {
@@ -218,8 +224,20 @@ test("a location: searched for, pasted as a link, one sent before, and a refusal
   const dialog = page.getByRole("dialog", { name: "Send location" })
   await attach(page, "Location")
   const search = dialog.getByRole("searchbox")
-  await search.fill("https://maps.app.goo.gl/abc")
-  await expect(dialog.getByText("A short link hides the place")).toBeVisible()
+  // Shared from a phone: the short link leads to a long one, with numbers or only a name.
+  const leads: Record<string, string> = { spot: "https://www.google.com/maps/place/Sample+Fort/@24.7,72.8,17z", name: "https://www.google.com/maps/place/Sample+Palace,+Sampleton/data=!4m2" }
+  await page.route(/localhost:3000\/chat\/map-link/, (route) => {
+    const url = leads[new URL(route.request().url()).searchParams.get("url")!.split("/").pop()!]
+    const headers = { "access-control-allow-origin": route.request().headers()["origin"] ?? "*", "access-control-allow-credentials": "true" }
+    return route.fulfill(url ? { headers, json: { url } } : { status: 400, headers, json: { message: "Sample failure" } })
+  })
+  await search.fill("https://maps.app.goo.gl/gone")
+  await expect(dialog.getByText("Couldn't find the place in that link")).toBeVisible()
+  await search.fill("https://maps.app.goo.gl/spot")
+  await expect(dialog.getByRole("button", { name: /Sample Fort/ })).toBeVisible()
+  await search.fill("Sample Palace https://maps.app.goo.gl/name")
+  await expect(dialog.getByRole("button", { name: /Sample Palace/ })).toBeVisible()
+  await expect(dialog.getByRole("link", { name: /Find it on Google Maps/ })).toHaveAttribute("href", /query=Sample\+Palace/)
   await search.fill("24.6, 72.7")
   await expect(dialog.getByRole("button", { name: /Send this place/ })).toBeVisible()
   await search.fill("palace")
@@ -344,12 +362,26 @@ test.describe("on a small phone", () => {
   test.use({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true })
   test("the bar fits, and the camera makes room for text", async ({ page }) => {
     const sent = await openChat(page)
-    await expect(page.getByRole("button", { name: "Stickers" })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Insert emoji" })).toBeVisible()
     await expect(page.getByRole("button", { name: "Camera" })).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
     await page.getByRole("textbox", { name: "Message" }).fill("hello")
     await expect(page.getByRole("button", { name: "Camera" })).toHaveCount(0)
     await expect(page.getByRole("button", { name: "Send message" })).toBeVisible()
+    await page.getByRole("textbox", { name: "Message" }).fill("")
+    // Emoji without the keyboard coming up over them.
+    await page.getByRole("textbox", { name: "Message" }).blur()
+    await page.getByRole("button", { name: "Insert emoji" }).tap()
+    const thumb = page.getByRole("button", { name: /^grinning happy/ })
+    await expect(thumb).toBeInViewport()
+    expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe("INPUT")
+    await page.screenshot({ path: test.info().outputPath("emoji-phone.png") })
+    await thumb.tap()
+    await thumb.tap()
+    expect(await page.evaluate(() => /INPUT|TEXTAREA/.test(document.activeElement?.tagName ?? ""))).toBe(false)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+    await page.keyboard.press("Escape")
+    await expect(page.getByRole("textbox", { name: "Message" })).toHaveValue("😀😀")
     await page.getByRole("textbox", { name: "Message" }).fill("")
     await page.getByRole("button", { name: "Add to your message" }).tap()
     await expect(page.getByRole("menuitem", { name: "File link" })).toBeInViewport()
@@ -360,6 +392,48 @@ test.describe("on a small phone", () => {
     await expect(bar(page)).toHaveCount(0)
     expect(sent(/whatsapp/)).toHaveLength(0)
   })
+})
+
+test("when the place search is down, another map can be asked", async ({ page }) => {
+  const sent = await openChat(page)
+  await page.route(/photon\.komoot\.io/, (route) => route.abort())
+  await page.route(/nominatim\.openstreetmap\.org/, (route) =>
+    route.fulfill({ headers: { "access-control-allow-origin": "*" }, json: [{ osm_type: "node", osm_id: 1, name: "Sample Palace", display_name: "Sample Palace, Sampleton", lat: "24.5", lon: "72.7" }] }),
+  )
+  await attach(page, "Location")
+  const dialog = page.getByRole("dialog", { name: "Send location" })
+  await dialog.getByRole("searchbox").fill("sample palace")
+  await dialog.getByRole("button", { name: "Search another map" }).click()
+  await dialog.getByRole("button", { name: /Sample Palace/ }).click()
+  await expect.poll(() => sent(/send-location/)[0]?.body).toMatchObject({ latitude: 24.5, longitude: 72.7, name: "Sample Palace", address: "Sampleton" })
+})
+
+test("a voice message as text, a link's card, and any emoji", async ({ page }) => {
+  const errors: string[] = []
+  page.on("pageerror", (e) => errors.push(e.message))
+  const sent = await openChat(page)
+  const card = page.getByRole("link", { name: /The blue lamp/ })
+  await expect(card).toHaveAttribute("href", "https://lamps.example/blue")
+  await expect(card.locator("img")).toBeVisible()
+  await page.getByRole("button", { name: "Show as text" }).click()
+  await expect(page.getByText("Two blue lamps, please")).toBeVisible()
+
+  await page.getByRole("textbox", { name: "Message" }).fill("ok!")
+  await page.getByRole("textbox", { name: "Message" }).press("ArrowLeft")
+  await page.getByRole("button", { name: "Insert emoji" }).click()
+  await page.getByRole("searchbox", { name: "Search emoji" }).fill("india")
+  await page.getByRole("button", { name: "india flag" }).click()
+  await page.getByRole("searchbox", { name: "Search emoji" }).fill("")
+  await page.getByRole("button", { name: "Food and drink" }).click()
+  await expect(page.getByRole("button", { name: "grapes" })).toBeInViewport()
+  await page.getByRole("button", { name: "grapes" }).click()
+  await page.screenshot({ path: test.info().outputPath("emoji.png") })
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("textbox", { name: "Message" })).toBeFocused()
+  await expect(page.getByRole("textbox", { name: "Message" })).toHaveValue("ok🇮🇳🍇!")
+  await page.keyboard.press("Enter")
+  await expect.poll(() => Buffer.from(sent(/whatsapp\/send$/)[0]?.raw ?? "", "latin1").toString()).toContain("ok🇮🇳🍇!")
+  expect(errors).toEqual([])
 })
 
 test("with the map service down, a location can still go", async ({ page }) => {

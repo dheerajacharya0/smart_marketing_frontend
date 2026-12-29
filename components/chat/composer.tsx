@@ -243,7 +243,6 @@ export function Composer({
             onSelect={insertEmoji}
             // On a phone it would throw the keyboard up.
             onClosed={phone ? undefined : () => box.current?.focus()}
-            stickersOnly={phone}
             stickers={(close) => (
               <StickerTray
                 accountId={accountId}

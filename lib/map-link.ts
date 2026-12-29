@@ -25,6 +25,11 @@ function decoded(text: string): string {
 /** The spot in a Google Maps link, or in "24.59, 72.71" as the map copies it. */
 export function parseSpot(raw: string): Spot | null {
   const text = decoded(raw.trim())
+  if (/\/maps\/dir\//.test(text)) {
+    // Where the way leads, longitude first; the rest is where it starts.
+    const [, longitude, latitude] = [...text.matchAll(new RegExp(`!1d${NUMBER}!2d${NUMBER}`, "g"))].at(-1) ?? []
+    if (latitude) return { latitude: Number(latitude), longitude: Number(longitude) }
+  }
   for (const pattern of PATTERNS) {
     const found = pattern.exec(text)
     if (!found) continue
@@ -38,7 +43,19 @@ export function parseSpot(raw: string): Spot | null {
 }
 
 /** The short link a phone shares: the spot is only behind it. */
-export const isShortMapLink = (text: string) => /\b(?:maps\.app\.)?goo\.gl\//i.test(text)
+export const shortMapLink = (text: string) => {
+  const found = /(?:https?:\/\/)?\b(maps\.app\.goo\.gl\/[\w-]+|goo\.gl\/maps\/[\w-]+)/i.exec(text)
+  return found ? `https://${found[1]}` : null
+}
+
+const MAP_PAGE = /^https?:\/\/(?:(?:www|maps)\.)?google\.[a-z.]{2,6}\/(?:maps|\?)/i
+
+/** The words in a map link that has no numbers, as phones share them; empty when it has neither. */
+export function placeInLink(text: string): string | null {
+  if (!MAP_PAGE.test(text.trim())) return null
+  const words = /\/(?:place|search)\/([^/@?]+)/.exec(text)?.[1] ?? /[?&](?:q|query)=([^&#]+)/.exec(text)?.[1] ?? ""
+  return decoded(words.replace(/\+/g, " ")).trim()
+}
 
 export const mapUrl = (spot: { latitude: number; longitude: number }) =>
   `https://www.google.com/maps/search/?api=1&query=${spot.latitude},${spot.longitude}`

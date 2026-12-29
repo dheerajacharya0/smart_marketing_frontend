@@ -433,7 +433,7 @@ test("after picking an emoji the keyboard is back in the message", async ({ page
   await expect(box).toBeFocused({ timeout: 20_000 })
   await page.keyboard.type("Thanks")
   await page.getByRole("button", { name: "Insert emoji" }).click()
-  await page.getByRole("button", { name: "grin", exact: true }).click()
+  await page.getByRole("button", { name: /^grinning happy/ }).click()
   await page.keyboard.press("Escape")
   await expect(box).toBeFocused()
   await expect(box).toHaveValue(/^Thanks.+/)

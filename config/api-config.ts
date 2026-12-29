@@ -349,6 +349,14 @@ export const CHAT_ENDPOINTS = {
     `${API_BASE_URL}/chat/conversations/${conversationId}/messages/${messageId}/star`,
   MESSAGE_INFO: (conversationId: string, messageId: string, accountId: string) =>
     `${API_BASE_URL}/chat/conversations/${conversationId}/messages/${messageId}/info?accountId=${accountId}`,
+  /** What the customer said in a voice message, written out by AI. */
+  TRANSCRIPT: (conversationId: string, messageId: string) =>
+    `${API_BASE_URL}/chat/conversations/${conversationId}/messages/${messageId}/transcript`,
+  /** Title and picture of the first link in a message. */
+  LINK_PREVIEW: (conversationId: string, messageId: string, accountId: string) =>
+    `${API_BASE_URL}/chat/conversations/${conversationId}/messages/${messageId}/link-preview?accountId=${accountId}`,
+  /** The long address behind a short Google Maps link. */
+  MAP_LINK: (url: string) => `${API_BASE_URL}/chat/map-link?${new URLSearchParams({ url })}`,
   /** Stickers seen in this number's chats, or places sent from them, newest first. */
   REUSABLE: (accountId: string, phoneNumberId: string, type: "sticker" | "location") =>
     `${API_BASE_URL}/chat/reusable?${new URLSearchParams({ accountId, phoneNumberId, type })}`,

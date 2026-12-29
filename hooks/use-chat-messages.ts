@@ -57,6 +57,8 @@ export interface MessageMedia {
   mimeType?: string
   /** Recorded in a chat, not a sound file somebody attached. */
   voice?: boolean
+  /** What the customer said, once written out; empty when nobody spoke. */
+  transcript?: string
 }
 
 export interface MessageLocation {
@@ -152,6 +154,7 @@ function extractMedia(payload: any): MessageMedia | undefined {
       filename: m.filename || undefined,
       mimeType: m.mime_type || m.mimeType || undefined,
       voice: (type === "audio" && m.voice) || undefined,
+      transcript: typeof m.transcript === "string" ? m.transcript : undefined,
     }
   }
   return undefined

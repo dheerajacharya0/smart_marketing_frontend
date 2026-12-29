@@ -2215,9 +2215,10 @@ export async function suggestReplies(conversationId: string, accountId: string):
   return apiRequest<ReplySuggestions>(CHAT_ENDPOINTS.REPLY_SUGGESTIONS(conversationId), {
     method: "POST",
     body: JSON.stringify({ accountId }),
-    // The backend gives each AI provider 25s and may try a second one, so the
-    // default 20s would abort a result it still produces and counts.
-    timeoutMs: 60_000,
+    // The backend may listen to voice messages for 30s first, then gives each
+    // AI provider 25s and may try a second one: the default 20s would abort a
+    // result it still produces and counts.
+    timeoutMs: 90_000,
   })
 }
 
@@ -3141,6 +3142,30 @@ export async function getMessageInfo(
 ): Promise<{ sentAt: string; deliveredAt: string | null; readAt: string | null; playedAt?: string | null }> {
   return apiRequest(CHAT_ENDPOINTS.MESSAGE_INFO(conversationId, messageId, accountId))
 }
+
+/** Two AI models get a turn on a long one. */
+export const transcribeVoice = (conversationId: string, messageId: string, accountId: string) =>
+  apiRequest<{ transcript: string }>(CHAT_ENDPOINTS.TRANSCRIPT(conversationId, messageId), {
+    method: "POST",
+    body: JSON.stringify({ accountId }),
+    timeoutMs: 90_000,
+    noAnswer: "This is taking too long. Try again in a minute.",
+  })
+
+export interface LinkPreview {
+  url: string
+  title: string
+  description: string
+  site: string
+  /** A data: address, so the site never sees who reads the chat. */
+  image: string | null
+}
+
+export const getLinkPreview = async (conversationId: string, messageId: string, accountId: string, signal?: AbortSignal) =>
+  (await apiRequest<{ preview: LinkPreview | null }>(CHAT_ENDPOINTS.LINK_PREVIEW(conversationId, messageId, accountId), { signal })).preview
+
+export const expandMapLink = async (url: string, signal?: AbortSignal) =>
+  (await apiRequest<{ url: string }>(CHAT_ENDPOINTS.MAP_LINK(url), { signal })).url
 
 /** Shows the customer "typing…" for up to 25 seconds, or until a message goes out. */
 export async function sendTyping(conversationId: string, accountId: string): Promise<void> {
