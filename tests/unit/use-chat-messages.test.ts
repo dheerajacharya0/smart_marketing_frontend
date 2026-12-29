@@ -114,7 +114,7 @@ describe("useChatMessages", () => {
     expect(unhandled).toEqual([])
   })
 
-  it("a failed 'load older' toasts and keeps the thread", async () => {
+  it("a failed 'load older' says so and keeps the thread", async () => {
     h.getChatMessages.mockResolvedValueOnce(Array.from({ length: 50 }, (_, i) => event(`m${i}`, `msg ${i}`)))
     const { result } = setup({ conversationId: "c1", accountId: "a1" })
     await waitFor(() => expect(result.current.messages.length).toBeGreaterThan(0))
@@ -125,7 +125,7 @@ describe("useChatMessages", () => {
       await result.current.loadOlder()
     })
 
-    expect(h.toastError).toHaveBeenCalled()
+    expect(result.current).toMatchObject({ olderFailed: true, loadingOlder: false, hasMore: true })
     expect(result.current.messages).toHaveLength(before)
   })
 

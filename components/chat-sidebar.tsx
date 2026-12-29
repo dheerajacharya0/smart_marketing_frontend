@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
@@ -41,9 +41,10 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/empty-state"
 import { LoadFailed } from "@/components/load-failed"
-import { ChatRow } from "@/components/chat/chat-row"
+import { ChatRow, rowHeight } from "@/components/chat/chat-row"
 import { MessageHits } from "@/components/chat/message-hits"
 import { ConversationLabels } from "@/components/chat/conversation-meta"
+import { GROUP_SIZE, RowGroup } from "@/components/chat/row-group"
 import { useChatActions } from "@/hooks/use-chat-actions"
 import { useFlowHandoffs } from "@/hooks/use-flow-handoffs"
 import { useContactTags, useMessageSearch, useStarredMessages } from "@/hooks/use-queries"
@@ -99,6 +100,9 @@ export function ChatSidebar() {
     return () => clearInterval(id)
   }, [])
 
+  // Pressed is not state: every scroll starts with a finger on a row, and would
+  // redraw the list. It becomes the menu's row when the menu opens.
+  const pressedId = useRef<string | null>(null)
   const [menuId, setMenuId] = useState<string | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [dialog, setDialog] = useState<{ kind: "mute" | "labels"; id: string } | null>(null)
@@ -140,7 +144,7 @@ export function ChatSidebar() {
   const mine = !!currentUserId && view.assignee === currentUserId
   const others = view.assignee && !mine ? view.assignee : ANY
 
-  const archive = (chat: Conversation) => {
+  const archive = useCallback((chat: Conversation) => {
     const wasPinned = chat.pinnedAt !== null
     const putAway = chat.archivedAt === null
     actions.archive(chat, putAway)
@@ -163,29 +167,43 @@ export function ChatSidebar() {
       ),
       { id: "chat-archived", duration: 5000 },
     )
-  }
+  }, [actions])
 
   /** The chat under the pointer, for the one menu the whole list shares. */
   const pickRow = (e: React.SyntheticEvent) => {
     const id = (e.target as Element).closest<HTMLElement>("[data-chat-id]")?.dataset.chatId
-    if (id) setMenuId(id)
+    if (id) pressedId.current = id
     // Between rows there is nothing to act on.
     else e.preventDefault()
   }
 
-  const rows = shown.map((chat) => (
-    <ChatRow
-      key={chat.id}
-      chat={chat}
-      active={isOpen(chat)}
-      menuOpen={menuOpen && menuId === chat.id}
-      draft={isOpen(chat) ? undefined : drafts[chat.id]}
-      now={now}
-      currentUserId={currentUserId}
-      actions={actions}
-      onArchive={() => archive(chat)}
-    />
-  ))
+  const groups = Array.from({ length: Math.ceil(shown.length / GROUP_SIZE) }, (_, i) => {
+    const chats = shown.slice(i * GROUP_SIZE, (i + 1) * GROUP_SIZE)
+    return (
+      <RowGroup
+        key={i}
+        count={chats.length}
+        estimate={chats.reduce((height, chat) => height + rowHeight(chat, now), 0)}
+        startsDrawn={i < 2}
+      >
+        {() =>
+          chats.map((chat) => (
+            <ChatRow
+              key={chat.id}
+              chat={chat}
+              active={isOpen(chat)}
+              menuOpen={menuOpen && menuId === chat.id}
+              draft={isOpen(chat) ? undefined : drafts[chat.id]}
+              now={now}
+              currentUserId={currentUserId}
+              actions={actions}
+              onArchive={archive}
+            />
+          ))
+        }
+      </RowGroup>
+    )
+  })
 
   return (
     <div className="flex h-full w-full flex-col border-r border-border-subtle bg-card lg:w-80 xl:w-96">
@@ -335,10 +353,11 @@ export function ChatSidebar() {
                 )}
               </button>
             )}
-            {search && rows.length > 0 && <ListHeading>Chats</ListHeading>}
+            {search && shown.length > 0 && <ListHeading>Chats</ListHeading>}
             <ContextMenu
               onOpenChange={(open) => {
                 setMenuOpen(open)
+                if (open) setMenuId(pressedId.current)
                 if (open) navigator.vibrate?.(8)
               }}
             >
@@ -353,7 +372,7 @@ export function ChatSidebar() {
                     e.stopPropagation()
                   }}
                 >
-                  {rows}
+                  {groups}
                 </div>
               </ContextMenuTrigger>
               {menuChat && (
@@ -383,7 +402,7 @@ export function ChatSidebar() {
               </>
             ) : null}
 
-            {rows.length === 0 && (search.length < 2 || (messageHits.length === 0 && settled === search && hits.isSuccess)) ? (
+            {shown.length === 0 && (search.length < 2 || (messageHits.length === 0 && settled === search && hits.isSuccess)) ? (
               search || filtered ? (
                 <EmptyState
                   plain

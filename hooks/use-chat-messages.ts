@@ -13,7 +13,7 @@ import { toast } from "react-hot-toast"
 import { useChatSocket, type ChatSocketMessage } from "@/hooks/use-chat-socket"
 import { useLooking } from "@/hooks/use-looking"
 import { queryKeys } from "@/hooks/use-queries"
-import { swallow } from "@/lib/observability"
+import { reportSilent, swallow } from "@/lib/observability"
 
 const PAGE_SIZE = 50
 
@@ -69,6 +69,8 @@ export interface MessageLocation {
 export interface MessageContact {
   name: string
   phones: string[]
+  /** Their number on WhatsApp, digits only; not there when they aren't on it. */
+  waId?: string
 }
 
 export interface MessageInteractive {
@@ -167,6 +169,7 @@ function extractContacts(payload: any): MessageContact[] | undefined {
   return payload.contacts.map((c: any) => ({
     name: c?.name?.formatted_name || "Contact",
     phones: (Array.isArray(c?.phones) ? c.phones : []).map((p: any) => p?.phone || (p?.wa_id ? `+${p.wa_id}` : "")).filter(Boolean),
+    waId: (Array.isArray(c?.phones) ? c.phones : []).find((p: any) => p?.wa_id)?.wa_id,
   }))
 }
 
@@ -279,19 +282,10 @@ function extractOtherInbound(payload: any): string | undefined {
 }
 
 /**
- * Meta's own "we can't represent this" marker. It arrives with an `errors`
- * array explaining why, and that reason is the only useful thing in the
- * payload — the message body genuinely never reaches us. Surfacing Meta's
- * wording beats a flat line that leaves the reader guessing whether the
- * problem is on their side or ours.
+ * Meta couldn't pass it on (view-once, a poll, a payment), and says so with
+ * nothing of what it was. New ones aren't kept; these came before that.
  */
-function unsupportedReason(payload: any): string {
-  const error = Array.isArray(payload?.errors) ? payload.errors[0] : undefined
-  const detail = error?.error_data?.details || error?.title
-  return detail
-    ? `Message not supported by WhatsApp Business: ${String(detail).toLowerCase()}`
-    : "Message not supported by WhatsApp Business. Its contents never reach us. Ask the contact to resend it as text, a photo, or a file."
-}
+const UNREADABLE_TEXT = "WhatsApp didn't share this message with us. If this number is also on your phone, you can see it there."
 
 /** The customer's answer to "may we call you?", in words. */
 function extractCallPermissionReply(
@@ -319,7 +313,7 @@ function extractInboundContent(payload: any): string {
   if (media) return media.caption || media.filename || `[${media.type}]`
   const other = extractOtherInbound(payload)
   if (other) return other
-  if (payload?.type === "unsupported") return unsupportedReason(payload)
+  if (payload?.type === "unsupported" || payload?.type === "errors") return UNREADABLE_TEXT
   if (payload?.type === "media_placeholder") return MEDIA_PLACEHOLDER_TEXT
   if (payload?.type) return `[${payload.type}]`
   return "[message]"
@@ -338,6 +332,7 @@ function extractOutboundContent(payload: any): string {
   const media = extractMedia(payload)
   if (media) return media.caption || media.filename || `[${media.type}]`
   if (payload?.type === "media_placeholder") return MEDIA_PLACEHOLDER_TEXT
+  if (payload?.type === "unsupported" || payload?.type === "errors") return UNREADABLE_TEXT
   return extractOtherInbound(payload) ?? "[message]"
 }
 
@@ -493,7 +488,7 @@ export function mapChatEvents(events: any[]): ConversationMessage[] {
  * templates, interactive replies, Meta's "unsupported") are fiddly enough that a
  * second implementation would drift.
  */
-function mapChatRows(events: any[]): ConversationMessage[] {
+export function mapChatRows(events: any[]): ConversationMessage[] {
   const rollupByWaMessageId = new Map<string, StatusRollup>()
   for (const e of events) {
     if (e.direction === "status" && e.waMessageId) {
@@ -557,6 +552,9 @@ export function useChatMessages(conversationId: string | null, accountId: string
   messagesRef.current = messages
   const [loading, setLoading] = useState(true)
   const [loadingOlder, setLoadingOlder] = useState(false)
+  const [olderFailed, setOlderFailed] = useState(false)
+  /** The chat whose older messages are on their way. */
+  const olderFor = useRef<string | null>(null)
   const [hasMore, setHasMore] = useState(true)
   // How far this person had read before opening (or coming back to) the thread.
   const [readBefore, setReadBefore] = useState<{ at: Date | null } | null>(null)
@@ -584,29 +582,44 @@ export function useChatMessages(conversationId: string | null, accountId: string
     setMessages((prev) => withLoaded(prev, fresh))
   }, [conversationId, accountId])
 
+  /** How far back is loaded. Two loads can overlap: the shorter one changes nothing. */
+  const reachedBackTo = useCallback((oldest: string, more: boolean) => {
+    if (oldestLoadedRef.current && Date.parse(oldest) > Date.parse(oldestLoadedRef.current)) return
+    oldestLoadedRef.current = oldest
+    setHasMore(more)
+  }, [])
+
   const loadOlder = useCallback(async () => {
-    if (!conversationId || !accountId || !oldestLoadedRef.current || loadingOlder) return
+    const key = `${conversationId}:${accountId}`
+    if (!conversationId || !accountId || !oldestLoadedRef.current || olderFor.current === key) return
+    olderFor.current = key
     setLoadingOlder(true)
+    setOlderFailed(false)
     try {
-      const res: any = await getChatMessages(conversationId, accountId, upTo(oldestLoadedRef.current), PAGE_SIZE)
-      const events = Array.isArray(res) ? res : []
-      const list = Array.isArray(events) ? events : []
+      const from = oldestLoadedRef.current
+      const res: any = await getChatMessages(conversationId, accountId, upTo(from), PAGE_SIZE)
+      // Another chat was opened meanwhile.
+      if (currentKeyRef.current !== key) return
+      const list: any[] = Array.isArray(res) ? res : []
+      reachedBackTo(list.at(-1)?.receivedAt ?? from, list.length === PAGE_SIZE)
       if (list.length) {
-        oldestLoadedRef.current = list[list.length - 1].receivedAt
+        const loaded = mapChatRows(list)
         setMessages((prev) => {
           const seen = new Set(prev.map((m) => m.id))
-          const older = mapChatRows(list).filter((m) => !seen.has(m.id))
-          return [...older, ...prev]
+          return [...loaded.filter((m) => !seen.has(m.id)), ...prev]
         })
       }
-      setHasMore(list.length === PAGE_SIZE)
     } catch (err) {
-      // A click action: say so, keep the thread as it is. (Was unhandled.)
-      toast.error(getErrorMessage(err) || "Couldn't load older messages")
+      reportSilent(err, { source: "hooks/use-chat-messages.ts", step: "older" })
+      // Shown at the top of the thread, with a way to try again.
+      if (currentKeyRef.current === key) setOlderFailed(true)
     } finally {
-      setLoadingOlder(false)
+      if (olderFor.current === key) {
+        olderFor.current = null
+        setLoadingOlder(false)
+      }
     }
-  }, [conversationId, accountId, loadingOlder])
+  }, [conversationId, accountId, reachedBackTo])
 
   /**
    * Loads back to an older message, for opening the chat at it. False when it
@@ -629,9 +642,8 @@ export function useChatMessages(conversationId: string | null, accountId: string
         before = list.at(-1)?.receivedAt ?? before
         if (list.some((e) => e.id === messageId) || (before && Date.parse(before) < target)) break
       }
-      if (found.length) {
-        oldestLoadedRef.current = before
-        setHasMore(more)
+      if (found.length && before) {
+        reachedBackTo(before, more)
         setMessages((prev) => {
           const seen = new Set(prev.map((m) => m.id))
           return [...mapChatRows(found).filter((m) => !seen.has(m.id)), ...prev]
@@ -639,7 +651,7 @@ export function useChatMessages(conversationId: string | null, accountId: string
       }
       return found.some((e) => e.id === messageId)
     },
-    [conversationId, accountId],
+    [conversationId, accountId, reachedBackTo],
   )
 
   // The thread's first load: the only one whose failure takes over the view.
@@ -878,5 +890,5 @@ export function useChatMessages(conversationId: string | null, accountId: string
   )
 
   const folded = useMemo(() => withQuotes(foldReactions(messages)), [messages])
-  return { messages: folded, readBefore, loading, error, retry: firstLoad, loadingOlder, hasMore, loadOlder, loadBackTo, react, star, refetch: refresh }
+  return { messages: folded, readBefore, loading, error, retry: firstLoad, loadingOlder, olderFailed, hasMore, loadOlder, loadBackTo, react, star, refetch: refresh }
 }

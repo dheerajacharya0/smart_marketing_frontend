@@ -9,7 +9,7 @@
  * `queryClient.invalidateQueries` to refresh affected lists.
  */
 import { useEffect, useState } from "react"
-import { useQuery, type QueryClient } from "@tanstack/react-query"
+import { useInfiniteQuery, useQuery, type QueryClient } from "@tanstack/react-query"
 import {
   listSegments,
   listContacts,
@@ -28,6 +28,9 @@ import {
   getMetaPaymentStatus,
   getWabaHealth,
   getUnreadTotal,
+  listShared,
+  SHARED_PAGE,
+  type SharedKind,
   listStarredMessages,
   searchChatMessages,
   listAlerts,
@@ -1149,10 +1152,22 @@ export function useStarredMessages(accountId: string | undefined, phoneNumberId:
   })
 }
 
-export function useMessageSearch(accountId: string | undefined, phoneNumberId: string | undefined, text: string) {
+/** What was shared in one chat, a page at a time. */
+export function useSharedInChat(conversationId: string, accountId: string, kind: SharedKind) {
+  return useInfiniteQuery({
+    queryKey: ["shared-in-chat", conversationId, accountId, kind],
+    queryFn: ({ pageParam }) => listShared(conversationId, accountId, kind, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (page) => (page.length === SHARED_PAGE ? page[page.length - 1].id : undefined),
+    // What was sent or deleted a moment ago must be right when this opens.
+    staleTime: 0,
+  })
+}
+
+export function useMessageSearch(accountId: string | undefined, phoneNumberId: string | undefined, text: string, conversationId?: string) {
   return useQuery({
-    queryKey: queryKeys.messageSearch(accountId ?? "", phoneNumberId ?? "", text),
-    queryFn: () => searchChatMessages(accountId as string, text, phoneNumberId as string),
+    queryKey: [...queryKeys.messageSearch(accountId ?? "", phoneNumberId ?? "", text), conversationId ?? ""],
+    queryFn: () => searchChatMessages(accountId as string, text, phoneNumberId as string, conversationId),
     enabled: Boolean(accountId && phoneNumberId) && text.length >= 2,
     staleTime: 30 * 1000,
   })

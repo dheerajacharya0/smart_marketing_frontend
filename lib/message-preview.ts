@@ -17,7 +17,8 @@ const WORDS: Record<string, string> = {
   flow: "Form",
   revoke: "This message was deleted",
   edit: "Message edited",
-  unsupported: "Unsupported message",
+  unsupported: "Message WhatsApp didn't share",
+  errors: "Message WhatsApp didn't share",
   media_placeholder: "Photo, video or file",
 }
 

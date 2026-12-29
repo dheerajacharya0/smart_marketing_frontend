@@ -86,7 +86,7 @@ export function TemplateDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(now) => !sending && onOpenChange(now)}>
       <DialogContent className="max-h-[88dvh] max-w-lg overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Send a template</DialogTitle>

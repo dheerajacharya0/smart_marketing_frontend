@@ -19,6 +19,9 @@ export const MEDIA_CATEGORIES: readonly MediaCategory[] = [
   "sticker",
 ]
 
+/** WhatsApp's own number for one go. */
+export const MAX_FILES = 30
+
 /** Exactly the MIME types the server accepts per category. */
 export const ALLOWED_MIME: Record<MediaCategory, readonly string[]> = {
   image: ["image/jpeg", "image/png"],

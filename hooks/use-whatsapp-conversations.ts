@@ -38,6 +38,8 @@ export interface Conversation {
   aiHandoffSummary: string | null
   /** Waiting for a person since: the AI or a chatbot handed it over. */
   needsPersonAt: string | null
+  /** Blocked by us in WhatsApp since. */
+  blockedAt: string | null
   /** The signed-in user's own settings for this chat; nobody else sees them. */
   pinnedAt: string | null
   archivedAt: string | null
@@ -69,6 +71,7 @@ export interface RawConversation {
   aiHandoffAt?: string | null
   aiHandoffSummary?: string | null
   needsPersonAt?: string | null
+  blockedAt?: string | null
   pinnedAt?: string | null
   archivedAt?: string | null
   mutedUntil?: string | null
@@ -93,6 +96,7 @@ export function keepHandoff(updated: Conversation, raw: RawConversation, prev?: 
     ...(raw.aiHandoffAt === undefined && { aiHandoffAt: prev.aiHandoffAt }),
     ...(raw.aiHandoffSummary === undefined && { aiHandoffSummary: prev.aiHandoffSummary }),
     ...(raw.needsPersonAt === undefined && { needsPersonAt: prev.needsPersonAt }),
+    ...(raw.blockedAt === undefined && { blockedAt: prev.blockedAt }),
     ...(raw.labels == null && { labels: prev.labels }),
     ...Object.fromEntries(LIST_ONLY.filter((key) => raw[key] === undefined).map((key) => [key, prev[key]])),
   }
@@ -118,6 +122,7 @@ function mapConversation(raw: RawConversation): Conversation {
     aiHandoffAt: raw.aiHandoffAt ?? null,
     aiHandoffSummary: raw.aiHandoffSummary ?? null,
     needsPersonAt: raw.needsPersonAt ?? null,
+    blockedAt: raw.blockedAt ?? null,
     pinnedAt: raw.pinnedAt ?? null,
     archivedAt: raw.archivedAt ?? null,
     mutedUntil: raw.mutedUntil ?? null,

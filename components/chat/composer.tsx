@@ -49,7 +49,7 @@ export function Composer({
   onCancelReply,
   lastSentId,
   onSend,
-  onFile,
+  onFiles,
   onVoice,
   onSticker,
   ...menu
@@ -66,12 +66,12 @@ export function Composer({
   lastSentId?: string
   /** False when it could not be taken: the text stays in the box. */
   onSend: (text: string) => boolean
-  /** A picture or file pasted into the box, or a photo just taken. */
-  onFile: (file: File) => void
+  /** Files picked or pasted into the box, or a photo just taken. */
+  onFiles: (files: File[]) => void
   /** `voice` is false where the browser can't make a true voice message. */
   onVoice: (file: File, voice: boolean) => void
   onSticker: React.ComponentProps<typeof StickerTray>["onSend"]
-} & Omit<React.ComponentProps<typeof ComposerMenu>, "onCamera">) {
+} & Omit<React.ComponentProps<typeof ComposerMenu>, "onCamera" | "onFiles">) {
   const [userId] = useState<string | undefined>(() => getUserDataFromCookie()?.id)
   const [text, setText] = useState(() => readDrafts(userId)[conversationId] ?? "")
   const box = useRef<HTMLTextAreaElement>(null)
@@ -263,11 +263,11 @@ export function Composer({
             aria-label="Message"
             onChange={(e) => type(e.target.value)}
             onPaste={(e) => {
-              const file = e.clipboardData.files[0]
+              const files = [...e.clipboardData.files]
               // Text copied from a document comes with a picture of itself.
-              if (!file || e.clipboardData.types.includes("text/plain")) return
+              if (!files.length || e.clipboardData.types.includes("text/plain")) return
               e.preventDefault()
-              onFile(file)
+              onFiles(files)
             }}
             onKeyDown={(e) => {
               // On a phone Enter starts a new line, as in WhatsApp. While a
@@ -281,7 +281,7 @@ export function Composer({
             }}
             className="wa-text max-h-36 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2.5 py-[0.7rem] text-[16px] text-foreground outline-none placeholder:text-muted-foreground md:text-[15px]"
           />
-          <ComposerMenu {...menu} onCamera={openCamera} />
+          <ComposerMenu {...menu} onFiles={onFiles} onCamera={openCamera} />
           {phone && !text && (
             <Button type="button" variant="ghost" size="icon" aria-label="Camera" onClick={openCamera} className="h-11 w-11 shrink-0 rounded-full">
               <Camera className="h-5 w-5" />
@@ -297,7 +297,7 @@ export function Composer({
             onChange={(e) => {
               const file = e.target.files?.[0]
               e.target.value = ""
-              if (file) onFile(file)
+              if (file) onFiles([file])
             }}
           />
         </div>
@@ -343,7 +343,7 @@ export function Composer({
           {held || action === "record" ? <Mic className="h-5 w-5" /> : <SendHorizontal className="h-5 w-5" />}
         </Button>
       </div>
-      {cameraOpen && <CameraDialog onPhoto={onFile} onClose={() => setCameraOpen(false)} />}
+      {cameraOpen && <CameraDialog onPhoto={(photo) => onFiles([photo])} onClose={() => setCameraOpen(false)} />}
     </div>
   )
 }

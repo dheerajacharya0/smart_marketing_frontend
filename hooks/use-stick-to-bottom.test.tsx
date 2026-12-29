@@ -22,8 +22,8 @@ function sizes(el: HTMLElement, scrollHeight: number, clientHeight = 300) {
 }
 
 let api: ReturnType<typeof useStickToBottom>
-function Thread({ id, ready }: { id: string; ready: boolean }) {
-  api = useStickToBottom(id, ready)
+function Thread({ id, ready, top, onNearTop }: { id: string; ready: boolean; top?: string; onNearTop?: () => Promise<unknown> | null }) {
+  api = useStickToBottom(id, ready, top, onNearTop)
   if (!ready) return null
   return (
     <div ref={api.scrollRef} data-testid="scroll">
@@ -83,51 +83,43 @@ describe("useStickToBottom", () => {
     expect(el().scrollTop).toBe(1000)
   })
 
-  it("keeps the reader's place when older messages load above", () => {
-    render(<Thread id="a" ready />)
+  it("keeps the reader's place when older messages load above, wherever they scrolled meanwhile", () => {
+    const { rerender } = render(<Thread id="a" ready top="m9" />)
     sizes(el(), 1000)
-    el().scrollTop = 0
+    act(() => resize())
+    el().scrollTop = 300
     el().dispatchEvent(new Event("scroll"))
-    act(() => api.keepPlaceOnPrepend()) // 700px from the bottom
+    el().scrollTop = 40 // scrolled on, no event yet
     sizes(el(), 1600) // 600px of older rows added above
-    act(() => resize())
-    expect(el().scrollTop).toBe(600)
+    rerender(<Thread id="a" ready top="m1" />)
+    expect(el().scrollTop).toBe(640)
   })
 
-  it("does not get stuck when loading older finds nothing", () => {
-    render(<Thread id="a" ready />)
+  it("moves nothing for another chat, or while at the newest message", () => {
+    const { rerender } = render(<Thread id="a" ready top="m9" />)
     sizes(el(), 1000)
-    el().scrollTop = 0
-    el().dispatchEvent(new Event("scroll"))
-    act(() => api.keepPlaceOnPrepend())
-    act(() => api.settle()) // nothing arrived; the page settles after loading
-    // Scrolling back to the bottom is noticed again.
-    el().scrollTop = 700
-    el().dispatchEvent(new Event("scroll"))
-    sizes(el(), 1200)
     act(() => resize())
-    expect(el().scrollTop).toBe(1200)
-  })
-
-  it("restores the place only after the older rows render", () => {
-    const frames: FrameRequestCallback[] = []
-    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => frames.push(cb))
-    render(<Thread id="a" ready />)
-    sizes(el(), 1000)
-    el().scrollTop = 0
-    el().dispatchEvent(new Event("scroll"))
-    act(() => api.keepPlaceOnPrepend())
-    // The load resolved; React has not committed the rows yet.
-    act(() => api.settleAfterRender())
-    expect(el().scrollTop).toBe(0)
-    // Now they render and the content grows: the resize restores the place.
     sizes(el(), 1600)
+    rerender(<Thread id="a" ready top="m1" />)
     act(() => resize())
-    expect(el().scrollTop).toBe(600)
-    // The deferred settle that follows changes nothing.
-    act(() => {
-      while (frames.length) frames.shift()!(0)
-    })
-    expect(el().scrollTop).toBe(600)
+    expect(el().scrollTop).toBe(1600)
+    sizes(el(), 500)
+    rerender(<Thread id="b" ready top="x1" />)
+    expect(el().scrollTop).toBe(500)
+  })
+
+  it("asks for older messages near the top, and again while a short thread leaves room", () => {
+    const more = vi.fn(() => null)
+    render(<Thread id="a" ready top="m9" onNearTop={more} />)
+    sizes(el(), 9000)
+    act(() => resize())
+    expect(more).not.toHaveBeenCalled()
+    el().scrollTop = 1200
+    el().dispatchEvent(new Event("scroll"))
+    expect(more).toHaveBeenCalledTimes(1)
+    act(() => resize())
+    expect(more).toHaveBeenCalledTimes(2)
+    // Nothing older: the browser goes on keeping the reader's place itself.
+    expect(el().style.overflowAnchor).toBeFalsy()
   })
 })

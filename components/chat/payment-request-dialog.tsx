@@ -97,7 +97,7 @@ export function PaymentRequestDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(now) => !isSending && onOpenChange(now)}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Request payment</DialogTitle>

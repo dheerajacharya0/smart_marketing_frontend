@@ -7,6 +7,7 @@ import { AudioPlayer } from "@/components/chat/audio-player"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import type { MessageMedia } from "@/hooks/use-chat-messages"
 import { getMediaObjectUrl } from "@/lib/whatsapp-media-cache"
+import { voicePeaks } from "@/lib/voice-peaks"
 import { getWhatsappMediaMetadata } from "@/services/api"
 import { isPastMetaRetention, metaMediaRetentionDays } from "@/lib/media-expiry"
 
@@ -33,7 +34,7 @@ type LoadState = "idle" | "loading" | "ready" | "error"
 // Resolves the displayable URL for a media message: outbound-by-link renders
 // the user-supplied public URL directly; everything else goes through the
 // authenticated download proxy and an object URL.
-function useMediaSource(media: MessageMedia, accountId: string, autoLoad: boolean) {
+export function useMediaSource(media: MessageMedia, accountId: string, autoLoad: boolean) {
   const [src, setSrc] = useState<string | null>(media.link || null)
   const [state, setState] = useState<LoadState>(media.link ? "ready" : "idle")
   const containerRef = useRef<HTMLDivElement>(null)
@@ -215,6 +216,16 @@ function AudioBubble({ media, accountId, expiredDays }: BubbleProps) {
   // A voice message is small, and shows how long it is before it is played.
   const { src, state, load, containerRef } = useMediaSource(media, accountId, media.voice === true)
   const sizeClass = "h-12 w-64 max-w-full"
+  const [peaks, setPeaks] = useState<number[] | null>(null)
+  const { id, voice } = media
+  useEffect(() => {
+    if (!voice || !id || state !== "ready") return
+    let here = true
+    void voicePeaks(id, accountId).then((found) => here && setPeaks(found))
+    return () => {
+      here = false
+    }
+  }, [voice, id, accountId, state])
 
   return (
     <div ref={containerRef}>
@@ -226,7 +237,7 @@ function AudioBubble({ media, accountId, expiredDays }: BubbleProps) {
       ) : state === "error" ? (
         <MediaErrorPlaceholder onRetry={load} className={sizeClass} />
       ) : (
-        <AudioPlayer src={src} voice={media.voice} loading={state === "loading"} onLoad={load} />
+        <AudioPlayer src={src} voice={media.voice} loading={state === "loading"} onLoad={load} peaks={peaks} />
       )}
     </div>
   )

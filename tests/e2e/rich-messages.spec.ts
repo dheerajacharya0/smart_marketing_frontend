@@ -26,6 +26,15 @@ const thread = [
 /** Opens the chat; gives what is posted to the backend. */
 async function openChat(page: Page, fail?: { once: RegExp }, onSocket?: (ws: WebSocketRoute) => void) {
   await useSampleApi(page)
+  await page.route(/tile\.openstreetmap\.org/, (route) => route.fulfill({ contentType: "image/png", body: PIXEL }))
+  await page.route(/photon\.komoot\.io/, (route) => {
+    const near = new URL(route.request().url()).pathname === "/reverse"
+    const place = (name: string, id: number) => ({
+      properties: { osm_type: "N", osm_id: id, osm_key: "amenity", name, housenumber: "4", street: "Lake Road", city: "Sampleton" },
+      geometry: { coordinates: [72.716, 24.5931] },
+    })
+    return route.fulfill({ headers: { "access-control-allow-origin": "*" }, json: { features: [near ? place("Sample Cafe", 1) : place("Sample Palace", 2)] } })
+  })
   if (onSocket) await page.routeWebSocket(/\/ws\?/, onSocket)
   const sent: { path: string; body: Record<string, unknown>; raw: string }[] = []
   let failed = false
@@ -173,28 +182,77 @@ test("stickers: one from the tray, and one made from a photo", async ({ page }) 
   expect(sent(/whatsapp\/media$/)[0].raw).toContain("WEBP")
 })
 
-test("a location: from a link, from here, and one sent before", async ({ page }) => {
+test("a location: from here, from what is near, and from where the pin was moved", async ({ page }) => {
   const sent = await openChat(page)
+  const dialog = page.getByRole("dialog", { name: "Send location" })
   await attach(page, "Location")
-  const where = page.getByLabel("Google Maps link, or latitude and longitude")
-  await where.fill("https://maps.app.goo.gl/abc")
-  await expect(page.getByText("A short link hides the place")).toBeVisible()
-  await expect(page.getByRole("button", { name: "Send location" })).toBeDisabled()
-  await page.getByRole("button", { name: "Use where I am now" }).click()
-  await expect(where).toHaveValue("24.592600, 72.715600")
-  await page.getByRole("button", { name: "Sample Shop" }).click()
-  await page.getByRole("button", { name: "Send location" }).click()
-  await expect(page.getByRole("dialog")).toHaveCount(0)
-  expect(sent(/send-location/)[0].body).toMatchObject({ latitude: 24.5926, longitude: 72.7156, name: "Sample Shop", address: "1 Lake Road" })
+  await expect(dialog.getByText("Nearby places")).toBeVisible()
+  await dialog.getByRole("button", { name: /Send your current location/ }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect.poll(() => sent(/send-location/)[0]?.body).toMatchObject({ latitude: 24.5926, longitude: 72.7156 })
+  expect(sent(/send-location/)[0].body).not.toHaveProperty("name")
+
+  await attach(page, "Location")
+  await dialog.getByRole("button", { name: /Sample Cafe/ }).click()
+  await expect.poll(() => sent(/send-location/)[1]?.body).toMatchObject({ latitude: 24.5931, longitude: 72.716, name: "Sample Cafe", address: "4 Lake Road, Sampleton" })
+  await expect(dialog).toHaveCount(0)
+
+  await attach(page, "Location")
+  await expect(dialog.getByRole("button", { name: /Send your current location/ })).toBeVisible()
+  await expect(dialog.getByRole("button", { name: /Send this location/ })).toHaveCount(0)
+  const map = (await dialog.getByRole("application").boundingBox())!
+  await page.mouse.move(map.x + 150, map.y + 90)
+  await page.mouse.down()
+  await page.mouse.move(map.x + 50, map.y + 90, { steps: 4 })
+  await page.mouse.up()
+  await dialog.getByRole("button", { name: /Send this location/ }).click()
+  await expect.poll(() => sent(/send-location/).length).toBe(3)
+  const moved = sent(/send-location/)[2].body as { latitude: number; longitude: number }
+  // A hundred pixels east at zoom 16.
+  expect(moved.longitude - 72.7156).toBeCloseTo((100 * 360) / (256 * 2 ** 16), 4)
+  expect(moved.latitude).toBeCloseTo(24.5926, 4)
 })
 
-test("a contact card: picked from the contacts, or refused with the reason", async ({ page }) => {
+test("a location: searched for, pasted as a link, one sent before, and a refusal", async ({ page }) => {
+  const sent = await openChat(page, { once: /send-location/ })
+  const dialog = page.getByRole("dialog", { name: "Send location" })
+  await attach(page, "Location")
+  const search = dialog.getByRole("searchbox")
+  await search.fill("https://maps.app.goo.gl/abc")
+  await expect(dialog.getByText("A short link hides the place")).toBeVisible()
+  await search.fill("24.6, 72.7")
+  await expect(dialog.getByRole("button", { name: /Send this place/ })).toBeVisible()
+  await search.fill("palace")
+  await dialog.getByRole("button", { name: /Sample Palace/ }).click()
+  await expect(dialog.getByRole("alert")).toContainText("Sample failure")
+  await dialog.getByRole("button", { name: /Sample Palace/ }).click()
+  await expect.poll(() => sent(/send-location/)[0]?.body).toMatchObject({ name: "Sample Palace" })
+  await expect(dialog).toHaveCount(0)
+
+  await attach(page, "Location")
+  await dialog.getByRole("button", { name: /Sample Shop/ }).click()
+  await expect.poll(() => sent(/send-location/)[1]?.body).toMatchObject({ latitude: 24.5926, longitude: 72.7156, name: "Sample Shop", address: "1 Lake Road" })
+})
+
+test("a location still goes out when the place service is down", async ({ page }) => {
+  const sent = await openChat(page)
+  await page.route(/photon\.komoot\.io/, (route) => route.abort())
+  await page.route(/tile\.openstreetmap\.org/, (route) => route.abort())
+  await attach(page, "Location")
+  const dialog = page.getByRole("dialog", { name: "Send location" })
+  await expect(dialog.getByText("Couldn't look up places right now")).toBeVisible({ timeout: 10_000 })
+  await dialog.getByRole("button", { name: /Send your current location/ }).click()
+  await expect.poll(() => sent(/send-location/).length).toBe(1)
+})
+
+test("a contact card: picked, looked at, sent, or refused with the reason", async ({ page }) => {
   const sent = await openChat(page, { once: /send-contact/ })
   await attach(page, "Contact")
-  const dialog = page.getByRole("dialog", { name: "Send a contact" })
+  const dialog = page.getByRole("dialog")
+  await dialog.getByRole("button", { name: "Someone not on the list" }).click()
   await expect(dialog.getByRole("button", { name: "Send contact" })).toBeDisabled()
+  await dialog.getByRole("button", { name: "Back to the list" }).click()
   await dialog.getByRole("button", { name: /Sample Meera/ }).click()
-  await expect(dialog.getByLabel("Name", { exact: true })).toHaveValue("Sample Meera")
   await dialog.getByRole("button", { name: "Send contact" }).click()
   await expect(dialog.getByRole("alert")).toContainText("Sample failure")
   await dialog.getByRole("button", { name: "Send contact" }).click()
@@ -202,12 +260,40 @@ test("a contact card: picked from the contacts, or refused with the reason", asy
   expect(sent(/send-contact/)[0].body).toMatchObject({ name: "Sample Meera", phone: expect.stringMatching(/^\d+$/), onWhatsapp: true })
 })
 
+test("a photo opens the device's own window, then a last look with a caption", async ({ page }) => {
+  const sent = await openChat(page)
+  await page.getByRole("button", { name: "Add to your message" }).click()
+  const window = page.waitForEvent("filechooser")
+  await page.getByRole("menuitem", { name: "Gallery" }).click()
+  await (await window).setFiles({ name: "lamp.png", mimeType: "image/png", buffer: PIXEL })
+  const dialog = page.getByRole("dialog", { name: "Send photo" })
+  await expect(dialog.getByAltText("The photo to send")).toBeVisible()
+  await dialog.getByLabel("Caption").fill("Our blue lamp")
+  await dialog.getByLabel("Caption").press("Enter")
+  await expect.poll(() => sent(/send-media/)[0]?.body).toMatchObject({ type: "image", mediaId: "up1", caption: "Our blue lamp" })
+  await expect(dialog).toHaveCount(0)
+})
+
+test("a document keeps its name, and a file can still go from a link", async ({ page }) => {
+  const sent = await openChat(page)
+  await page.getByLabel("File to send").setInputFiles({ name: "Price list.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") })
+  await page.getByRole("dialog", { name: "Send document" }).getByRole("button", { name: "Send", exact: true }).click()
+  await expect.poll(() => sent(/send-media/)[0]?.body).toMatchObject({ type: "document", mediaId: "up1", filename: "Price list.pdf" })
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  await attach(page, "File link")
+  const dialog = page.getByRole("dialog", { name: "Send a file from a link" })
+  await expect(dialog.getByRole("button", { name: "Send", exact: true })).toBeDisabled()
+  await dialog.getByLabel("Link").fill("https://example.com/files/menu.pdf")
+  await dialog.getByRole("button", { name: "Send", exact: true }).click()
+  await expect.poll(() => sent(/send-media/)[1]?.body).toMatchObject({ type: "document", link: "https://example.com/files/menu.pdf", filename: "menu.pdf" })
+})
+
 test("a photo from the computer's camera gets a caption first", async ({ page }) => {
   const sent = await openChat(page)
   await attach(page, "Camera")
   await page.getByRole("button", { name: "Take photo" }).click()
   await expect(page.getByAltText("The photo to send")).toBeVisible()
-  await page.getByLabel("Caption (optional)").fill("The blue one")
+  await page.getByLabel("Caption").fill("The blue one")
   await page.getByRole("button", { name: "Send", exact: true }).click()
   await expect.poll(() => sent(/send-media/)[0]?.body).toMatchObject({ type: "image", caption: "The blue one" })
 })
@@ -266,7 +352,7 @@ test.describe("on a small phone", () => {
     await expect(page.getByRole("button", { name: "Send message" })).toBeVisible()
     await page.getByRole("textbox", { name: "Message" }).fill("")
     await page.getByRole("button", { name: "Add to your message" }).tap()
-    await expect(page.getByRole("menuitem", { name: "List to choose from" })).toBeInViewport()
+    await expect(page.getByRole("menuitem", { name: "File link" })).toBeInViewport()
     await page.keyboard.press("Escape")
     await mic(page).tap()
     await expect(bar(page).getByRole("timer")).toHaveText("0:01")
@@ -274,4 +360,24 @@ test.describe("on a small phone", () => {
     await expect(bar(page)).toHaveCount(0)
     expect(sent(/whatsapp/)).toHaveLength(0)
   })
+})
+
+test("with the map service down, a location can still go", async ({ page }) => {
+  const sent = await openChat(page)
+  await page.route(/openstreetmap\.org|photon\.komoot\.io/, (route) => route.abort())
+  await attach(page, "Location")
+  const dialog = page.getByRole("dialog", { name: "Send location" })
+  await dialog.getByRole("button", { name: /Send your current location/ }).click()
+  await expect.poll(() => sent(/send-location/)[0]?.body).toMatchObject({ latitude: 24.5926, longitude: 72.7156 })
+})
+
+test("with the device's location blocked, a place can still be searched and sent", async ({ page, context }) => {
+  await context.clearPermissions()
+  const sent = await openChat(page)
+  await attach(page, "Location")
+  const dialog = page.getByRole("dialog", { name: "Send location" })
+  await expect(dialog.getByText(/blocking your location/)).toBeVisible()
+  await dialog.getByRole("searchbox").fill("sample palace")
+  await dialog.getByRole("button", { name: /Sample Palace/ }).click()
+  await expect.poll(() => sent(/send-location/)[0]?.body).toMatchObject({ name: "Sample Palace" })
 })

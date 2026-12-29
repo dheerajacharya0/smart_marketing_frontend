@@ -154,7 +154,7 @@ export function InteractiveDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(now) => !isSending && onOpenChange(now)}>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{kind === "buttons" ? "Reply Buttons" : "List Message"}</DialogTitle>
