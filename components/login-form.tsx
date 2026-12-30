@@ -12,6 +12,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
 import { PasswordInput } from "@/components/auth/password-input"
+import { useEarlyInput } from "@/hooks/use-early-input"
+import { cn } from "@/lib/utils"
 import { loginWithEmail, resendVerification } from "@/services/api"
 
 export default function LoginForm({ initialEmail }: { initialEmail?: string } = {}) {
@@ -23,6 +25,15 @@ export default function LoginForm({ initialEmail }: { initialEmail?: string } = 
   // Login answers 403 only for an address that has not been verified yet.
   const [unverified, setUnverified] = useState(false)
   const [resendState, setResendState] = useState<"idle" | "sending" | "sent">("idle")
+
+  // Pressed before React is ready, the browser would reload the page and wipe
+  // the form, so the button waits (looking normal) until then.
+  const [ready, setReady] = useState(false)
+  const formRef = useEarlyInput<HTMLFormElement>((el) => {
+    setEmail(el.querySelector<HTMLInputElement>("#email")?.value ?? "")
+    setPassword(el.querySelector<HTMLInputElement>("#password")?.value ?? "")
+    setReady(true)
+  })
 
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -59,7 +70,7 @@ export default function LoginForm({ initialEmail }: { initialEmail?: string } = 
   }
 
   return (
-    <form onSubmit={handleEmailLogin} className="space-y-5">
+    <form ref={formRef} onSubmit={handleEmailLogin} className="space-y-5">
       {error && (
         <div className="flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
           <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0" />
@@ -130,7 +141,11 @@ export default function LoginForm({ initialEmail }: { initialEmail?: string } = 
         </Label>
       </div>
 
-      <Button type="submit" className="h-11 w-full text-[15px]" disabled={isLoading}>
+      <Button
+        type="submit"
+        className={cn("h-11 w-full text-[15px]", !ready && "disabled:opacity-100")}
+        disabled={isLoading || !ready}
+      >
         {isLoading ? (
           <>
             <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Signing in…

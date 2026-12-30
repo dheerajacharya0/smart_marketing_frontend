@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test"
-import { compare, formatInr } from "../../lib/savings"
+import { COMPETITORS, CONVERSZIO, formatInr, monthlyTotal } from "../../lib/savings"
 
 /**
  * Public landing page (app/page.tsx). Runs against the frontend alone: the
@@ -17,6 +17,17 @@ async function gotoReady(page: Page, url: string) {
   await expect(page.getByRole("button", { name: /switch light or dark theme/i })).toHaveAttribute("data-ready", "true", {
     timeout: 20_000,
   })
+}
+
+/** Hold the scripts back, as on a slow phone: the HTML is up, React isn't. */
+async function holdScripts(page: Page) {
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route("**/_next/static/**/*.js", async (route) => {
+    await held
+    await route.continue()
+  })
+  return release
 }
 
 const VIEWPORTS = [
@@ -86,13 +97,85 @@ test("theme toggle switches and remembers light/dark", async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.dataset.lpTheme)).toBe(after)
 })
 
-test("calculator updates the comparison", async ({ page }) => {
+test("plan cards show prices and follow the billing period", async ({ page }) => {
   await gotoReady(page, "/#pricing")
-  await page.getByRole("button", { name: "1,00,000", exact: true }).click()
-  await expect(page.getByLabel("Monthly messages")).toHaveValue("1,00,000")
-  await page.getByRole("radio", { name: "Utility" }).click()
-  // Meta's bill plus the flat plan, no markup.
-  await expect(page.getByText(formatInr(compare(100_000, "utility").ours.total)).first()).toBeVisible()
+  const growth = page.getByRole("article", { name: "Growth", exact: true })
+  await expect(growth.getByText("₹2,999", { exact: true })).toBeVisible()
+  await page.getByRole("radio", { name: /yearly/i }).check({ force: true })
+  await expect(growth.getByText("₹2,399", { exact: true })).toBeVisible()
+  await expect(growth.getByText("₹28,788 once a year, before GST")).toBeVisible()
+  await growth.getByRole("link", { name: /start free trial/i }).click()
+  await expect(page).toHaveURL(/\/login\?mode=signup/)
+})
+
+test("what a visitor enters before the page finishes loading still counts", async ({ page }) => {
+  const release = await holdScripts(page)
+  await page.goto("/", { waitUntil: "commit" })
+  await page.locator("#pricing label", { hasText: "Yearly" }).click()
+  await page.getByLabel("1 · Your business name").fill("Chai Point")
+  await page.getByRole("textbox", { name: "Email address" }).first().fill("founder@example.com")
+  release()
+  const growth = page.getByRole("article", { name: "Growth", exact: true })
+  await expect(growth.getByText("₹2,399", { exact: true })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByLabel("1 · Your business name")).toHaveValue("Chai Point")
+  await page.getByRole("button", { name: /get started/i }).first().click()
+  await expect(page).toHaveURL(/email=founder%40example\.com/)
+})
+
+test("signup works even when pressed before the page finishes loading", async ({ page }) => {
+  await holdScripts(page)
+  await page.goto("/", { waitUntil: "commit" })
+  await page.getByRole("textbox", { name: "Email address" }).first().fill("founder@example.com")
+  await page.getByRole("button", { name: /get started/i }).first().click()
+  await expect(page).toHaveURL(/\/login\?mode=signup&email=founder%40example\.com/)
+})
+
+test("sign-in details filled before the page finishes loading are sent", async ({ page }) => {
+  const sent: unknown[] = []
+  await page.route("**/auth/login**", async (route) => {
+    const cors = {
+      "access-control-allow-origin": new URL(page.url()).origin,
+      "access-control-allow-credentials": "true",
+      "access-control-allow-headers": "content-type",
+    }
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors })
+    sent.push(route.request().postDataJSON())
+    return route.fulfill({ status: 401, headers: cors, json: { message: "Sample refusal" } })
+  })
+  const release = await holdScripts(page)
+  await page.goto("/login", { waitUntil: "commit" })
+  await page.locator("#email").fill("founder@example.com")
+  await page.locator("#password").fill("sample-value")
+  // Enter this early must not reload the page and wipe what was typed.
+  await page.locator("#password").press("Enter")
+  await expect(page.locator("#password")).toHaveValue("sample-value")
+  release()
+  await page.locator("form button[type=submit]").click({ timeout: 20_000 })
+  await expect.poll(() => sent[0]).toMatchObject({ email: "founder@example.com", password: "sample-value" })
+  // Whatever happens this early, the password never reaches the address.
+  expect(page.url()).not.toContain("sample-value")
+})
+
+test("coming back from signup leaves the billing switch working", async ({ page }) => {
+  await gotoReady(page, "/#pricing")
+  const growth = page.getByRole("article", { name: "Growth", exact: true })
+  const yearly = page.locator("#pricing label", { hasText: "Yearly" })
+  await yearly.click()
+  await growth.getByRole("link", { name: /start free trial/i }).click()
+  await expect(page).toHaveURL(/\/login/)
+  await page.goBack()
+  await expect(page.getByRole("button", { name: /switch light or dark theme/i })).toHaveAttribute("data-ready", "true")
+  await yearly.click()
+  await expect(growth.getByText("₹2,399", { exact: true })).toBeVisible()
+})
+
+test("compares the cost with other tools, with nothing to fill in", async ({ page }) => {
+  await gotoReady(page, "/#pricing")
+  const others = COMPETITORS.map((c) => monthlyTotal(c, 10_000))
+  const total = page.getByRole("row", { name: /total for 10,000 marketing messages/i })
+  await expect(total).toContainText(formatInr(monthlyTotal(CONVERSZIO, 10_000)))
+  await expect(total).toContainText(`${formatInr(Math.min(...others))} to ${formatInr(Math.max(...others))}`)
+  await expect(page.locator("#pricing input:not([type=radio])")).toHaveCount(0)
 })
 
 test("hero signup hands the email to the signup form", async ({ page }) => {
@@ -125,11 +208,16 @@ test("playground sends a campaign as the visitor's business", async ({ page }) =
   await expect(page).toHaveURL(/\/login\?mode=signup&email=owner%40example\.com/)
 })
 
-test("typing the secret word starts the Diwali easter egg", async ({ page }) => {
+test("typing the secret word starts the easter egg", async ({ page }) => {
   await gotoReady(page, "/")
   await page.locator("body").click({ position: { x: 5, y: 300 } })
-  await page.keyboard.type("diwali")
+  await page.keyboard.type("hello")
   await expect(page.getByText(/you found the secret/i)).toBeVisible()
+})
+
+test("names no festival, so the page never goes out of date", async ({ page }) => {
+  const html = await (await page.request.get("/")).text()
+  expect(html).not.toMatch(/diwali|🪔/i)
 })
 
 test("privacy notice is public", async ({ page }) => {

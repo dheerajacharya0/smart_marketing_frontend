@@ -10,6 +10,8 @@ import AuthShell from "@/components/auth/auth-shell"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { useEarlyInput } from "@/hooks/use-early-input"
+import { cn } from "@/lib/utils"
 import { requestPasswordReset } from "@/services/api"
 
 export default function ForgotPasswordPage() {
@@ -17,6 +19,14 @@ export default function ForgotPasswordPage() {
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
   const [sent, setSent] = useState(false)
+
+  // Pressed before React is ready, the browser would reload the page and wipe
+  // the form, so the button waits (looking normal) until then.
+  const [ready, setReady] = useState(false)
+  const formRef = useEarlyInput<HTMLFormElement>((el) => {
+    setEmail(el.querySelector<HTMLInputElement>("#email")?.value ?? "")
+    setReady(true)
+  })
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -65,7 +75,7 @@ export default function ForgotPasswordPage() {
       title="Reset your password"
       subtitle="Enter your email and we’ll send you a link to set a new password."
     >
-      <form onSubmit={handleSubmit} className="space-y-5">
+      <form ref={formRef} onSubmit={handleSubmit} className="space-y-5">
         {error && (
           <div className="flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
             <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0" />
@@ -86,7 +96,11 @@ export default function ForgotPasswordPage() {
           />
         </div>
 
-        <Button type="submit" className="h-11 w-full text-[15px]" disabled={isLoading}>
+        <Button
+          type="submit"
+          className={cn("h-11 w-full text-[15px]", !ready && "disabled:opacity-100")}
+          disabled={isLoading || !ready}
+        >
           {isLoading ? (
             <>
               <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Sending link…

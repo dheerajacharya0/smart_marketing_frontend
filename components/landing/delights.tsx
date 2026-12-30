@@ -3,13 +3,13 @@
 import { useEffect, useState } from "react"
 
 const AWAY_TITLE = "💬 Your customers are on WhatsApp…"
-const SECRET = "diwali"
-const PIECES = ["🪔", "✨", "🪔", "🎆", "✨", "🪔"]
+const SECRET = "hello"
+const PIECES = ["💬", "✨", "🎉", "💙", "✨", "👋"]
 
 /**
  * Small surprises for the landing page:
  * - leave the tab and its title nudges you back; return and it's restored;
- * - type "diwali" anywhere outside a field and diyas rain down.
+ * - type "hello" anywhere outside a field and emoji rain down.
  */
 export function Delights() {
   const [burst, setBurst] = useState(0)
@@ -73,7 +73,7 @@ export function Delights() {
           </span>
         ))}
       <div className="lp-pop absolute bottom-8 left-1/2 -translate-x-1/2 rounded-full border border-amber-400/50 bg-lp-elev px-5 py-3 text-sm font-semibold text-lp-fg shadow-[var(--lp-shadow)]">
-        🪔 Happy Diwali from Converszio, you found the secret!
+        👋 Hello from Converszio, you found the secret!
       </div>
     </div>
   )

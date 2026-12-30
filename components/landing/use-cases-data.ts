@@ -81,22 +81,22 @@ export const USE_CASES: UseCase[] = [
     ],
   },
   {
-    id: "festive",
-    label: "Festive broadcast",
+    id: "sale",
+    label: "Sale broadcast",
     industry: "Retail",
     category: "marketing",
     business: "Urban Ghar",
-    pitch: "One broadcast to every opted-in customer for Diwali, with a catalogue they can shop without leaving the chat.",
+    pitch: "One broadcast to every opted-in customer when your sale starts, with a catalogue they can shop without leaving the chat.",
     script: [
       {
         from: "biz",
         time: "9:00 AM",
-        media: { title: "Diwali Dhamaka 🪔", subtitle: "Flat 40% off home décor", gradient: "from-amber-300 via-orange-500 to-rose-600" },
-        text: "Light up your home this Diwali ✨ Our biggest sale starts now, till Sunday midnight.",
+        media: { title: "Big Home Sale 🎉", subtitle: "Flat 40% off home décor", gradient: "from-amber-300 via-orange-500 to-rose-600" },
+        text: "Give your home a fresh look ✨ Our biggest sale starts now, till Sunday midnight.",
         buttons: ["Shop the sale", "Show me lamps"],
       },
       { from: "user", time: "9:12 AM", text: "Show me lamps" },
-      { from: "biz", time: "9:12 AM", text: "Here are our 6 best-sellers under ₹999 🪔 Tap any to add to cart.", buttons: ["View catalogue"] },
+      { from: "biz", time: "9:12 AM", text: "Here are our 6 best-sellers under ₹999 ✨ Tap any to add to cart.", buttons: ["View catalogue"] },
     ],
   },
   {
