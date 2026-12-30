@@ -20,9 +20,23 @@ export function resendLabel(group: CampaignFailureGroup): string | null {
   return readyRepeats(group) > 0 ? `Retry ${people} anyway` : `Retry ${people}`
 }
 
+/** Everyone in the group who still hasn't got the message. */
+function open(group: CampaignFailureGroup): number {
+  return Math.max(0, group.count - (group.receivedCount ?? 0))
+}
+
+/** Under a group where another campaign has since reached some people, or null. */
+export function receivedNote(group: CampaignFailureGroup): string | null {
+  const n = Math.min(group.receivedCount ?? 0, group.count)
+  if (n === 0) return null
+  return n === 1
+    ? "1 person got this template from another campaign since, so they aren't sent it again."
+    : `${n.toLocaleString()} people got this template from another campaign since, so they aren't sent it again.`
+}
+
 /** How many in the group failed again after already being resent. */
 function repeats(group: CampaignFailureGroup): number {
-  return group.resendable ? Math.min(group.repeatCount ?? 0, group.count) : 0
+  return group.resendable ? Math.min(group.repeatCount ?? 0, open(group)) : 0
 }
 
 /**
@@ -42,7 +56,7 @@ function readyRepeats(group: CampaignFailureGroup): number {
  * person cause more failures; time alone won't fix it.
  */
 export function repeatWarning(group: CampaignFailureGroup): string | null {
-  return warningFor(group, repeats(group), group.count)
+  return warningFor(group, repeats(group), open(group))
 }
 
 /** The repeat warning for `n` of `total` people. */
@@ -66,7 +80,7 @@ function warningFor(group: CampaignFailureGroup, n: number, total: number): stri
  */
 export function waitingNote(group: CampaignFailureGroup): string | null {
   if (!group.resendable || !group.readyAt) return null
-  const waiting = group.count - group.readyCount
+  const waiting = open(group) - group.readyCount
   if (waiting <= 0) return null
   const at = new Date(group.readyAt)
   if (Number.isNaN(at.getTime())) return null
@@ -87,7 +101,7 @@ export function autoRetryNote(
   now: number = Date.now()
 ): string | null {
   if (!autoRetry || group.category !== "marketing_limit" || !group.resendable) return null
-  const pending = group.count - repeats(group)
+  const pending = open(group) - repeats(group)
   if (pending <= 0) return null
   const who = pending === 1 ? "1 person" : `${pending.toLocaleString()} people`
   const at = group.autoRetryAt ? new Date(group.autoRetryAt) : null

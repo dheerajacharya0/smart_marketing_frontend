@@ -66,6 +66,8 @@ interface EstimateParams {
   phoneNumberId?: string
   /** Drips: price only opted-in contacts, the only ones a drip reaches. */
   optedInOnly?: boolean
+  /** Leave out people who already got this template, as the campaign will. */
+  skipAlreadyReceived?: boolean
 }
 
 function buildParams(params: EstimateParams) {
@@ -81,6 +83,7 @@ function buildParams(params: EstimateParams) {
       : {}),
     ...(params.phoneNumberId ? { phoneNumberId: params.phoneNumberId } : {}),
     ...(params.optedInOnly ? { optedInOnly: true } : {}),
+    ...(params.skipAlreadyReceived ? { skipAlreadyReceived: true } : {}),
   }
 }
 
@@ -111,6 +114,7 @@ export function useCostEstimate({
     followUpCampaignId,
     followUpFilter,
     phoneNumberId,
+    skipAlreadyReceived,
   } = params
   // Rules arrive as a fresh object each render; the effect keys on content.
   const rulesKey = audienceRules ? JSON.stringify(audienceRules) : ""
@@ -138,6 +142,7 @@ export function useCostEstimate({
         followUpCampaignId,
         followUpFilter,
         phoneNumberId,
+        skipAlreadyReceived,
       }),
     )
       .then((estimate) => {
@@ -167,6 +172,7 @@ export function useCostEstimate({
     followUpCampaignId,
     followUpFilter,
     phoneNumberId,
+    skipAlreadyReceived,
   ])
 
   return state

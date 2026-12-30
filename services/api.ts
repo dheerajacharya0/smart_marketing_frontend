@@ -4140,7 +4140,7 @@ export type CampaignRecipientStatus = "pending" | "sent" | "delivered" | "read" 
  * Which recipients of an earlier campaign a follow-up goes to. All of them
  * count only people that campaign actually reached.
  */
-export type FollowUpFilter = "reached" | "not_replied" | "not_read" | "replied"
+export type FollowUpFilter = "reached" | "not_replied" | "not_read" | "replied" | "not_received"
 
 export interface Campaign {
   id: string
@@ -4177,6 +4177,8 @@ export interface Campaign {
   trackLinks?: boolean
   /** Opt-in: 131049 failures are sent once more automatically, 24h later. */
   autoRetryMarketingLimit?: boolean
+  /** People who already got this template from an earlier campaign were left out. */
+  skipAlreadyReceived?: boolean
   /** Labels added to each contact once their message was sent. */
   recipientTags?: string[]
   startedAt: string | null
@@ -4307,6 +4309,8 @@ export async function createCampaign(details: {
    * limit (131049), 24h after the failure. Off by default: retries cost money.
    */
   autoRetryMarketingLimit?: boolean
+  /** Leave out people who already got this template from an earlier campaign. */
+  skipAlreadyReceived?: boolean
   /** Labels added to each contact once their message is sent (max 5). */
   recipientTags?: string[]
   // At most one of audienceTag, segmentId, audienceRules, followUpCampaignId (400 otherwise)
@@ -5012,6 +5016,11 @@ export interface CampaignFailureGroup {
    * Meta's 24h aren't counted). Optional, like `repeatCount`.
    */
   readyRepeatCount?: number
+  /**
+   * How many of `count` got the same message from another campaign since. Never
+   * sent again, so the other counts leave them out. Optional, like `repeatCount`.
+   */
+  receivedCount?: number
   /**
    * Meta's marketing limit only: when an automatic retry (if the campaign has
    * it on) sends the never-resent ones. In the past means "on the next sweep".
@@ -5898,6 +5907,8 @@ export interface CampaignAudiencePreview {
   missingAttributes?: Record<string, number>
   /** Of `total`, how many the send skips as not reachable on WhatsApp. */
   unreachable?: number
+  /** How many in the audience already got `templateName`, whether or not `total` leaves them out. */
+  alreadyReceived?: number
 }
 
 /** Same audience query the send uses, so the count is the count messaged. */
@@ -5908,6 +5919,10 @@ export async function previewCampaignAudience(details: {
   audienceRules?: SegmentRules
   followUpCampaignId?: string
   followUpFilter?: FollowUpFilter
+  /** The template to be sent, to count who already got it. */
+  templateName?: string
+  /** Leave those people out of `total`, as the campaign would. */
+  skipAlreadyReceived?: boolean
   /** Contact attributes the message uses, to count who is missing each. */
   attributeKeys?: string[]
 }): Promise<CampaignAudiencePreview> {
@@ -5930,6 +5945,8 @@ export async function estimateCampaignCost(params: {
   phoneNumberId?: string
   /** Drips: only opted-in contacts are enrolled, so only they are priced. */
   optedInOnly?: boolean
+  /** Leave out people who already got this template, as the campaign will. */
+  skipAlreadyReceived?: boolean
 }): Promise<CampaignCostEstimate> {
   return apiRequest<CampaignCostEstimate>(BILLING_ENDPOINTS.ESTIMATE(params))
 }

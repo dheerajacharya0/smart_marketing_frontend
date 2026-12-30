@@ -359,6 +359,7 @@ export default function CampaignDetailPage() {
           not_read: `people who didn't read “${followedName}”`,
           reached: `everyone “${followedName}” reached`,
           replied: `people who replied to “${followedName}”`,
+          not_received: `people who didn't receive “${followedName}”`,
         }[followedFilter]
       : null
 
@@ -458,9 +459,8 @@ export default function CampaignDetailPage() {
                 deferredReason={campaign.deferredReason}
                 pauseReason={campaign.pauseReason}
               />
-              {/* A follow-up needs people the campaign reached; before the
-                  first send there is nobody to follow up. */}
-              {campaign.sentCount > 0 && (
+              {/* Before the first send there is nobody to follow up. */}
+              {(campaign.sentCount > 0 || campaign.failedCount > 0) && (
                 // Non-modal: a modal menu that opens a dialog leaves the page
                 // ignoring the next click once that dialog closes (Radix).
                 <DropdownMenu modal={false}>
@@ -471,7 +471,7 @@ export default function CampaignDetailPage() {
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-64">
                     <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-                      Send a new message to people from this campaign who…
+                      Send a message to people from this campaign who…
                     </DropdownMenuLabel>
                     <DropdownMenuSeparator />
                     {FOLLOW_UP_FILTER_ORDER.map((filter) => (
@@ -660,6 +660,9 @@ export default function CampaignDetailPage() {
                   "All contacts"
                 )}
               </DetailRow>
+              {campaign.skipAlreadyReceived && (
+                <DetailRow label="Left out">People who already received this template</DetailRow>
+              )}
               {campaign.seriesId && (
                 <DetailRow label="Repeats">
                   <Link href="/dashboard/campaigns" className="underline underline-offset-4 hover:text-primary">

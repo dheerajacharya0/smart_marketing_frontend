@@ -17,7 +17,7 @@ export interface CampaignPrefill {
   /** Why the wizard was opened; changes its title. */
   kind: "duplicate" | "followUp"
   name: string
-  /** Empty for a follow-up: a nudge usually says something different. */
+  /** Empty for most follow-ups: a nudge usually says something different. */
   templateName: string
   templateLanguage?: string
   templateParameters: string[]
@@ -37,17 +37,18 @@ export const FOLLOW_UP_FILTER_LABELS: Record<FollowUpFilter, string> = {
   not_read: "Didn't read",
   reached: "Everyone it reached",
   replied: "Replied",
+  not_received: "Didn't receive it",
 }
 
 /** Menu order: the follow-up people actually send first. */
-export const FOLLOW_UP_FILTER_ORDER: FollowUpFilter[] = ["not_replied", "not_read", "reached", "replied"]
+export const FOLLOW_UP_FILTER_ORDER: FollowUpFilter[] = ["not_replied", "not_read", "not_received", "reached", "replied"]
 
 /**
  * How many people each follow-up would reach, from the campaign's own counters.
  * An estimate for the menu only: the wizard shows the real count, which can
  * be lower because someone may have opted out since.
  */
-export function followUpCounts(c: Pick<Campaign, "sentCount" | "readCount" | "repliedCount">) {
+export function followUpCounts(c: Pick<Campaign, "sentCount" | "readCount" | "repliedCount" | "failedCount">) {
   const reached = c.sentCount
   const replied = Math.min(c.repliedCount ?? 0, reached)
   return {
@@ -55,6 +56,7 @@ export function followUpCounts(c: Pick<Campaign, "sentCount" | "readCount" | "re
     replied,
     not_replied: Math.max(0, reached - replied),
     not_read: Math.max(0, reached - Math.min(c.readCount, reached)),
+    not_received: c.failedCount ?? 0,
   } satisfies Record<FollowUpFilter, number>
 }
 
@@ -104,14 +106,20 @@ export function duplicatePrefill(c: Campaign, now: Date = new Date(), followedNa
   }
 }
 
-/** A new message to the people an earlier campaign reached, narrowed by `filter`. */
-export function followUpPrefill(c: Campaign, filter: FollowUpFilter): CampaignPrefill {
+/**
+ * A new message to the people an earlier campaign reached, narrowed by `filter`.
+ * Those it didn't reach get its own message, still to be received.
+ */
+export function followUpPrefill(c: Campaign, filter: FollowUpFilter, now: Date = new Date()): CampaignPrefill {
+  const audience: PrefillAudience = { mode: "followUp", campaignId: c.id, campaignName: c.name, filter }
+  const name = `${c.name} (follow-up)`
+  if (filter === "not_received") return { ...duplicatePrefill(c, now), kind: "followUp", name, audience }
   return {
     kind: "followUp",
-    name: `${c.name} (follow-up)`,
+    name,
     templateName: "",
     templateParameters: [],
     trackLinks: !!c.trackLinks,
-    audience: { mode: "followUp", campaignId: c.id, campaignName: c.name, filter },
+    audience,
   }
 }
