@@ -894,6 +894,7 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
                       message={msg}
                       contactName={conversation?.name || "?"}
                       accountId={context.accountId}
+                      conversationId={chatId}
                       isFirstOfGroup={i === 0}
                       renderContent={renderMessageContent}
                       canWrite={!windowClosed}
@@ -981,6 +982,7 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
         <LocationDialog
           accountId={context.accountId}
           phoneNumberId={context.phoneNumberId}
+          contactPhone={conversation?.contactWaId}
           onSend={handleSendLocation}
           onClose={() => setLocationOpen(false)}
         />

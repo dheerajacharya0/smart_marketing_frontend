@@ -426,6 +426,18 @@ test.describe("an open chat on a phone", () => {
   })
 })
 
+for (const [hour, words] of [["08", "Good morning"], ["14", "Good afternoon"], ["21", "Good evening"]]) {
+  test(`at ${hour}:00 the home page says ${words}, whenever it was built`, async ({ page }) => {
+    const errors: string[] = []
+    page.on("pageerror", (e) => errors.push(e.message))
+    await page.clock.setFixedTime(new Date(`2026-12-15T${hour}:00:00`))
+    await useSampleApi(page)
+    await page.goto("/dashboard")
+    await expect(page.getByText(words).first()).toBeVisible({ timeout: 20_000 })
+    expect(errors).toEqual([])
+  })
+}
+
 test("after picking an emoji the keyboard is back in the message", async ({ page }) => {
   await useSampleApi(page)
   await page.goto("/dashboard/chat/c1")
@@ -433,7 +445,7 @@ test("after picking an emoji the keyboard is back in the message", async ({ page
   await expect(box).toBeFocused({ timeout: 20_000 })
   await page.keyboard.type("Thanks")
   await page.getByRole("button", { name: "Insert emoji" }).click()
-  await page.getByRole("button", { name: "grin", exact: true }).click()
+  await page.getByRole("button", { name: /^grinning happy/ }).click()
   await page.keyboard.press("Escape")
   await expect(box).toBeFocused()
   await expect(box).toHaveValue(/^Thanks.+/)

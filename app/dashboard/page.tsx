@@ -1,7 +1,7 @@
 "use client"
 
 import { reportSilent } from "@/lib/observability"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import Link from "next/link"
 import { ArrowRight, MessageSquare, Send, Upload } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -35,6 +35,7 @@ function greeting() {
   if (hour < 18) return "Good afternoon"
   return "Good evening"
 }
+const never = () => () => {}
 
 export default function DashboardPage() {
   const [accountId, setAccountId] = useState<string | null>(null)
@@ -44,6 +45,8 @@ export default function DashboardPage() {
   const [accountResolved, setAccountResolved] = useState(false)
   const [accountLookupFailed, setAccountLookupFailed] = useState(false)
   const [userName, setUserName] = useState<string>("")
+  // The page is built ahead, at some other hour: the browser's own comes after.
+  const hello = useSyncExternalStore(never, greeting, () => "Welcome")
 
   // Re-run after a first connect from the welcome screen, so the dashboard
   // swaps to the connected view without a reload.
@@ -136,7 +139,7 @@ export default function DashboardPage() {
         accountId={accountId}
         phoneNumberId={phoneNumberId}
         canManage={can("manager")}
-        greeting={userName ? `${greeting()}, ${userName}` : greeting()}
+        greeting={userName ? `${hello}, ${userName}` : hello}
         campaigns={campaigns}
         campaignsLoading={!accountResolved || campaignsQuery.isLoading}
         campaignsFailed={campaignsQuery.isError && !campaignsQuery.data}

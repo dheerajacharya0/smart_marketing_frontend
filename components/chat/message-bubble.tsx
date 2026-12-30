@@ -3,10 +3,12 @@
 import { memo, useEffect, useState, type ReactNode } from "react"
 import { AlertTriangle, Ban, ChevronDown, CornerUpLeft, Forward, MousePointerClick, Sparkles, Star } from "lucide-react"
 import { Tick, tickStateOf, statusLabelOf } from "@/components/status-pill"
+import { LinkCard } from "@/components/chat/link-card"
 import { MediaBubble } from "@/components/chat/media-bubble"
 import { InteractiveBubble } from "@/components/chat/interactive-bubble"
 import { ContactsBubble, LocationBubble } from "@/components/chat/place-bubble"
 import { Quote } from "@/components/chat/quote"
+import { VoiceText } from "@/components/chat/voice-text"
 import { LinkedText } from "@/components/linked-text"
 import type { ConversationMessage } from "@/hooks/use-chat-messages"
 import {
@@ -17,6 +19,7 @@ import {
   QUEUED_STALE_MS,
   type MessageFailure,
 } from "@/lib/message-status"
+import { splitLinks } from "@/lib/links"
 import { canReply, quoteText } from "@/lib/message-actions"
 import { cn } from "@/lib/utils"
 
@@ -43,6 +46,7 @@ interface MessageBubbleProps {
   /** Who reacted, for a screen reader. */
   contactName: string
   accountId: string
+  conversationId: string
   isFirstOfGroup: boolean
   /** Resolves template placeholders — the raw row only carries the parameters. */
   renderContent: (message: ConversationMessage) => ReactNode
@@ -60,6 +64,7 @@ export const MessageBubble = memo(function MessageBubble({
   message,
   contactName,
   accountId,
+  conversationId,
   isFirstOfGroup,
   renderContent,
   canWrite,
@@ -76,6 +81,10 @@ export const MessageBubble = memo(function MessageBubble({
   // grouping must not collapse them. After a text it sits at the end of the
   // last line, or on a line of its own when that one is full.
   const isText = !message.media && !message.interactive && !message.location && !message.contacts
+  // Still on its way out, it isn't on our server to look up.
+  const saved = !message.id.startsWith("pending-")
+  const link =
+    isText && saved && !message.deleted && !message.templateName ? splitLinks(message.content).find((part) => part.kind === "link") : undefined
   const meta = (
     <span
       className={cn(
@@ -142,12 +151,17 @@ export const MessageBubble = memo(function MessageBubble({
           </button>
         )}
         {message.media ? (
-          <MediaBubble
-            media={message.media}
-            accountId={accountId}
-            sentAt={message.timestamp}
-            fromCustomer={!isOut}
-          />
+          <>
+            <MediaBubble
+              media={message.media}
+              accountId={accountId}
+              sentAt={message.timestamp}
+              fromCustomer={!isOut}
+            />
+            {!isOut && message.media.voice && (
+              <VoiceText accountId={accountId} conversationId={conversationId} messageId={message.id} transcript={message.media.transcript} />
+            )}
+          </>
         ) : message.interactive ? (
           <InteractiveBubble interactive={message.interactive} />
         ) : message.location ? (
@@ -172,6 +186,7 @@ export const MessageBubble = memo(function MessageBubble({
                 <MousePointerClick className="h-3 w-3" /> replied to menu
               </p>
             )}
+            {link?.kind === "link" && <LinkCard accountId={accountId} conversationId={conversationId} messageId={message.id} href={link.href} />}
             <div className="wa-text flow-root whitespace-pre-wrap break-words">
               {withLinks(renderContent(message))}
               {meta}

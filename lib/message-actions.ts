@@ -28,7 +28,7 @@ export const hasInfo = (m: ConversationMessage) => m.sender === "me" && isSaved(
 /** The words to copy; none for a photo without a caption. */
 export function copyTextOf(m: ConversationMessage, shown: string): string {
   if (m.deleted) return ""
-  if (m.media) return m.media.caption ?? ""
+  if (m.media) return m.media.caption ?? m.media.transcript ?? ""
   if (m.location) return mapUrl(m.location)
   if (m.contacts) return m.contacts.map((c) => [c.name, ...c.phones].join(" ")).join("\n")
   return shown

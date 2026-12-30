@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
-import { History, Loader2, LocateFixed, MapPin, Search } from "lucide-react"
+import { ExternalLink, History, Loader2, LocateFixed, MapPin, Search } from "lucide-react"
 
 import { MapView } from "@/components/chat/map-view"
 import { Button } from "@/components/ui/button"
@@ -10,10 +10,11 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input"
 import { getErrorMessage } from "@/lib/errors"
 import { focusItself } from "@/lib/focus-itself"
-import { isShortMapLink, parseSpot } from "@/lib/map-link"
-import { placesNear, searchPlaces } from "@/lib/places"
+import { parseSpot, placeInLink, shortMapLink } from "@/lib/map-link"
+import { checkRecipient } from "@/lib/phone-number"
+import { matches, placesNear, searchBackup, searchPlaces } from "@/lib/places"
 import { metresBetween, type LatLng } from "@/lib/world-map"
-import { listSentPlaces } from "@/services/api"
+import { expandMapLink, listSentPlaces } from "@/services/api"
 
 export interface PlaceToSend extends LatLng {
   name?: string
@@ -42,11 +43,14 @@ const round = ({ latitude, longitude }: LatLng): LatLng => ({ latitude: Number(l
 export function LocationDialog({
   accountId,
   phoneNumberId,
+  contactPhone,
   onSend,
   onClose,
 }: {
   accountId: string
   phoneNumberId: string
+  /** The customer's number: places in their country come first. */
+  contactPhone?: string
   /** Rejects with what to tell the user. */
   onSend: (place: PlaceToSend) => Promise<void>
   onClose: () => void
@@ -94,7 +98,6 @@ export function LocationDialog({
   }
   useEffect(() => {
     locate(false)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // Until this device is found, the last place sent is the best guess.
@@ -102,15 +105,41 @@ export function LocationDialog({
   const shown = center ?? (last ? { latitude: Number(last.latitude), longitude: Number(last.longitude) } : null)
 
   const words = query.trim()
-  const pasted = words ? parseSpot(words) : null
-  const settledWords = useSettled(words, SETTLE_MS)
-  const searching = words.length >= 2 && !pasted && !isShortMapLink(words)
-  const found = useQuery({
-    queryKey: ["places-search", settledWords],
-    queryFn: ({ signal }) => searchPlaces(settledWords, shown, signal),
-    enabled: searching && settledWords === words,
+  // The long address is behind a short link, and only our server can ask for it.
+  const short = shortMapLink(words)
+  const opened = useQuery({
+    queryKey: ["map-link", short],
+    queryFn: ({ signal }) => expandMapLink(short!, signal),
+    enabled: !!short,
     staleTime: Infinity,
-    retry: 1,
+    retry: false,
+  })
+  const typed = short ? (opened.data ?? "") : words
+  const pasted = typed ? parseSpot(typed) : null
+  /** Phones share a link with the name of the place in it, and no numbers. */
+  const inLink = pasted ? null : placeInLink(typed)
+  const wanted = inLink ?? typed
+  const settledWords = useSettled(wanted, SETTLE_MS)
+  const searching = wanted.length >= 2 && !pasted && !/^https?:\/\//i.test(wanted)
+  /** A link that leads to no place. */
+  const lost = !!words && !pasted && !searching && !opened.isFetching && (inLink === "" || opened.isError || /^https?:\/\//i.test(wanted))
+  const country = contactPhone ? checkRecipient(contactPhone).country : undefined
+  const found = useQuery({
+    // The same words lead elsewhere from another spot, or for a customer abroad.
+    queryKey: ["places-search", settledWords, country, shown?.latitude.toFixed(2), shown?.longitude.toFixed(2)],
+    queryFn: ({ signal }) => searchPlaces(settledWords, { near: shown, country }, signal),
+    enabled: searching && settledWords === wanted,
+    staleTime: Infinity,
+    retry: false,
+  })
+  /** Asked for by hand: when the usual search is down, or doesn't have it, as with names in Hindi. */
+  const [askedAgain, setAskedAgain] = useState("")
+  const backup = useQuery({
+    queryKey: ["places-backup", askedAgain, country, shown?.latitude.toFixed(1), shown?.longitude.toFixed(1)],
+    queryFn: ({ signal }) => searchBackup(askedAgain, { near: shown, country }, signal),
+    enabled: !!askedAgain && askedAgain === wanted,
+    staleTime: Infinity,
+    retry: false,
   })
   const spot = useSettled(shown, SETTLE_MS)
   const near = useQuery({
@@ -118,7 +147,7 @@ export function LocationDialog({
     queryFn: ({ signal }) => placesNear(spot!, signal),
     enabled: !!spot && !words && (!!center || !locating),
     staleTime: Infinity,
-    retry: 1,
+    retry: false,
     placeholderData: keepPreviousData,
   })
 
@@ -155,8 +184,13 @@ export function LocationDialog({
       </li>
     )
   }
+  /** Your own shop is often on no free map, but was sent before. */
+  const known = words ? (searching ? sentBefore?.filter(({ content }) => matches(content, inLink ? inLink.split(",")[0] : wanted)) : []) : sentBefore
   const away = !!shown && moved.current && (!here || metresBetween(shown, here) > SAME_SPOT_M)
-  const places = searching ? found : near
+  const asked = searching && askedAgain === wanted
+  /** What the first map had stays when the other has nothing. */
+  const noMore = asked && !!found.data?.length && (backup.isError || backup.data?.length === 0)
+  const places = !searching ? near : asked && !noMore ? backup : found
 
   return (
     <Dialog open onOpenChange={(open) => !open && !sending && onClose()}>
@@ -212,8 +246,10 @@ export function LocationDialog({
         <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2">
           {pasted ? (
             <ul>{row("pasted", MapPin, pasted.name ?? "Send this place", `${pasted.latitude}, ${pasted.longitude}`, () => void send("pasted", pasted), true)}</ul>
-          ) : words && isShortMapLink(words) ? (
-            <p className="px-2 py-3 text-sm text-destructive">A short link hides the place. Search for its name instead, or open the link and copy the long address.</p>
+          ) : opened.isFetching ? (
+            <p className="px-2 py-3 text-sm text-foreground-secondary">Opening the link…</p>
+          ) : lost ? (
+            <p className="px-2 py-3 text-sm text-destructive">Couldn&apos;t find the place in that link. Search for its name instead.</p>
           ) : (
             <>
               {!words && (
@@ -224,11 +260,11 @@ export function LocationDialog({
                     : row("find", LocateFixed, locating ? "Finding where you are…" : "Use your current location", hereError ?? undefined, () => locate(true), true)}
                 </ul>
               )}
-              {!words && !!sentBefore?.length && (
+              {!!known?.length && (
                 <>
                   <h3 className="px-2 pb-1 pt-3 text-sm font-medium text-foreground-secondary">Sent before</h3>
                   <ul>
-                    {sentBefore.slice(0, 5).map(({ id, content }) => {
+                    {known.slice(0, 5).map(({ id, content }) => {
                       const place = { latitude: Number(content.latitude), longitude: Number(content.longitude), name: content.name, address: content.address }
                       return row(id, History, place.name || place.address || `${place.latitude}, ${place.longitude}`, place.name ? place.address : undefined, () => void send(id, place))
                     })}
@@ -241,11 +277,48 @@ export function LocationDialog({
                   {places.data?.length ? (
                     <ul>{places.data.map((place) => row(place.id, MapPin, place.name, place.address || undefined, () => void send(place.id, place)))}</ul>
                   ) : places.isError ? (
-                    <p className="px-2 py-3 text-sm text-foreground-secondary">Couldn&apos;t look up places right now. The pin and your own location still work.</p>
-                  ) : places.isSuccess ? (
-                    <p className="px-2 py-3 text-sm text-foreground-secondary">{searching ? "No place found. Try another name, or paste a Google Maps link." : "No named places here. Move the map, or search."}</p>
+                    <p className="px-2 py-3 text-sm text-foreground-secondary">
+                      Couldn&apos;t look up places right now.{searching ? "" : " The pin and your own location still work."}
+                    </p>
+                  ) : places.isSuccess && searching && known?.length ? null : places.isSuccess ? (
+                    <p className="px-2 py-3 text-sm text-foreground-secondary">{inLink ? "That link has the name of the place but not the spot, and it isn't on this map." : searching ? "No place found. Try another name, or add the city." : "No named places here. Move the map, or search."}</p>
                   ) : (
                     <p className="px-2 py-3 text-sm text-foreground-secondary">Looking…</p>
+                  )}
+                  {noMore && (
+                    <p role="status" className="px-2 py-3 text-sm text-foreground-secondary">
+                      {backup.isError ? "Couldn't search the other map right now." : "The other map has nothing more."}
+                    </p>
+                  )}
+                  {searching && !places.isPending && (!asked || backup.isError) && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="mx-2 my-2 h-11"
+                      disabled={backup.isFetching}
+                      onClick={() => (asked ? void backup.refetch() : setAskedAgain(wanted))}
+                    >
+                      {asked ? "Try again" : "Search another map"}
+                    </Button>
+                  )}
+                  {/* Many small shops are only on Google's map, which can't be searched from here for free. */}
+                  {searching && !places.isPending && (
+                    <a
+                      href={`https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query: wanted })}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="focus-ring mt-1 flex min-h-14 items-center gap-4 rounded-md px-2 hover:bg-accent"
+                    >
+                      <ExternalLink className="h-6 w-6 text-foreground-secondary" aria-hidden />
+                      <span className="min-w-0 flex-1 py-1.5">
+                        <span className="block text-base">Not here? Find it on Google Maps</span>
+                        <span className="block text-sm text-foreground-secondary">
+                          {inLink
+                            ? "Press and hold on the place there and copy the numbers it shows. Then type the name above, and paste the numbers after it."
+                            : "Press Share there, copy the link, and paste it above. Once sent, you find it here by name."}
+                        </span>
+                      </span>
+                    </a>
                   )}
                 </>
               )}

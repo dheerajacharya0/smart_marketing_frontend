@@ -8,7 +8,9 @@ import { EmojiGrid } from "@/components/chat/emoji-picker"
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import type { ConversationMessage } from "@/hooks/use-chat-messages"
+import { isTouchDevice } from "@/hooks/use-looking"
 import { useSwipeToReply } from "@/hooks/use-swipe-to-reply"
+import { focusItself } from "@/lib/focus-itself"
 import { canForward, canReact, canReply, canStar, copyTextOf, hasInfo, QUICK_EMOJI } from "@/lib/message-actions"
 import { cn } from "@/lib/utils"
 
@@ -164,7 +166,8 @@ export function MessageMenu({
       </ContextMenu>
 
       <Dialog open={!!reactTarget && !reactTarget.deleted} onOpenChange={(now) => !now && setReactingTo(null)}>
-        <DialogContent className="max-w-sm">
+        {/* On a phone the search would bring the keyboard up over the emoji. */}
+        <DialogContent className="max-w-sm" onOpenAutoFocus={isTouchDevice() ? focusItself : undefined}>
           <DialogHeader>
             <DialogTitle>React</DialogTitle>
             <DialogDescription>The customer sees it on their message.</DialogDescription>
