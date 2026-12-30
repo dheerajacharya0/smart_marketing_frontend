@@ -23,6 +23,7 @@ import {
   failurePauseText,
   isFailurePaused,
   repeatWarning,
+  receivedNote,
   resendConfirmText,
   resendLabel,
   waitingNote,
@@ -80,6 +81,7 @@ export function CampaignFailureGroups({
           const auto = canResend ? autoRetryNote(group, campaign.autoRetryMarketingLimit) : null
           const waiting = canResend && !auto ? waitingNote(group) : null
           const repeated = canResend ? repeatWarning(group) : null
+          const received = receivedNote(group)
           return (
             <div
               key={group.code ?? "other"}
@@ -94,6 +96,7 @@ export function CampaignFailureGroups({
                   )}
                 </div>
                 <p className="text-sm text-muted-foreground">{group.hint}</p>
+                {received && <p className="text-xs text-muted-foreground">{received}</p>}
                 {auto && <p className="text-xs text-muted-foreground">{auto}</p>}
                 {waiting && <p className="text-xs text-muted-foreground">{waiting}</p>}
                 {repeated && (

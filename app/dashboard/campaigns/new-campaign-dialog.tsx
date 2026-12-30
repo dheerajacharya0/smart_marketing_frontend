@@ -6,6 +6,7 @@ import { getErrorMessage, getErrorStatus } from "@/lib/errors"
 import { toastActionError } from "@/lib/plan-limit-toast"
 import { FileUp, Loader2, Plus, Reply, Users } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
@@ -188,6 +189,12 @@ export function NewCampaignDialog({
   // Contacts in the audience with no value for a column the message uses.
   const [missingAttributes, setMissingAttributes] = useState<Record<string, number>>({})
   const [unreachableCount, setUnreachableCount] = useState(0)
+  // People in the audience an earlier campaign already sent this template to.
+  const [receivedCount, setReceivedCount] = useState(0)
+  // The audience with those people in it, whichever way the box is ticked.
+  const [everyoneCount, setEveryoneCount] = useState(0)
+  // Null until the user decides; see skipReceived.
+  const [skipPick, setSkipPick] = useState<boolean | null>(null)
   const [fallbackDrafts, setFallbackDrafts] = useState<Record<string, string>>({})
   // `labelsTouched` stops the suggested label from coming back after the user
   // removed it, when they step back and forward again.
@@ -217,6 +224,12 @@ export function NewCampaignDialog({
   const spec = useMemo(() => templateSpec(selectedTemplate), [selectedTemplate])
   // Null unless the template was approved with an image/video/document header.
   const headerFormat = selectedTemplate ? templateHeaderMediaFormat(selectedTemplate) : null
+  // A template with nothing to fill in says the same thing every time, so a
+  // second copy is a mistake more often than not. One with variables or its own
+  // image may carry a new offer, and a follow-up picks its people on purpose:
+  // there it is only pointed out.
+  const alwaysTheSame = !!selectedTemplate && templateNeedsNoInputs(spec) && !headerFormat
+  const skipReceived = skipPick ?? (alwaysTheSame && audienceMode !== "followUp")
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
   // A repeating broadcast names each send "<name> · <day>" itself, so its
   // default name carries no date of its own.
@@ -254,6 +267,8 @@ export function NewCampaignDialog({
     setBreakdownTotal(null)
     setMissingAttributes({})
     setUnreachableCount(0)
+    setReceivedCount(0)
+    setSkipPick(null)
     setFallbackDrafts({})
     setLabels([])
     setLabelsTouched(false)
@@ -435,12 +450,16 @@ export function NewCampaignDialog({
   const coverageKey = coverageKeys.join("\u0000")
   const baseKey = audienceMode === "tag" ? JSON.stringify(baseTagSelector(tagAudience) ?? null) : ""
 
+  // Carries on into the review: someone quick would otherwise send before
+  // hearing who already has the message.
+  const counting = open && step >= 1
   // Audience size, from the same server query the send uses — so contacts who
   // opted out are already left out, and the number is the number messaged.
   useEffect(() => {
-    if (!open || step !== 1) return
+    if (!counting) return
     if (!selectorKey) {
       setAudienceCount(null)
+      setReceivedCount(0)
       setAudienceLoading(false)
       return
     }
@@ -450,6 +469,8 @@ export function NewCampaignDialog({
       previewCampaignAudience({
         accountId: context.accountId,
         ...(JSON.parse(selectorKey) as AudienceSelector),
+        templateName,
+        ...(skipReceived ? { skipAlreadyReceived: true } : {}),
         ...(coverageKey ? { attributeKeys: coverageKey.split("\u0000") } : {}),
       })
         .then((res) => {
@@ -457,15 +478,21 @@ export function NewCampaignDialog({
           setAudienceCount(res.total)
           setMissingAttributes(res.missingAttributes ?? {})
           setUnreachableCount(res.unreachable ?? 0)
+          setReceivedCount(res.alreadyReceived ?? 0)
+          setEveryoneCount(res.total + (skipReceived ? (res.alreadyReceived ?? 0) : 0))
         })
-        .catch(() => live && setAudienceCount(null))
+        .catch(() => {
+          if (!live) return
+          setAudienceCount(null)
+          setReceivedCount(0)
+        })
         .finally(() => live && setAudienceLoading(false))
     }, COUNT_DEBOUNCE_MS)
     return () => {
       live = false
       clearTimeout(timer)
     }
-  }, [open, step, selectorKey, coverageKey, context.accountId])
+  }, [counting, selectorKey, coverageKey, templateName, skipReceived, context.accountId])
 
   // The other tags of the people the starting tags pick. Counted over the
   // starting tags only, so a tag you skip stays listed and can be brought back.
@@ -513,6 +540,11 @@ export function NewCampaignDialog({
     setAudienceMode("tag")
   }
 
+  // Only what the user saw and left ticked. A repeating broadcast sends the
+  // same template to the same people by design.
+  const leavesOut = receivedCount > 0 && skipReceived && scheduleMode !== "repeat"
+  const messagedCount = audienceCount != null && scheduleMode === "repeat" ? everyoneCount : audienceCount
+
   // Priced on the review step, once the template and audience are both settled.
   // Earlier would mean re-pricing on every keystroke of an audience the customer
   // is still choosing, and the estimate walks the same audience query the send
@@ -524,6 +556,7 @@ export function NewCampaignDialog({
     templateName,
     ...(selectedTemplate?.language ? { templateLanguage: selectedTemplate.language } : {}),
     ...(audienceSelector ?? {}),
+    ...(leavesOut ? { skipAlreadyReceived: true } : {}),
   })
 
   const previewText = useMemo(() => {
@@ -550,9 +583,11 @@ export function NewCampaignDialog({
     if (step === 1) {
       if (audienceMode === "tag" && !audienceSelector) return "Pick a label"
       if (audienceMode === "segment" && !segmentId) return "Pick a segment"
+      if (audienceCount === 0 && receivedCount > 0) return "Everyone here already received this template. Untick “Skip them” to send it again"
       if (audienceCount === 0) return "Nobody in this audience can be messaged. Pick another."
     }
     if (step === 2) {
+      if (audienceLoading) return "Still counting who this reaches. Try again in a moment"
       if (scheduleMode === "later") {
         if (!scheduledLocal) return "Pick a date and time"
         if (new Date(scheduledLocal).getTime() <= Date.now()) return "Scheduled time must be in the future"
@@ -624,6 +659,7 @@ export function NewCampaignDialog({
         ...(headerFormat && headerMedia ? { headerMedia } : {}),
         ...(trackLinks ? { trackLinks: true } : {}),
         ...(autoRetry ? { autoRetryMarketingLimit: true } : {}),
+        ...(leavesOut ? { skipAlreadyReceived: true } : {}),
         ...(labels.length ? { recipientTags: labels } : {}),
         // At most one audience selector; none means everyone not opted out.
         ...(audienceSelector ?? {}),
@@ -689,7 +725,13 @@ export function NewCampaignDialog({
           <div className="space-y-4">
             <div className="grid gap-2">
               <Label>Template</Label>
-              <Select value={templateName} onValueChange={setTemplateName}>
+              <Select
+                value={templateName}
+                onValueChange={(v) => {
+                  setTemplateName(v)
+                  setSkipPick(null)
+                }}
+              >
                 <SelectTrigger>
                   <SelectValue
                     placeholder={
@@ -728,7 +770,7 @@ export function NewCampaignDialog({
                   {starter.templateHint}
                 </p>
               )}
-              {prefill?.kind === "followUp" && (
+              {prefill?.kind === "followUp" && followUp?.filter !== "not_received" && (
                 <p className="text-xs text-muted-foreground">
                   A follow-up usually says something new: a reminder, a deadline, or a different offer.
                 </p>
@@ -928,14 +970,18 @@ export function NewCampaignDialog({
               ) : audienceCount === 0 ? (
                 <span className="text-sm">
                   <span className="font-medium text-destructive">
-                    {audienceMode === "followUp"
-                      ? "Nobody from that campaign matches, or they have opted out since."
-                      : "Nobody in this audience can be messaged."}
+                    {receivedCount > 0
+                      ? "Everyone here already received this template."
+                      : audienceMode === "followUp"
+                        ? "Nobody from that campaign matches, or they have opted out since."
+                        : "Nobody in this audience can be messaged."}
                   </span>
                   <span className="mt-1 block text-muted-foreground">
-                    {audienceMode === "tag"
-                      ? "Remove a Skip or Only, or pick another label."
-                      : "Pick another audience, or upload the people you want to reach."}
+                    {receivedCount > 0
+                      ? "Untick “Skip them” to send it again, or pick another audience."
+                      : audienceMode === "tag"
+                        ? "Remove a Skip or Only, or pick another label."
+                        : "Pick another audience, or upload the people you want to reach."}
                   </span>
                 </span>
               ) : (
@@ -955,6 +1001,28 @@ export function NewCampaignDialog({
                 </span>
               )}
             </div>
+            {audienceCount != null && receivedCount > 0 && (
+              <div className="space-y-3 rounded-md border border-warning/40 bg-warning-soft p-3 text-sm">
+                <p>
+                  <span className="font-medium">
+                    {receivedCount.toLocaleString()} of{" "}
+                    {everyoneCount.toLocaleString()}
+                  </span>{" "}
+                  already received this template from an earlier campaign.
+                  {!alwaysTheSame && " If your message says something new this time, send it to everyone."}
+                </p>
+                <div className="flex min-h-6 items-center gap-2">
+                  <Checkbox
+                    id="skip-received"
+                    checked={skipReceived}
+                    onCheckedChange={(v) => setSkipPick(v === true)}
+                  />
+                  <Label htmlFor="skip-received" className="flex-1 cursor-pointer py-1">
+                    Skip them
+                  </Label>
+                </div>
+              </div>
+            )}
             {Object.entries(missingAttributes)
               .filter(([key, n]) => n > 0 && coverageKeys.includes(key))
               .map(([key, n]) => (
@@ -1256,11 +1324,19 @@ export function NewCampaignDialog({
                   <dt className="text-muted-foreground">Audience</dt>
                   <dd className="text-right">
                     {audienceLabel}
-                    {audienceCount != null
-                      ? ` (${audienceCount} contact${audienceCount === 1 ? "" : "s"})`
+                    {messagedCount != null
+                      ? ` (${messagedCount} contact${messagedCount === 1 ? "" : "s"})`
                       : ""}
                   </dd>
                 </div>
+                {receivedCount > 0 && (
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-muted-foreground">Already received it</dt>
+                    <dd className="text-right">
+                      {receivedCount.toLocaleString()} {leavesOut ? "skipped" : "will get it again"}
+                    </dd>
+                  </div>
+                )}
                 <div className="flex justify-between gap-4">
                   <dt className="text-muted-foreground">Labels</dt>
                   <dd className="text-right">{labels.length ? labels.join(", ") : "None"}</dd>

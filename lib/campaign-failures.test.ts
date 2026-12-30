@@ -4,6 +4,7 @@ import {
   autoRetryNote,
   failurePauseText,
   isFailurePaused,
+  receivedNote,
   repeatWarning,
   resendConfirmText,
   resendLabel,
@@ -39,6 +40,19 @@ describe("resendLabel", () => {
   it("offers nothing that would fail again, or nothing ready yet", () => {
     expect(resendLabel(group({ code: 131026, category: "recipient", resendable: false, readyCount: 0 }))).toBeNull()
     expect(resendLabel(group({ code: 131049, category: "marketing_limit", readyCount: 0 }))).toBeNull()
+  })
+})
+
+describe("people another campaign has reached since", () => {
+  const capped = group({ code: 131049, category: "marketing_limit", count: 10, readyCount: 6, receivedCount: 4 })
+
+  it("says so, and leaves them out of every other line", () => {
+    expect(receivedNote(group())).toBeNull()
+    expect(receivedNote(capped)).toMatch(/^4 people got this template/)
+    expect(resendLabel(capped)).toBe("Retry 6 people")
+    expect(waitingNote({ ...capped, readyAt: "2026-12-31T10:00:00Z" })).toBeNull()
+    expect(autoRetryNote(capped, true)).toContain("6 people")
+    expect(autoRetryNote({ ...capped, count: 4, readyCount: 0 }, true)).toBeNull()
   })
 })
 

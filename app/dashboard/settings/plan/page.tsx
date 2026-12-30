@@ -91,7 +91,7 @@ const TIER_BLURB: Record<PlanTier, string> = {
 }
 
 const SUPPORT_LABEL: Record<string, string> = {
-  self_serve: "Self-serve",
+  self_serve: "Email support",
   priority_email: "Priority email",
   priority_dedicated: "Priority chat + onboarding call",
 }

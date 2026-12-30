@@ -29,6 +29,21 @@ describe("relabelForToday", () => {
   })
 })
 
+describe("following up people who didn't receive it", () => {
+  it("starts with the campaign's own message, which they have yet to get", () => {
+    const p = followUpPrefill(campaign, "not_received", oct1)
+    expect(p).toMatchObject({
+      kind: "followUp",
+      name: "Diwali Sale (follow-up)",
+      templateName: "promo",
+      templateParameters: ["{{name}}"],
+      audience: { mode: "followUp", campaignId: "c1", filter: "not_received" },
+    })
+    expect(followUpPrefill(campaign, "not_read", oct1).templateName).toBe("")
+    expect(followUpCounts({ ...campaign, failedCount: 3 }).not_received).toBe(3)
+  })
+})
+
 describe("duplicatePrefill", () => {
   it("copies the message and audience and dates the labels today", () => {
     const p = duplicatePrefill(campaign, oct1)
@@ -88,6 +103,6 @@ describe("followUpPrefill", () => {
 
 describe("followUpCounts", () => {
   it("derives each group from the campaign's counters", () => {
-    expect(followUpCounts(campaign)).toEqual({ reached: 10, replied: 2, not_replied: 8, not_read: 4 })
+    expect(followUpCounts(campaign)).toEqual({ reached: 10, replied: 2, not_replied: 8, not_read: 4, not_received: 0 })
   })
 })

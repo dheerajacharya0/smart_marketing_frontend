@@ -95,6 +95,8 @@ export const BILLING_ENDPOINTS = {
     phoneNumberId?: string
     /** Drips: count only opted-in contacts. */
     optedInOnly?: boolean
+    /** Leave out people who already got this template. */
+    skipAlreadyReceived?: boolean
   }) => {
     const query = new URLSearchParams({
       accountId: params.accountId,
@@ -108,6 +110,7 @@ export const BILLING_ENDPOINTS = {
     if (params.followUpFilter) query.set("followUpFilter", params.followUpFilter)
     if (params.phoneNumberId) query.set("phoneNumberId", params.phoneNumberId)
     if (params.optedInOnly) query.set("optedInOnly", "true")
+    if (params.skipAlreadyReceived) query.set("skipAlreadyReceived", "true")
     return `${API_BASE_URL}/billing/estimate?${query.toString()}`
   },
   /** The customer's invoicing details, and the tax the subscription charge attracts. */

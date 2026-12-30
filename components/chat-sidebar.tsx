@@ -41,6 +41,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/empty-state"
 import { LoadFailed } from "@/components/load-failed"
+import { ScrollRow } from "@/components/scroll-row"
 import { ChatRow, rowHeight } from "@/components/chat/chat-row"
 import { MessageHits } from "@/components/chat/message-hits"
 import { ConversationLabels } from "@/components/chat/conversation-meta"
@@ -252,7 +253,7 @@ export function ChatSidebar() {
               </Link>
             </Button>
           </div>
-          <div role="group" aria-label="Which chats" className="-mx-3 flex gap-2 overflow-x-auto px-3 py-0.5 [scrollbar-width:none]">
+          <ScrollRow label="Which chats" className="-mx-3">
             <Chip on={!filtered} onClick={() => setView(ALL_CHATS)}>
               All
             </Chip>
@@ -290,7 +291,7 @@ export function ChatSidebar() {
             <Chip on={false} onClick={() => setStarredOpen(true)}>
               <Star className="h-3.5 w-3.5" aria-hidden /> Starred
             </Chip>
-          </div>
+          </ScrollRow>
         </div>
       )}
 
