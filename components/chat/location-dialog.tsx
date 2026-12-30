@@ -12,7 +12,7 @@ import { getErrorMessage } from "@/lib/errors"
 import { focusItself } from "@/lib/focus-itself"
 import { parseSpot, placeInLink, shortMapLink } from "@/lib/map-link"
 import { checkRecipient } from "@/lib/phone-number"
-import { placesNear, searchBackup, searchPlaces } from "@/lib/places"
+import { matches, placesNear, searchBackup, searchPlaces } from "@/lib/places"
 import { metresBetween, type LatLng } from "@/lib/world-map"
 import { expandMapLink, listSentPlaces } from "@/services/api"
 
@@ -125,17 +125,18 @@ export function LocationDialog({
   const lost = !!words && !pasted && !searching && !opened.isFetching && (inLink === "" || opened.isError || /^https?:\/\//i.test(wanted))
   const country = contactPhone ? checkRecipient(contactPhone).country : undefined
   const found = useQuery({
-    queryKey: ["places-search", settledWords],
+    // The same words lead elsewhere from another spot, or for a customer abroad.
+    queryKey: ["places-search", settledWords, country, shown?.latitude.toFixed(2), shown?.longitude.toFixed(2)],
     queryFn: ({ signal }) => searchPlaces(settledWords, { near: shown, country }, signal),
     enabled: searching && settledWords === wanted,
     staleTime: Infinity,
     retry: false,
   })
-  /** Asked for by hand after the usual search failed. */
+  /** Asked for by hand: when the usual search is down, or doesn't have it, as with names in Hindi. */
   const [askedAgain, setAskedAgain] = useState("")
   const backup = useQuery({
-    queryKey: ["places-backup", askedAgain, country],
-    queryFn: ({ signal }) => searchBackup(askedAgain, { country }, signal),
+    queryKey: ["places-backup", askedAgain, country, shown?.latitude.toFixed(1), shown?.longitude.toFixed(1)],
+    queryFn: ({ signal }) => searchBackup(askedAgain, { near: shown, country }, signal),
     enabled: !!askedAgain && askedAgain === wanted,
     staleTime: Infinity,
     retry: false,
@@ -183,8 +184,13 @@ export function LocationDialog({
       </li>
     )
   }
+  /** Your own shop is often on no free map, but was sent before. */
+  const known = words ? (searching ? sentBefore?.filter(({ content }) => matches(content, inLink ? inLink.split(",")[0] : wanted)) : []) : sentBefore
   const away = !!shown && moved.current && (!here || metresBetween(shown, here) > SAME_SPOT_M)
-  const places = !searching ? near : askedAgain === wanted ? backup : found
+  const asked = searching && askedAgain === wanted
+  /** What the first map had stays when the other has nothing. */
+  const noMore = asked && !!found.data?.length && (backup.isError || backup.data?.length === 0)
+  const places = !searching ? near : asked && !noMore ? backup : found
 
   return (
     <Dialog open onOpenChange={(open) => !open && !sending && onClose()}>
@@ -254,11 +260,11 @@ export function LocationDialog({
                     : row("find", LocateFixed, locating ? "Finding where you are…" : "Use your current location", hereError ?? undefined, () => locate(true), true)}
                 </ul>
               )}
-              {!words && !!sentBefore?.length && (
+              {!!known?.length && (
                 <>
                   <h3 className="px-2 pb-1 pt-3 text-sm font-medium text-foreground-secondary">Sent before</h3>
                   <ul>
-                    {sentBefore.slice(0, 5).map(({ id, content }) => {
+                    {known.slice(0, 5).map(({ id, content }) => {
                       const place = { latitude: Number(content.latitude), longitude: Number(content.longitude), name: content.name, address: content.address }
                       return row(id, History, place.name || place.address || `${place.latitude}, ${place.longitude}`, place.name ? place.address : undefined, () => void send(id, place))
                     })}
@@ -271,20 +277,29 @@ export function LocationDialog({
                   {places.data?.length ? (
                     <ul>{places.data.map((place) => row(place.id, MapPin, place.name, place.address || undefined, () => void send(place.id, place)))}</ul>
                   ) : places.isError ? (
-                    <>
-                      <p className="px-2 py-3 text-sm text-foreground-secondary">
-                        Couldn&apos;t look up places right now.{searching ? "" : " The pin and your own location still work."}
-                      </p>
-                      {searching && places !== backup && (
-                        <Button type="button" variant="outline" className="mx-2 mb-2 h-11" onClick={() => setAskedAgain(wanted)}>
-                          Search another map
-                        </Button>
-                      )}
-                    </>
-                  ) : places.isSuccess ? (
-                    <p className="px-2 py-3 text-sm text-foreground-secondary">{searching ? "No place found. Try another name, or add the city." : "No named places here. Move the map, or search."}</p>
+                    <p className="px-2 py-3 text-sm text-foreground-secondary">
+                      Couldn&apos;t look up places right now.{searching ? "" : " The pin and your own location still work."}
+                    </p>
+                  ) : places.isSuccess && searching && known?.length ? null : places.isSuccess ? (
+                    <p className="px-2 py-3 text-sm text-foreground-secondary">{inLink ? "That link has the name of the place but not the spot, and it isn't on this map." : searching ? "No place found. Try another name, or add the city." : "No named places here. Move the map, or search."}</p>
                   ) : (
                     <p className="px-2 py-3 text-sm text-foreground-secondary">Looking…</p>
+                  )}
+                  {noMore && (
+                    <p role="status" className="px-2 py-3 text-sm text-foreground-secondary">
+                      {backup.isError ? "Couldn't search the other map right now." : "The other map has nothing more."}
+                    </p>
+                  )}
+                  {searching && !places.isPending && (!asked || backup.isError) && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="mx-2 my-2 h-11"
+                      disabled={backup.isFetching}
+                      onClick={() => (asked ? void backup.refetch() : setAskedAgain(wanted))}
+                    >
+                      {asked ? "Try again" : "Search another map"}
+                    </Button>
                   )}
                   {/* Many small shops are only on Google's map, which can't be searched from here for free. */}
                   {searching && !places.isPending && (
@@ -297,7 +312,11 @@ export function LocationDialog({
                       <ExternalLink className="h-6 w-6 text-foreground-secondary" aria-hidden />
                       <span className="min-w-0 flex-1 py-1.5">
                         <span className="block text-base">Not here? Find it on Google Maps</span>
-                        <span className="block text-sm text-foreground-secondary">Press Share there, copy the link, and paste it above.</span>
+                        <span className="block text-sm text-foreground-secondary">
+                          {inLink
+                            ? "Press and hold on the place there and copy the numbers it shows. Then type the name above, and paste the numbers after it."
+                            : "Press Share there, copy the link, and paste it above. Once sent, you find it here by name."}
+                        </span>
                       </span>
                     </a>
                   )}

@@ -408,6 +408,61 @@ test("when the place search is down, another map can be asked", async ({ page })
   await expect.poll(() => sent(/send-location/)[0]?.body).toMatchObject({ latitude: 24.5, longitude: 72.7, name: "Sample Palace", address: "Sampleton" })
 })
 
+test("a shop on no free map: sent once with its numbers, then found by name", async ({ page }) => {
+  const sent = await openChat(page)
+  const headers = (origin?: string) => ({ "access-control-allow-origin": origin ?? "*", "access-control-allow-credentials": "true" })
+  await page.route(/photon\.komoot\.io/, (route) => route.fulfill({ headers: headers(), json: { features: [] } }))
+  await page.route(/localhost:3000\/chat\/reusable/, (route) =>
+    route.fulfill({ headers: headers(route.request().headers()["origin"]), json: [{ id: "p1", conversationId: "c1", content: { latitude: 24.6, longitude: 72.7, name: "Sample Hill Resort", address: "Sampleton" } }] }),
+  )
+  await attach(page, "Location")
+  const dialog = page.getByRole("dialog", { name: "Send location" })
+  const search = dialog.getByRole("searchbox")
+  await search.fill("https://www.google.com/maps/place/Other+Resort,+Sampleton/data=!4m2")
+  await expect(dialog.getByText("has the name of the place but not the spot")).toBeVisible()
+  // The same shop's link again, now that it was sent: here is its spot.
+  await search.fill("https://www.google.com/maps/place/Sample+Hill+Resort,+9+Lake+Road,+Sampleton/data=!4m2")
+  await expect(dialog.getByRole("button", { name: /Sample Hill Resort/ })).toBeVisible()
+  await search.fill("sample hill")
+  await expect(dialog.getByRole("button", { name: /Sample Hill Resort/ })).toBeVisible()
+  await expect(dialog.getByText("No place found")).toHaveCount(0)
+  await search.fill("Other Resort 24.62921, 72.75601")
+  await dialog.getByRole("button", { name: /Other Resort/ }).click()
+  await expect.poll(() => sent(/send-location/)[0]?.body).toMatchObject({ latitude: 24.62921, longitude: 72.75601, name: "Other Resort" })
+})
+
+test("another map can be asked too when the first one doesn't have the place", async ({ page }) => {
+  await openChat(page)
+  const headers = { "access-control-allow-origin": "*" }
+  const place = (name: string) => ({ properties: { osm_type: "N", osm_id: 7, osm_key: "shop", name }, geometry: { coordinates: [72.7, 24.5] } })
+  await page.route(/photon\.komoot\.io/, (route) => route.fulfill({ headers, json: { features: [place("First Lamps")] } }))
+  let more = [{ osm_type: "node", osm_id: 1, name: "Second Lamps", display_name: "Second Lamps, Sampleton", lat: "24.5", lon: "72.7" }]
+  let down = false
+  await page.route(/nominatim\.openstreetmap\.org/, (route) => (down ? route.abort() : route.fulfill({ headers, json: more })))
+  await attach(page, "Location")
+  const dialog = page.getByRole("dialog", { name: "Send location" })
+  const again = dialog.getByRole("button", { name: "Search another map" })
+  await dialog.getByRole("searchbox").fill("lamps")
+  await expect(dialog.getByRole("button", { name: /First Lamps/ })).toBeVisible()
+  await again.click()
+  await expect(dialog.getByRole("button", { name: /Second Lamps/ })).toBeVisible()
+  await expect(again).toHaveCount(0)
+  // Nothing there: what was found first is still here to send.
+  more = []
+  await dialog.getByRole("searchbox").fill("first lamps")
+  await again.click()
+  await expect(dialog.getByText("The other map has nothing more.")).toBeVisible()
+  // It failed: another try is one press away.
+  down = true
+  await dialog.getByRole("searchbox").fill("lamps two")
+  await again.click()
+  await expect(dialog.getByText("Couldn't search the other map right now.")).toBeVisible()
+  down = false
+  await dialog.getByRole("button", { name: "Try again" }).click()
+  await expect(dialog.getByText("The other map has nothing more.")).toBeVisible()
+  await expect(dialog.getByRole("button", { name: /First Lamps/ })).toBeVisible()
+})
+
 test("a voice message as text, a link's card, and any emoji", async ({ page }) => {
   const errors: string[] = []
   page.on("pageerror", (e) => errors.push(e.message))

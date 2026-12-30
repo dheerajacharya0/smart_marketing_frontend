@@ -119,6 +119,26 @@ describe("searchPlaces", () => {
   })
 })
 
+it("leaves out places abroad that only sound a little like it", async () => {
+  answers = () => features(feature("Far Field", { countrycode: "GB" }, [-1, 52]), feature("Old Tower", { countrycode: undefined }, [70, 10]), feature("Sample Tower", { countrycode: "FR" }, [2, 48]), feature("Tower Sampler"))
+  expect(names(await searchPlaces("sample tower", { near: JAIPUR, country: "IN" }))).toEqual(["Tower Sampler", "Sample Tower", "Old Tower"])
+  expect(names(await searchPlaces("sample tower", { near: JAIPUR }))).toHaveLength(4)
+})
+
+it("counts what is near you as home, for a customer from abroad too", async () => {
+  const abroad = feature("Hotel Lamp", { countrycode: "US", city: "Sampleton" }, [-90, 38])
+  answers = () => features(abroad, feature("Hotel Lamps House"))
+  expect((await searchPlaces("lampp", { near: JAIPUR, country: "US" })).map((p) => p.latitude)).toEqual([38, 26.91])
+  answers = () => features(abroad, feature("Hotel Lamp"))
+  expect((await searchPlaces("hotel lamp", { near: JAIPUR, country: "US" })).length).toBe(2)
+  answers = () => [{ osm_id: 1, name: "Hotel Lamp", lat: "26.9", lon: "75.7" }]
+  asked.length = 0
+  await searchBackup("hotel lamp", { near: JAIPUR, country: "US" })
+  expect(asked).toHaveLength(1)
+  expect(asked[0].searchParams.get("viewbox")).toBe("71.29,22.41,80.29,31.41")
+  expect(asked[0].searchParams.has("countrycodes")).toBe(false)
+})
+
 it("doesn't wait again for a service that is down, until a minute later", async () => {
   vi.useFakeTimers()
   const typedOn = new AbortController()

@@ -23,6 +23,9 @@ const POINTS = new Set(["bus_stop", "stop", "stop_position", "platform", "crossi
 const SAME_PLACE_M = 400
 /** "Shop, area": the shop is this close to the middle of the area. */
 const IN_AREA_M = 15_000
+/** Around the spot the search starts from: a day's drive. */
+const AROUND_M = 500_000
+const AROUND_DEGREES = 4.5
 const RETRY_MS = 700
 const TIMEOUT_MS = 6_000
 
@@ -74,6 +77,11 @@ const plain = (text: string) =>
     .trim()
     .toLowerCase()
 const wordsOf = (text: string) => plain(text).split(" ").filter(Boolean)
+/** Whether its name and address have every word, the last one maybe half typed. */
+export const matches = (place: { name?: string; address?: string }, text: string) => {
+  const [there, words] = [` ${plain(`${place.name ?? ""} ${place.address ?? ""}`)}`, wordsOf(text)]
+  return words.length > 0 && words.every((word) => there.includes(` ${word}`))
+}
 /** How many of these words its name has. */
 const carries = (place: Place, words: string[]) => words.filter((word) => ` ${plain(place.name)}`.includes(` ${word}`)).length
 
@@ -143,12 +151,16 @@ function middleOf(country: string): Promise<LatLng | null> {
 export async function searchPlaces(text: string, { near, country }: Around, signal?: AbortSignal): Promise<Place[]> {
   const middle = !near && country ? await middleOf(country) : null
   const bias = near ? around(near, 14) : middle ? around(middle, 5) : {}
-  const look = async (q: string, more: Record<string, string> = bias) => read(await ask("/api/", { q, limit: "20", ...more }, signal))
+  // Around you is home too: a customer from abroad is sent places here.
+  const home = (p: Found) => !country || p.country === country || (!!near && metresBetween(near, p) < AROUND_M)
+  // It answers with something at any price. Abroad, only what was really asked for.
+  const look = async (q: string, more: Record<string, string> = bias) =>
+    read(await ask("/api/", { q, limit: "20", ...more }, signal)).filter((p) => home(p) || !p.country || matches(p, q))
 
   const ranked = (places: Found[], shop: string[]) => {
     // Stops only when there is nothing else to show.
     const real = places.some((p) => !p.point) ? places.filter((p) => !p.point) : places
-    const rank = (p: Found) => 2 * (shop.length - carries(p, shop)) + (country && p.country !== country ? 1 : 0)
+    const rank = (p: Found) => 2 * (shop.length - carries(p, shop)) + (home(p) ? 0 : 1)
     return unique([...real].sort((a, b) => rank(a) - rank(b))).slice(0, 15)
   }
   const inArea = async (shop: string, area: string) => {
@@ -203,7 +215,7 @@ interface BackupPlace {
  * OpenStreetMap's own search, for when the usual one is down. Only on a press
  * of a button: its rules forbid searching while someone types.
  */
-export async function searchBackup(words: string, { country }: Around, signal?: AbortSignal): Promise<Place[]> {
+export async function searchBackup(words: string, { near, country }: Around, signal?: AbortSignal): Promise<Place[]> {
   const search = async (more: Record<string, string>) => {
     const res = await get(`https://nominatim.openstreetmap.org/search?${new URLSearchParams({ q: words, format: "jsonv2", limit: "15", "accept-language": "en", ...more })}`, signal)
     if (!res.ok) throw new Error(`Backup place search answered ${res.status}`)
@@ -216,6 +228,18 @@ export async function searchBackup(words: string, { country }: Around, signal?: 
       return [{ id: `${p.osm_type}${p.osm_id}`, name: name.slice(0, 256), address, latitude, longitude, country: "", point: false }]
     })
   }
-  const home = country ? await search({ countrycodes: country.toLowerCase() }) : []
-  return unique(home.length ? home : await search({}))
+  const [lat, lon] = [near?.latitude ?? 0, near?.longitude ?? 0]
+  const first: Record<string, string> | null = near
+    ? { viewbox: [lon - AROUND_DEGREES, lat - AROUND_DEGREES, lon + AROUND_DEGREES, lat + AROUND_DEGREES].map((n) => n.toFixed(2)).join(), bounded: "1" }
+    : country
+      ? { countrycodes: country.toLowerCase() }
+      : null
+  if (first) {
+    const home = await search(first)
+    if (home.length) return unique(home)
+    // It allows one question a second.
+    await new Promise((done) => setTimeout(done, 1000))
+    signal?.throwIfAborted()
+  }
+  return unique(await search({}))
 }
