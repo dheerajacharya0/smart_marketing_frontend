@@ -22,7 +22,8 @@ import { env } from "@/lib/env"
 import { Faq } from "@/components/landing/faq"
 import { Logo } from "@/components/landing/logo"
 import { SignupStart } from "@/components/landing/signup-start"
-import { Calculator } from "@/components/landing/calculator"
+import { PriceComparison } from "@/components/landing/comparison"
+import { Plans } from "@/components/landing/plans"
 import { NavLinks } from "@/components/landing/nav-links"
 import { UseCases } from "@/components/landing/use-cases"
 import { PhoneChat } from "@/components/landing/phone"
@@ -33,8 +34,9 @@ import { Playground } from "@/components/landing/playground"
 import { Delights } from "@/components/landing/delights"
 import { ShareOnWhatsApp } from "@/components/landing/share-whatsapp"
 import { USE_CASES } from "@/components/landing/use-cases-data"
-import { META_RATES_INR } from "@/lib/savings"
+import { COMPETITORS_CHECKED, META_RATES_INR } from "@/lib/savings"
 import { FAQ, faqJsonLd } from "@/lib/landing-faq"
+import { planOffersJsonLd } from "@/lib/plan-prices"
 import { SITE_URL } from "@/lib/site"
 import { LEGAL_ENTITY } from "@/components/landing/legal-page"
 import "./landing.css"
@@ -77,8 +79,8 @@ export const metadata: Metadata = {
   },
 }
 
-// No `offers.price`: Google requires structured data to match what the page
-// shows, and the page shows no plan price. Add it back alongside a visible price.
+// Google requires structured data to match what the page shows, so `offers`
+// comes from the same prices as the plan cards.
 const JSON_LD = [
   {
     "@context": "https://schema.org",
@@ -89,6 +91,7 @@ const JSON_LD = [
     operatingSystem: "Web",
     description:
       "WhatsApp marketing and customer conversation platform: campaigns, automated follow-ups, a shared team inbox and sales reporting, built on the WhatsApp Cloud API. Meta bills message charges directly, with no markup.",
+    offers: planOffersJsonLd(),
   },
   {
     "@context": "https://schema.org",
@@ -107,7 +110,7 @@ const ROW_A = [
   "Appointment reminders",
   "Invoice reminders",
   "Login OTPs",
-  "Diwali & festive campaigns",
+  "Sale announcements",
   "Abandoned cart recovery",
   "COD confirmation",
 ]
@@ -121,7 +124,7 @@ const ROW_B = [
 ]
 
 /** Decoded one after another under the hero headline. */
-const ROTATING = ["Diwali offer.", "cart reminder.", "follow-up.", "order update.", "customer reply."]
+const ROTATING = ["weekend offer.", "cart reminder.", "follow-up.", "order update.", "customer reply."]
 
 /**
  * Campaign events rising behind the hero — what a business sees happen once
@@ -136,7 +139,7 @@ const PARTICLES: [string, number, number, number, number][] = [
   ["🎯 Segment: VIP", 76, 10.5, 9, -15],
   ["📦 Order update", 81, 11.5, 1.2, 15],
   ["💬 New enquiry", 86, 9, 6.2, -25],
-  ["🪔 Diwali offer", 91, 12, 3.4, 10],
+  ["🎉 Weekend offer", 91, 12, 3.4, 10],
   ["📈 Sale attributed", 95, 13, 8.2, -20],
 ]
 
@@ -251,7 +254,7 @@ export default function Home() {
             ))}
           </div>
 
-          <section className="relative mx-auto grid max-w-7xl items-center gap-14 px-4 pb-24 pt-14 sm:px-8 sm:pt-20 lg:grid-cols-[1.15fr_1fr] lg:pb-28">
+          <section className="relative mx-auto grid max-w-7xl grid-cols-1 items-center gap-14 px-4 pb-24 pt-14 sm:px-8 sm:pt-20 lg:grid-cols-[1.15fr_1fr] lg:pb-28">
             <div>
               <div className="lp-rise inline-flex items-center gap-2.5 rounded-full border border-lp-line bg-lp-card py-1.5 pl-2 pr-4">
                 <span className="relative flex size-2.5">
@@ -367,7 +370,7 @@ export default function Home() {
               </p>
             </Reveal>
           </div>
-          <div className="mt-12 grid gap-4 md:grid-cols-3">
+          <div className="mt-12 grid grid-cols-1 gap-4 md:grid-cols-3">
             {PILLARS.map(({ icon: Icon, visual, t, d, points }, i) => (
               <Reveal key={t} delay={i * 120}>
                 <SpotlightCard className="group h-full p-7">
@@ -423,7 +426,7 @@ export default function Home() {
             <SplitHeading text="From sign-up to first campaign" accent="in one sitting." className={H2} />
           </div>
           <JourneyLine />
-          <div className="mt-12 grid gap-4 md:mt-5 md:grid-cols-3">
+          <div className="mt-12 grid gap-4 grid-cols-1 md:mt-5 md:grid-cols-3">
             {STEPS.map(({ icon: Icon, t, d }, i) => (
               <Reveal key={t} delay={i * 120}>
                 <SpotlightCard className="group h-full p-6">
@@ -450,18 +453,21 @@ export default function Home() {
                 <p className="mt-5 text-lg leading-relaxed text-lp-muted">
                   A WhatsApp tool&apos;s bill usually shows a plan and &ldquo;message charges&rdquo;. With many tools,
                   those charges are Meta&apos;s price <em>plus</em> a markup. With Converszio, Meta bills you directly,
-                  no markup line. See it for your own volume below.
+                  no markup line. You pay us one flat price.
                 </p>
               </Reveal>
             </div>
-            <Reveal delay={120} className="mt-14">
-              <Calculator />
+            <Reveal delay={120} className="mt-12">
+              <Plans />
             </Reveal>
-            <p className="mt-10 max-w-3xl text-xs leading-relaxed text-lp-subtle">
-              Meta rates: India, per delivered message, before 18% GST. Marketing ₹0.8631, utility and authentication ₹0.115.
-              Competitor figures use each tool&apos;s entry paid plan from its public pricing page and estimated markups on
-              Meta&apos;s rate; actual plans, seat fees and markups vary. Service conversations and other countries are not
-              included. Estimates only.{" "}
+            <h3 className="font-landing mt-20 text-center text-2xl font-semibold text-lp-fg">Converszio and other tools, side by side</h3>
+            <Reveal delay={120} className="mt-8">
+              <PriceComparison />
+            </Reveal>
+            <p className="mx-auto mt-4 max-w-3xl text-xs leading-relaxed text-lp-subtle">
+              Before GST. Totals are the plan plus marketing messages to India; Meta&apos;s own rate is ₹{META_RATES_INR.marketing} each.
+              Other tools: the lowest paid WhatsApp plan of WATI, AiSensy, Interakt and Gallabox at its monthly price (Gallabox
+              bills quarterly), from their own websites on {COMPETITORS_CHECKED}. Prices can change.{" "}
               <Link href="/whatsapp-api-pricing-india" className="underline underline-offset-4 hover:text-lp-fg">
                 WhatsApp API pricing in India, explained
               </Link>
@@ -474,7 +480,7 @@ export default function Home() {
           <Eyebrow>Why Converszio</Eyebrow>
           <SplitHeading text="Clear costs." accent="Shared work." className={`${H2} max-w-2xl`} />
 
-          <div className="mt-12 grid gap-4 md:grid-cols-3">
+          <div className="mt-12 grid grid-cols-1 gap-4 md:grid-cols-3">
             <Reveal className="md:col-span-2">
               <SpotlightCard className="h-full p-7 sm:p-9">
                 <div className="flex flex-col gap-8 sm:flex-row sm:items-end sm:justify-between">
@@ -514,7 +520,7 @@ export default function Home() {
             <Reveal delay={100} className="md:col-span-2">
               <SpotlightCard className="h-full p-7 sm:p-9">
                 <h3 className="font-landing text-2xl font-semibold text-lp-fg">Everything in one workflow</h3>
-                <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                   {FEATURE_GROUPS.map(({ icon: Icon, t, items }) => (
                     <div key={t} className="group rounded-2xl border border-lp-line bg-lp-elev p-4 transition hover:-translate-y-1 hover:border-lp-accent-line">
                       <Icon className="size-5 text-lp-accent transition-transform group-hover:scale-125" />
@@ -540,7 +546,7 @@ export default function Home() {
         </section>
 
         {/* FAQ */}
-        <section id="faq" className="mx-auto grid max-w-7xl scroll-mt-20 gap-10 px-4 pb-24 sm:px-8 sm:pb-28 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
+        <section id="faq" className="mx-auto grid max-w-7xl scroll-mt-20 grid-cols-1 gap-10 px-4 pb-24 sm:px-8 sm:pb-28 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
           <div>
             <Eyebrow>FAQ</Eyebrow>
             <SplitHeading text="Questions," accent="answered plainly." className={H2} />
@@ -623,7 +629,7 @@ export default function Home() {
           </nav>
           <div className="md:text-right">
             <p>© {new Date().getFullYear()} Converszio. WhatsApp is a trademark of Meta Platforms, Inc.</p>
-            <p className="mt-1 text-xs opacity-70">Psst, type &ldquo;diwali&rdquo; anywhere on this page.</p>
+            <p className="mt-1 text-xs">Psst, type &ldquo;hello&rdquo; anywhere on this page.</p>
           </div>
         </div>
       </footer>

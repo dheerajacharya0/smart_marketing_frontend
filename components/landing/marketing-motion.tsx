@@ -71,7 +71,7 @@ export function CampaignFunnel({ className }: { className?: string }) {
           <Megaphone className="size-3.5" />
         </span>
         <div className="min-w-0">
-          <p className="truncate font-semibold text-lp-fg">Diwali offer</p>
+          <p className="truncate font-semibold text-lp-fg">Weekend offer</p>
           <p className="text-[0.65rem] text-lp-subtle">Example campaign</p>
         </div>
         <span className="relative ml-auto flex size-2">

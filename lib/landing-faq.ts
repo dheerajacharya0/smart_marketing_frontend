@@ -1,3 +1,4 @@
+import { monthlyPricesSentence } from "@/lib/plan-prices"
 import { META_RATES_INR } from "@/lib/savings"
 import { FREE_SERVICE_REPLIES_PER_MONTH, META_PRICING_CHECKED, STARTING_MESSAGING_LIMIT } from "@/lib/meta-pricing"
 
@@ -37,7 +38,7 @@ const { marketing, utility } = META_RATES_INR
 export const FAQ: FaqItem[] = [
   {
     q: "How much does the WhatsApp Business API cost in India?",
-    a: `Meta charges per delivered message: ₹${marketing} for marketing and ₹${utility} for utility and authentication messages, plus 18% GST (rates as of ${META_PRICING_CHECKED.month}; Meta revises them quarterly). Converszio adds 0% markup. You pay Meta directly, and Converszio charges a flat monthly subscription.`,
+    a: `Meta charges per delivered message: ₹${marketing} for marketing and ₹${utility} for utility and authentication messages, plus 18% GST (rates as of ${META_PRICING_CHECKED.month}; Meta revises them quarterly). Converszio adds 0% markup. You pay Meta directly, and Converszio charges a flat subscription: ${monthlyPricesSentence()}, before GST.`,
   },
   {
     q: "Is the WhatsApp Business API free?",
@@ -49,7 +50,7 @@ export const FAQ: FaqItem[] = [
   },
   {
     q: "If there's no markup, how does Converszio make money?",
-    a: "From a flat monthly subscription: Starter, Growth or Pro. Meta bills your own WhatsApp Business Account for messages, by card or UPI prepaid, so there is no Converszio wallet and nothing for us to mark up. We never take a cut of your messages.",
+    a: `From a flat subscription: ${monthlyPricesSentence()}, before GST, and less if you pay quarterly or yearly. Meta bills your own WhatsApp Business Account for messages, by card or UPI prepaid, so there is no Converszio wallet and nothing for us to mark up. We never take a cut of your messages.`,
   },
   {
     q: "Can I keep my WhatsApp Business app and number?",
@@ -69,7 +70,7 @@ export const FAQ: FaqItem[] = [
   },
   {
     q: "What can I do with Converszio?",
-    a: "Targeted campaigns and segments, drip sequences, automation flows that respond to replies, a shared team inbox, WhatsApp Flows forms, WhatsApp calling, tracked links with click analytics, number health alerts, and an API with webhooks. Campaigns automatically skip contacts who opted out.",
+    a: "Targeted campaigns and segments, drip sequences, automation flows that respond to replies, a shared team inbox, WhatsApp Flows forms, WhatsApp calling, tracked links with click analytics, number health alerts, and an API with webhooks. Calling, the API and webhooks need the Growth or Pro plan. Campaigns automatically skip contacts who opted out.",
   },
   {
     q: "How do I get started?",

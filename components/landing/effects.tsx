@@ -159,7 +159,7 @@ export function ScrambleWords({ words, interval = 2600, className }: { words: st
   }, [words, interval])
 
   return (
-    <span className={className} style={{ minWidth: `${maxLen}ch` }} aria-live="off">
+    <span className={className} style={{ minWidth: `min(100%, ${maxLen}ch)` }} aria-live="off">
       {display}
     </span>
   )

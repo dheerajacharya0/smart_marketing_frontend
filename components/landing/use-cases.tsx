@@ -10,7 +10,7 @@ import { USE_CASES } from "@/components/landing/use-cases-data"
 const ICONS: Record<string, LucideIcon> = {
   cart: ShoppingCart,
   cod: Truck,
-  festive: PartyPopper,
+  sale: PartyPopper,
   clinic: CalendarCheck,
   invoice: BellRing,
   otp: KeyRound,

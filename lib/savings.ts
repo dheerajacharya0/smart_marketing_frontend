@@ -1,13 +1,6 @@
-/**
- * Landing-page calculator. Pure maths so the page and the tests agree.
- *
- * Meta rates: India, per delivered message, excluding GST — the figures in
- * docs/revenue-and-business-plan.md ("Market facts"). Competitor plans: the
- * entry paid tier from each tool's published pricing and the markup estimates
- * in the competitor table of the same doc. Markups are estimates, several
- * marked unverified there — re-check before publishing.
- */
+import { PLANS } from "@/lib/plan-prices"
 
+/** Meta's India rates per delivered message, in rupees, before GST. See lib/meta-pricing.ts. */
 export const META_RATES_INR = {
   marketing: 0.8631,
   utility: 0.115,
@@ -17,76 +10,48 @@ export const META_RATES_INR = {
 export type MessageCategory = keyof typeof META_RATES_INR
 
 export interface Provider {
-  id: string
   name: string
-  /** Monthly plan price, INR. */
+  /** Rupees per month, before GST. */
   plan: number
-  /** Markup on Meta's per-message rate, as a fraction (0.2 = 20%). */
-  markup: number
-  /** Plan name shown under the provider. */
-  planLabel: string
+  /** What one marketing message to India costs through this tool, before GST. */
+  marketingRate: number
 }
+
+/** Starter, paid monthly. Meta bills messages directly at its own rate. */
+export const CONVERSZIO: Provider = {
+  name: "Converszio",
+  plan: PLANS[0].perMonth.monthly,
+  marketingRate: META_RATES_INR.marketing,
+}
+
+/** When the figures below were read from each tool's own pages. Shown on the page. */
+export const COMPETITORS_CHECKED = "30 December 2026"
 
 /**
- * Starter plan, monthly billing (₹1,499) — the commercial-model pivot
- * (docs/revenue-and-business-plan.md, "Commercial model handoff") replaced
- * the old free-forever plan with paid tiers. Markup stays 0: Meta still bills
- * messages directly, at Meta's own rate, with nothing added on top.
+ * Lowest paid WhatsApp plan at its monthly-billing price, and that plan's India
+ * marketing rate, from each tool's own pages. The page names these tools, so
+ * use published figures only, never estimates, and move COMPETITORS_CHECKED
+ * when re-checking.
  */
-export const CONVERSZIO: Provider = {
-  id: "converszio",
-  name: "Converszio",
-  plan: 1499,
-  markup: 0,
-  planLabel: "Starter plan · 0% markup",
-}
-
 export const COMPETITORS: Provider[] = [
-  { id: "wati", name: "WATI", plan: 2199, markup: 0.2, planLabel: "Growth plan" },
-  { id: "aisensy", name: "AiSensy", plan: 1500, markup: 0.26, planLabel: "Basic plan" },
-  { id: "interakt", name: "Interakt", plan: 2800, markup: 0.2, planLabel: "Growth plan" },
-  { id: "gallabox", name: "Gallabox", plan: 2400, markup: 0.15, planLabel: "Growth plan" },
+  // wati.io/pricing (Growth) and its Growth INR rate card PDF, dated 1 Oct 2026.
+  { name: "WATI", plan: 2999, marketingRate: 1.0357 },
+  // aisensy.com/pricing (Basic).
+  { name: "AiSensy", plan: 1500, marketingRate: 1.09 },
+  // interakt.shop/pricing (Growth). Starter billed monthly is Instagram only.
+  { name: "Interakt", plan: 2799, marketingRate: 0.958 },
+  // gallabox.com/pricing (Basic, billed quarterly: no monthly billing) and docs.gallabox.com.
+  { name: "Gallabox", plan: 2999, marketingRate: 0.9926 },
 ]
 
-export interface Quote {
-  provider: Provider
-  /** What Meta charges for the messages themselves. */
-  metaCost: number
-  /** Extra added on top of Meta's rate. */
-  markupCost: number
-  /** plan + metaCost + markupCost. */
-  total: number
+/** The plan plus a month's marketing messages. */
+export function monthlyTotal(provider: Provider, messages: number): number {
+  return provider.plan + messages * provider.marketingRate
 }
 
-const clean = (n: number) => (Number.isFinite(n) && n > 0 ? Math.floor(n) : 0)
-
-export function quote(provider: Provider, messages: number, category: MessageCategory): Quote {
-  const metaCost = clean(messages) * META_RATES_INR[category]
-  const markupCost = metaCost * provider.markup
-  return { provider, metaCost, markupCost, total: provider.plan + metaCost + markupCost }
-}
-
-export interface Comparison {
-  ours: Quote
-  /** Competitors, cheapest first. */
-  theirs: Quote[]
-  /** Savings against the priciest competitor, per month. */
-  maxSavings: number
-  /** Savings against the competitor average, per month. */
-  avgSavings: number
-}
-
-export function compare(messages: number, category: MessageCategory): Comparison {
-  const ours = quote(CONVERSZIO, messages, category)
-  const theirs = COMPETITORS.map((p) => quote(p, messages, category)).sort((a, b) => a.total - b.total)
-  const max = Math.max(...theirs.map((q) => q.total))
-  const avg = theirs.reduce((s, q) => s + q.total, 0) / theirs.length
-  return {
-    ours,
-    theirs,
-    maxSavings: Math.max(0, max - ours.total),
-    avgSavings: Math.max(0, avg - ours.total),
-  }
+/** What a tool adds on top of Meta's marketing rate, in whole percent. */
+export function markupPercent(provider: Provider): number {
+  return Math.round((provider.marketingRate / META_RATES_INR.marketing - 1) * 100)
 }
 
 const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 })

@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { CheckCheck, CornerDownLeft, Send } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { useEarlyInput } from "@/hooks/use-early-input"
 import { useInView } from "@/components/landing/effects"
 import { PhoneChat } from "@/components/landing/phone"
 import { SignupStart } from "@/components/landing/signup-start"
@@ -15,10 +16,10 @@ import type { ChatMessage } from "@/components/landing/use-cases-data"
  * sent anywhere; the CTA hands off to signup.
  */
 
-type Moment = "festive" | "cart" | "appointment" | "restock"
+type Moment = "sale" | "cart" | "appointment" | "restock"
 
 const MOMENTS: { id: Moment; label: string }[] = [
-  { id: "festive", label: "🪔 Festive sale" },
+  { id: "sale", label: "🎉 Weekend sale" },
   { id: "cart", label: "🛒 Cart reminder" },
   { id: "appointment", label: "📅 Appointment" },
   { id: "restock", label: "✨ Back in stock" },
@@ -26,17 +27,17 @@ const MOMENTS: { id: Moment; label: string }[] = [
 
 function buildScript(moment: Moment, biz: string): ChatMessage[] {
   switch (moment) {
-    case "festive":
+    case "sale":
       return [
         {
           from: "biz",
           time: "6:30 PM",
-          media: { title: "Diwali Sale is live 🪔", subtitle: `${biz} · up to 30% off`, gradient: "from-amber-400 via-orange-500 to-rose-500" },
-          text: `Hi Priya 👋 ${biz}'s Diwali sale just went live. Your early-access code DIWALI30 works till Sunday.`,
+          media: { title: "Weekend sale is live 🎉", subtitle: `${biz} · up to 30% off`, gradient: "from-amber-400 via-orange-500 to-rose-500" },
+          text: `Hi Priya 👋 ${biz}'s weekend sale just went live. Your early-access code WEEKEND30 works till Sunday.`,
           buttons: ["Shop the sale", "Remind me Friday"],
         },
         { from: "user", time: "6:31 PM", text: "Shop the sale" },
-        { from: "biz", time: "6:31 PM", text: `Code applied ✨ Free delivery on your order today. Happy Diwali from ${biz}! 🪔`, buttons: ["Open my cart"] },
+        { from: "biz", time: "6:31 PM", text: `Code applied ✨ Free delivery on your order today. Thank you for shopping with ${biz}! 💙`, buttons: ["Open my cart"] },
         { from: "user", time: "6:34 PM", text: "Ordered! 🎉" },
       ]
     case "cart":
@@ -82,11 +83,13 @@ function buildScript(moment: Moment, biz: string): ChatMessage[] {
 
 export function Playground() {
   const [name, setName] = useState("")
-  const [moment, setMoment] = useState<Moment>("festive")
+  const [moment, setMoment] = useState<Moment>("sale")
   const [run, setRun] = useState(0)
   const [done, setDone] = useState(false)
   // The chat starts when the phone scrolls into view, not on page load.
   const { ref, shown } = useInView<HTMLDivElement>()
+
+  const nameRef = useEarlyInput<HTMLInputElement>((el) => setName(el.value))
 
   const biz = name.trim() || "Your Brand"
   const script = shown ? buildScript(moment, biz) : []
@@ -102,7 +105,7 @@ export function Playground() {
   }
 
   return (
-    <div className="grid items-center gap-12 lg:grid-cols-[1fr_auto] lg:gap-20">
+    <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[1fr_auto] lg:gap-20">
       <div className="max-w-xl">
         <form
           onSubmit={(e) => {
@@ -116,6 +119,7 @@ export function Playground() {
               1 · Your business name
             </label>
             <input
+              ref={nameRef}
               id="pg-name"
               value={name}
               onChange={(e) => setName(e.target.value)}

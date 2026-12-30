@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { buildLlmsTxt } from "./llms-txt"
 import { FAQ } from "./landing-faq"
+import { monthlyPricesSentence } from "./plan-prices"
 import { META_RATES_INR } from "./savings"
 
 describe("buildLlmsTxt", () => {
@@ -35,8 +36,8 @@ describe("buildLlmsTxt", () => {
     expect(txt).not.toMatch(/[ \t]+\n/)
   })
 
-  it("leaves nothing unresolved and publishes no plan prices", () => {
+  it("leaves nothing unresolved and carries the plan prices", () => {
     expect(txt).not.toMatch(/undefined|NaN|\$\{/)
-    expect(txt).not.toMatch(/₹\s?(1,?499|2,?999|5,?999)/)
+    expect(txt).toContain(`${monthlyPricesSentence()} before GST (10% less when paid quarterly, 20% less when paid yearly)`)
   })
 })

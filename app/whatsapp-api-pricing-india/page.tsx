@@ -12,6 +12,7 @@ import {
   type MessageMix,
 } from "@/lib/meta-pricing"
 import { META_RATES_INR } from "@/lib/savings"
+import { monthlyPricesSentence } from "@/lib/plan-prices"
 import { SITE_URL } from "@/lib/site"
 
 /**
@@ -22,8 +23,7 @@ import { SITE_URL } from "@/lib/site"
  * answer-first pages. Every figure comes from lib/meta-pricing.ts and
  * META_RATES_INR, so a quarterly re-check is a one-file edit.
  *
- * Deliberately silent on Converszio's own plan prices (held back, 2026-11-19)
- * and on things the research could not verify: Meta's invoicing entity,
+ * Deliberately silent on things the research could not verify: Meta's invoicing entity,
  * reverse charge, the exact free-window length after Click-to-WhatsApp ads.
  */
 
@@ -260,9 +260,9 @@ export default function IndiaApiPricingPage() {
         </p>
         <p>
           Converszio adds 0% markup: Meta bills your WhatsApp Business Account directly, there is no wallet, and
-          Converszio charges a flat monthly subscription with unlimited team seats.{" "}
+          Converszio charges a flat subscription with unlimited team seats: {monthlyPricesSentence()}, before GST.{" "}
           <Link href="/#pricing" className={ext}>
-            See how much you&apos;d save
+            Compare the plans
           </Link>{" "}
           or{" "}
           <Link href="/login?mode=signup" className={ext}>

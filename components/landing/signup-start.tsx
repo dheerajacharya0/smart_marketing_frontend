@@ -2,6 +2,7 @@
 
 import { useId, useState, type FormEvent } from "react"
 import { ArrowRight } from "lucide-react"
+import { useEarlyInput } from "@/hooks/use-early-input"
 import { cn } from "@/lib/utils"
 import { TRIAL_DAYS } from "@/lib/landing-faq"
 
@@ -16,11 +17,15 @@ export function signupHref(email?: string): string {
 /**
  * Landing-page signup start: the visitor types their email here and finishes
  * creating the account on /login with it filled in. Nothing is sent from this
- * form; an empty email still goes through to a blank signup form.
+ * form; an empty email still goes through to a blank signup form. The action,
+ * hidden field and input name let the browser do the same by itself when the
+ * button is pressed before React is ready.
  */
 export function SignupStart({ cta = "Get started", className }: { cta?: string; className?: string }) {
   const id = useId()
   const [email, setEmail] = useState("")
+
+  const emailRef = useEarlyInput<HTMLInputElement>((el) => setEmail(el.value))
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -28,13 +33,16 @@ export function SignupStart({ cta = "Get started", className }: { cta?: string; 
   }
 
   return (
-    <form onSubmit={submit} className={cn("w-full", className)} noValidate>
+    <form action="/login" onSubmit={submit} className={cn("w-full", className)} noValidate>
+      <input type="hidden" name="mode" value="signup" />
       <div className="flex flex-col gap-3 sm:flex-row">
         <label htmlFor={`${id}-email`} className="sr-only">
           Email address
         </label>
         <input
+          ref={emailRef}
           id={`${id}-email`}
+          name="email"
           type="email"
           autoComplete="email"
           inputMode="email"
