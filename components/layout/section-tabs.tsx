@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 
+import { wheelSideways } from "@/components/scroll-row"
 import { useSidebar } from "@/components/ui/sidebar"
 import { useAccountId } from "@/hooks/use-account-id"
 import { useMissedCallCount } from "@/hooks/use-missed-calls"
@@ -37,7 +38,7 @@ export function SectionTabs() {
 
   return (
     <nav aria-label={section.label} className={cn("on-stage relative z-20 shrink-0", state === "expanded" && "md:hidden")}>
-      <ul className="mx-auto flex max-w-[1400px] gap-1 overflow-x-auto px-3 [scrollbar-width:none] sm:px-5 lg:px-7">
+      <ul ref={wheelSideways} className="mx-auto flex max-w-[1400px] gap-1 overflow-x-auto px-3 [scrollbar-width:none] sm:px-5 lg:px-7">
         {pages.map((page) => {
           const active = isPageActive(pathname, page)
           const count = page.badge === "missedCalls" ? (missedCalls ?? 0) : 0
