@@ -56,12 +56,12 @@ export function TagChipsEditor({
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
         {value.map((tag) => (
-          <span key={tag} className="inline-flex items-center gap-1 rounded-md border bg-muted px-2 py-1 text-sm">
-            {tag}
+          <span key={tag} className="inline-flex max-w-full items-center gap-1 rounded-md border bg-muted px-2 py-1 text-sm">
+            <span className="[overflow-wrap:anywhere]">{tag}</span>
             <button
               type="button"
               onClick={() => onChange(value.filter((t) => t !== tag))}
-              className="-mr-1 rounded p-0.5 text-muted-foreground hover:text-foreground"
+              className="-mr-1 shrink-0 rounded p-0.5 text-muted-foreground hover:text-foreground"
               aria-label={`Remove ${tag}`}
             >
               <X className="h-3.5 w-3.5" />

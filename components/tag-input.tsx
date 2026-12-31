@@ -70,15 +70,15 @@ export function TagInput({
         onClick={() => document.getElementById(inputId)?.focus()}
       >
         {value.map((tag) => (
-          <span key={tag} className="inline-flex items-center gap-1 rounded-md border bg-muted px-2 py-0.5">
-            {tag}
+          <span key={tag} className="inline-flex max-w-full items-center gap-1 rounded-md border bg-muted px-2 py-0.5">
+            <span className="[overflow-wrap:anywhere]">{tag}</span>
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation()
                 onChange(value.filter((t) => t !== tag))
               }}
-              className="text-muted-foreground hover:text-foreground"
+              className="shrink-0 text-muted-foreground hover:text-foreground"
               aria-label={`Remove label ${tag}`}
             >
               <X className="h-3.5 w-3.5" />

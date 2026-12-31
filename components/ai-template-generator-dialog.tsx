@@ -388,7 +388,7 @@ export function AITemplateGeneratorDialog({
               ))}
             </TabsList>
             {TONES.map((t) => (
-              <TabsContent key={t.key} value={t.key} className="grid gap-4 pt-4 md:grid-cols-2">
+              <TabsContent key={t.key} value={t.key} className="grid grid-cols-1 gap-4 pt-4 md:grid-cols-2">
                 {templates.every((template) => template.tone !== t.key) && (
                   <p className="py-10 text-center text-sm text-muted-foreground md:col-span-2">
                     No {t.label.toLowerCase()} templates this time.

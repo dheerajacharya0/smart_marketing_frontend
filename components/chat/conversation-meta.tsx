@@ -211,12 +211,12 @@ export function ConversationLabels({
   return (
     <div className="flex flex-wrap items-center gap-2">
       {localLabels.map((label) => (
-        <Badge key={label} variant="secondary" className="h-11 gap-1 pl-3 pr-1 text-sm sm:h-10">
-          {displayLabel(label)}
+        <Badge key={label} variant="secondary" className="h-11 max-w-full gap-1 pl-3 pr-1 text-sm sm:h-10">
+          <span className="truncate">{displayLabel(label)}</span>
           <button
             onClick={() => handleRemoveLabel(label)}
             aria-label={`Remove ${label} label`}
-            className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-background/60"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full hover:bg-background/60"
           >
             <X className="h-3 w-3" />
           </button>

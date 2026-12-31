@@ -17,6 +17,32 @@ for (const path of ["/dashboard", "/dashboard/ai", "/dashboard/results", "/dashb
   })
 }
 
+for (const width of [390, 820]) {
+  test(`the AI page doesn't slide sideways at ${width}px`, async ({ page }) => {
+    await useSampleApi(page)
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto("/dashboard/ai")
+    const main = page.locator("main").last()
+    await expect(main.locator(".stream-fibre")).toBeAttached({ timeout: 20_000 })
+    expect(await main.evaluate((m) => m.scrollWidth - m.clientWidth)).toBe(0)
+  })
+}
+
+test("a campaign's Hour and Day switch shows no scrollbars", async ({ page }) => {
+  await useSampleApi(page)
+  await page.goto("/dashboard/campaigns/g2")
+  const strip = page.getByRole("tablist").filter({ hasText: "Hour" })
+  await expect(strip).toBeVisible({ timeout: 20_000 })
+  // Two bars in a strip this small keep each other there, so ask what they take, not whether it overflows.
+  const bars = () => strip.evaluate((el: HTMLElement) => {
+    el.style.height = "30px" // As when the page first lays out, before the font is in.
+    void el.offsetHeight
+    el.style.height = ""
+    return [el.offsetHeight - el.clientHeight, el.offsetWidth - el.clientWidth]
+  })
+  expect(await bars()).toEqual([0, 0])
+})
+
 test("Home is marked in the menu like any other page", async ({ page }) => {
   await useSampleApi(page)
   const fill = () => page.locator('[data-sidebar="menu"] .here').evaluate((el) => getComputedStyle(el).backgroundColor)
