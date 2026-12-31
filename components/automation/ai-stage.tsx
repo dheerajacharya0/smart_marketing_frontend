@@ -72,7 +72,7 @@ function Split({ answered, handed }: { answered: number; handed: number }) {
       preserveAspectRatio="none"
       aria-hidden
       fill="none"
-      className="stream-in stream-fibre -mx-5 block h-24 w-[calc(100%+2.5rem)] sm:-mx-7 sm:w-[calc(100%+3.5rem)] lg:-mx-8 lg:w-[calc(100%+4rem)]"
+      className="stream-in stream-fibre -mx-4 block h-24 w-[calc(100%+2rem)] sm:-mx-6 sm:w-[calc(100%+3rem)] lg:-mx-8 lg:w-[calc(100%+4rem)]"
     >
       {Array.from({ length: THREADS }, (_, i) => {
         const y = 24 + i * 1.8

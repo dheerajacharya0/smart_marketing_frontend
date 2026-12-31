@@ -643,7 +643,7 @@ export default function CampaignDetailPage() {
               <div className="flex flex-wrap justify-end gap-1">
                 {campaign.recipientTags.map((tag) => (
                   <Link key={tag} href={`/dashboard/contacts?tag=${encodeURIComponent(tag)}`}>
-                    <Badge variant="outline" className="cursor-pointer hover:bg-accent">
+                    <Badge variant="outline" className="cursor-pointer whitespace-normal hover:bg-accent [overflow-wrap:anywhere]">
                       {tag}
                     </Badge>
                   </Link>

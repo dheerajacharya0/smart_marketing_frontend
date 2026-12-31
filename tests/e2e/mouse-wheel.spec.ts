@@ -73,3 +73,22 @@ for (const width of [320, 360, 414, 1024]) {
     await allInside(page)
   })
 }
+
+test("tabs too long for the window start at the first one, and the wheel reaches the last", async ({ page }) => {
+  await useSampleApi(page)
+  await page.setViewportSize({ width: 340, height: 700 })
+  await page.goto("/dashboard/drips/d1/enrollments")
+  const strip = page.getByRole("tablist")
+  await expect(strip).toBeVisible({ timeout: 20_000 })
+  const inside = (which: "first" | "last") =>
+    strip.evaluate((el, end) => {
+      const tabs = el.querySelectorAll('[role="tab"]')
+      const [tab, box] = [tabs[end === "first" ? 0 : tabs.length - 1].getBoundingClientRect(), el.getBoundingClientRect()]
+      return tab.left >= box.left - 0.5 && tab.right <= box.right + 0.5
+    }, which)
+  expect(await inside("first")).toBe(true)
+  expect(await inside("last"), "the strip is too long for this window").toBe(false)
+  await strip.hover()
+  await page.mouse.wheel(0, 600)
+  await expect.poll(() => inside("last")).toBe(true)
+})

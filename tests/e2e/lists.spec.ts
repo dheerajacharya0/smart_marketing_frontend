@@ -437,3 +437,30 @@ test("on the smallest phone every section tab fits, and the inbox has a heading"
   await expect(tabs.getByRole("link", { name: /^Calls/ })).toContainText("2")
   expect(await tabs.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
 })
+
+test("on a phone an AI draft with a long name stays inside the window", async ({ page }) => {
+  await useSampleApi(page)
+  await page.setViewportSize({ width: 390, height: 800 })
+  const draft = {
+    tone: "professional", name: "sample_order_confirmation_with_delivery_details", category: "MARKETING", language: "en",
+    body: "Hi there", variables: [], compliance: { passed: true, riskLevel: "low", notes: [] }, components: [{ type: "BODY", text: "Hi there" }],
+  }
+  await page.route(
+    (url) => url.port === "3000" && /generat/.test(url.pathname),
+    (route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({
+            headers: { "access-control-allow-origin": new URL(page.url()).origin, "access-control-allow-credentials": "true" },
+            json: { providers: { draft: "sample", review: "sample" }, templates: [draft] },
+          })
+        : route.fallback(),
+  )
+  await page.goto("/dashboard/whatsapp/a1/templates/new?wabaId=w1")
+  await page.getByRole("button", { name: "Generate with AI" }).click({ timeout: 20_000 })
+  await page.getByLabel("What do you want to tell your customers?").fill("sample news")
+  await page.getByRole("button", { name: "Generate", exact: true }).click()
+  const use = page.getByRole("button", { name: "Use this template" })
+  await expect(use).toBeVisible()
+  const box = (await use.boundingBox())!
+  expect(box.x + box.width).toBeLessThanOrEqual(390)
+})

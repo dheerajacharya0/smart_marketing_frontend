@@ -299,7 +299,8 @@ export function PhoneNumberInput({
               <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 opacity-50" />
             </Button>
           </PopoverTrigger>
-          <PopoverContent className="w-[18rem] p-0" align="start">
+          {/* On a short screen the list shrinks and the search box stays in view. */}
+          <PopoverContent className="flex w-[18rem] flex-col overflow-y-hidden p-0" align="start">
             <Command shouldFilter={false}>
               <CommandInput
                 placeholder="Search country or code"
