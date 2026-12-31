@@ -1,5 +1,4 @@
-import { PageSkeleton } from "@/components/ui/page-skeleton"
-
+/** Only the wallpaper: the list beside it draws its own loading rows. */
 export default function Loading() {
-  return <PageSkeleton />
+  return <div className="chat-thread-ground h-full" aria-busy="true" />
 }

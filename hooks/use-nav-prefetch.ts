@@ -5,13 +5,12 @@ import { useQueryClient, type QueryClient } from "@tanstack/react-query"
 import {
   listAutomationRules,
   listCampaigns,
-  listContacts,
   listDrips,
   listFlows,
   listSegments,
   listWhatsappFlows,
 } from "@/services/api"
-import { CONTACTS_PAGE_SIZE, queryKeys } from "@/hooks/use-queries"
+import { contactPages, queryKeys } from "@/hooks/use-queries"
 
 /**
  * Warms a section's first request the moment the user shows intent to go there,
@@ -31,13 +30,7 @@ type Prefetcher = (queryClient: QueryClient, accountId: string) => void
 
 const ROUTE_PREFETCH: Record<string, Prefetcher> = {
   "/dashboard/contacts": (qc, accountId) => {
-    // Mirrors the contacts page's initial `contactFilters`: no search, no
-    // opt-in filter, first page.
-    const filters = { limit: CONTACTS_PAGE_SIZE, offset: 0 }
-    void qc.prefetchQuery({
-      queryKey: queryKeys.contacts(accountId, filters),
-      queryFn: () => listContacts(accountId, filters),
-    })
+    void qc.prefetchInfiniteQuery(contactPages(accountId))
   },
   "/dashboard/segments": (qc, accountId) => {
     void qc.prefetchQuery({

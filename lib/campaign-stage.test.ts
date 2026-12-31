@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { Campaign } from "@/services/api"
-import { campaignSentence, featuredCampaign, sortCampaigns, streamPath, streamStages, streamThreads } from "./campaign-stage"
+import { campaignSentence, featuredCampaign, sortCampaigns, streamStages, streamThreads } from "./campaign-stage"
 
 const c = (over: Partial<Campaign>) =>
   ({ id: "x", status: "completed", sentCount: 10, startedAt: null, completedAt: null, ...over }) as Campaign
@@ -40,20 +40,6 @@ describe("streamStages", () => {
       "Delivered",
       "Read",
     ])
-  })
-})
-
-describe("streamPath", () => {
-  it("is as thick as the share at each end", () => {
-    const d = streamPath([100, 50], 100, 40)
-    expect(d.startsWith("M0,0")).toBe(true)
-    expect(d).toContain("L100,10 L100,30")
-    expect(d.endsWith("L0,40 Z")).toBe(true)
-  })
-
-  it("keeps a visible line for a tiny share, and none for zero", () => {
-    expect(streamPath([100, 0.1], 100, 40)).toContain("L100,19 L100,21")
-    expect(streamPath([100, 0], 100, 40)).toContain("L100,20 L100,20")
   })
 })
 

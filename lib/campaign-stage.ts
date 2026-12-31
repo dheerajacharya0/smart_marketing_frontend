@@ -38,31 +38,6 @@ export function streamStages(
   ]
 }
 
-/**
- * The ribbon through those stages, in a box `width` by `height`. Its thickness
- * at each stage is that stage's share, so the picture can't disagree with the
- * numbers under it. A share above zero keeps a hairline, or it would vanish.
- */
-export function streamPath(shares: readonly number[], width: number, height: number): string {
-  if (shares.length === 0) return ""
-  const mid = height / 2
-  const half = shares.map((s) => (s > 0 ? Math.max(1, (s / 100) * mid) : 0))
-  const col = width / shares.length
-  const n = (v: number) => Number(v.toFixed(2))
-
-  // Flat across most of each column, curving over the join to the next.
-  const bend = col * 0.3
-  let top = `M0,${n(mid - half[0])}`
-  let bottom = ""
-  for (let i = 1; i < half.length; i++) {
-    const x = col * i
-    top += ` L${n(x - bend)},${n(mid - half[i - 1])} C${n(x)},${n(mid - half[i - 1])} ${n(x)},${n(mid - half[i])} ${n(x + bend)},${n(mid - half[i])}`
-    bottom = ` L${n(x + bend)},${n(mid + half[i])} C${n(x)},${n(mid + half[i])} ${n(x)},${n(mid + half[i - 1])} ${n(x - bend)},${n(mid + half[i - 1])}${bottom}`
-  }
-  const last = half[half.length - 1]
-  return `${top} L${width},${n(mid - last)} L${width},${n(mid + last)}${bottom} L0,${n(mid + half[0])} Z`
-}
-
 export interface Thread {
   /** The part everyone in this thread reached. */
   path: string

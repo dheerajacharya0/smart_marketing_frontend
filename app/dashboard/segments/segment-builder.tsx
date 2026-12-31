@@ -2,16 +2,15 @@
 
 import { useEffect, useMemo, useRef, useState } from "react"
 import { getErrorMessage } from "@/lib/errors"
-import { useRouter } from "next/navigation"
-import { ArrowLeft, Loader2, SearchX, Users } from "lucide-react"
+import { Loader2, SearchX } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
-import { PageHeader } from "@/components/page-header"
+import { DetailHeader, DetailPane, DetailSection } from "@/components/detail-pane"
+import { DraftNote } from "@/components/draft-note"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { DataTable, type Column } from "@/components/data-table"
-import { StatStrip } from "@/components/stat-strip"
+import { ListSkeleton } from "@/components/list-pane"
+import { PersonRow } from "@/components/person-row"
 import { EmptyState } from "@/components/empty-state"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { toast } from "react-hot-toast"
@@ -34,6 +33,9 @@ import {
   useContactTags,
   useContacts,
 } from "@/hooks/use-queries"
+import { useFormDraft, useKeepForm } from "@/hooks/use-form-draft"
+import { hasAudienceAsk } from "@/lib/audience-ask"
+import { segmentDraftId } from "@/lib/form-drafts"
 import { AD_PICKER_DAYS, adNameResolver } from "@/lib/ads"
 import {
   MAX_TOTAL_CONDITIONS,
@@ -53,12 +55,17 @@ import type { SegmentStarter } from "@/lib/segment-starters"
 const PREVIEW_DEBOUNCE_MS = 500
 const PREVIEW_SAMPLE_LIMIT = 10
 
-export function SegmentBuilder({
-  accountId,
-  segment,
-  starter,
-}: {
+interface SegmentForm {
+  name: string
+  description: string
+  type: SegmentType
+  memberIds: string[]
+  group: GroupDraft
+}
+
+interface BuilderProps {
   accountId: string
+  onSaved: (segment: Segment) => void
   segment?: Segment | null
   /**
    * Pre-fills a new segment from `lib/segment-starters.ts`. Kept separate from
@@ -67,32 +74,60 @@ export function SegmentBuilder({
    * when editing.
    */
   starter?: SegmentStarter | null
-}) {
-  const router = useRouter()
-  const isEdit = !!segment
-  const seed = isEdit ? null : starter
+  /** The address's name for that starter. */
+  from?: string
+}
 
-  const [name, setName] = useState(segment?.name || seed?.name || "")
-  const [description, setDescription] = useState(segment?.description || seed?.description || "")
+export function SegmentBuilder(props: BuilderProps) {
+  const [discarded, setDiscarded] = useState(0)
+  return <Builder key={discarded} {...props} onDiscarded={() => setDiscarded((n) => n + 1)} />
+}
+
+function formOf(segment: Segment | null | undefined, seed: SegmentStarter | null | undefined): SegmentForm {
+  return {
+    name: segment?.name || seed?.name || "",
+    description: segment?.description || seed?.description || "",
+    type: segment?.type ?? "dynamic",
+    memberIds: [],
+    // One tree, nestable. A saved segment from before nesting is a group with no
+    // nesting, so it loads unchanged; starters are flat by construction.
+    group: segment?.rules?.conditions?.length
+      ? fromApiGroup(segment.rules)
+      : {
+          combinator: seed?.combinator || "and",
+          conditions: seed?.conditions.length ? seed.conditions.map((c) => ({ ...c })) : [emptyCondition()],
+        },
+  }
+}
+
+function Builder({ accountId, segment, starter, from, onSaved, onDiscarded }: BuilderProps & { onDiscarded: () => void }) {
+  const isEdit = !!segment
+  // Described on another page just now: that is what they want built, not the
+  // last draft. Named as no draft is, so the last one stays until the AI answers.
+  const [asked] = useState(() => (hasAudienceAsk() ? `asked ${Date.now()}` : ""))
+  const base = formOf(segment, isEdit ? null : starter)
+  const kept = useFormDraft(segmentDraftId(accountId, segment?.id), base, asked || from)
+  const [start] = useState(() => {
+    const given = kept.saved ?? base
+    // What it is can't be changed once it exists.
+    return segment ? { ...given, type: base.type } : given
+  })
+
+  const [name, setName] = useState(start.name)
+  const [description, setDescription] = useState(start.description)
   /**
    * Immutable after creation — the server refuses a change, and rightly: going
    * dynamic → static would have to freeze a live query into a list, and static →
    * dynamic would have to invent rules that reproduce a hand-picked one.
    */
-  const [segmentType, setSegmentType] = useState<SegmentType>(segment?.type ?? "dynamic")
+  const [segmentType, setSegmentType] = useState<SegmentType>(start.type)
   /** Static segments only: the initial membership, chosen at creation. */
-  const [memberIds, setMemberIds] = useState<string[]>([])
+  const [memberIds, setMemberIds] = useState<string[]>(start.memberIds)
   const isStatic = segmentType === "static"
-  // One tree, nestable. A saved segment from before nesting is a group with no
-  // nesting, so it loads unchanged; starters are flat by construction.
-  const [rootGroup, setRootGroup] = useState<GroupDraft>(() => {
-    if (segment?.rules?.conditions?.length) return fromApiGroup(segment.rules)
-    if (seed?.conditions.length) {
-      return { combinator: seed.combinator || "and", conditions: seed.conditions.map((c) => ({ ...c })) }
-    }
-    return { combinator: seed?.combinator || "and", conditions: [emptyCondition()] }
-  })
+  const [rootGroup, setRootGroup] = useState<GroupDraft>(start.group)
 
+  const form: SegmentForm = { name, description, type: segmentType, memberIds, group: rootGroup }
+  useKeepForm(kept, form)
 
   const [preview, setPreview] = useState<SegmentPreviewResult | null>(null)
   const [previewLoading, setPreviewLoading] = useState(false)
@@ -164,50 +199,6 @@ export function SegmentBuilder({
     return describeGroup(toApiGroup(rootGroup), nameOf, 1, adNameResolver(ads))
   }, [isStatic, rulesValid, rootGroup, campaigns, ads])
 
-  const previewColumns: Column<Contact>[] = [
-    {
-      key: "name",
-      header: "Name",
-      card: "title",
-      cell: (contact) => <span className="font-medium">{contact.name || "-"}</span>,
-    },
-    {
-      key: "phone",
-      header: "Phone",
-      card: "meta",
-      className: "whitespace-nowrap",
-      cell: (contact) => <span className="font-mono text-sm">+{contact.waId}</span>,
-    },
-    {
-      key: "tags",
-      header: "Labels",
-      cardLabel: "Labels",
-      className: "hide-on-lg",
-      cell: (contact) => (
-        <div className="flex max-w-32 flex-wrap gap-1">
-          {/* One line per tag, truncated — wrapped inside a rounded-full pill
-              it became a multi-line blob. */}
-          {(contact.tags || []).slice(0, 3).map((t) => (
-            <Badge key={t} variant="outline" className="max-w-full text-xs" title={t}>
-              <span className="truncate">{t}</span>
-            </Badge>
-          ))}
-          {(contact.tags || []).length === 0 && <span className="text-sm text-muted-foreground">-</span>}
-        </div>
-      ),
-    },
-    {
-      key: "status",
-      header: "Status",
-      cardLabel: "Opt-in",
-      cell: (contact) =>
-        contact.optedIn ? (
-          <Badge className="bg-success-soft text-success hover:bg-success-soft">In</Badge>
-        ) : (
-          <Badge variant="secondary">Out</Badge>
-        ),
-    },
-  ]
   const rulesSignature = useMemo(
     () => (rulesValid ? JSON.stringify(toApiGroup(rootGroup)) : null),
     [rulesValid, rootGroup]
@@ -303,9 +294,10 @@ export function SegmentBuilder({
     setIsSaving(true)
     setServerRowError(null)
     try {
+      let saved: Segment
       const rules = rulesSignature ? JSON.parse(rulesSignature) : undefined
       if (isEdit && segment) {
-        await updateSegment(segment.id, {
+        saved = await updateSegment(segment.id, {
           accountId,
           name: name.trim(),
           description: description.trim() || undefined,
@@ -315,7 +307,7 @@ export function SegmentBuilder({
         })
         toast.success("Segment updated")
       } else {
-        await createSegment({
+        saved = await createSegment({
           accountId,
           name: name.trim(),
           description: description.trim() || undefined,
@@ -326,7 +318,8 @@ export function SegmentBuilder({
         })
         toast.success("Segment created")
       }
-      router.push("/dashboard/segments")
+      kept.forget(form)
+      onSaved(saved)
     } catch (err) {
       const message = getErrorMessage(err) || "Failed to save segment"
       const index = parseRulesErrorIndex(message)
@@ -340,225 +333,178 @@ export function SegmentBuilder({
     }
   }
 
+  const matching = preview?.total
+  const headline = isStatic
+    ? isEdit
+      ? "Fixed list"
+      : `${memberIds.length.toLocaleString()} on this list`
+    : !rulesValid
+      ? "Say who belongs in it"
+      : previewLoading || matching === undefined
+        ? previewError
+          ? "Couldn't count who matches"
+          : "Counting who matches…"
+        : `${matching.toLocaleString()} ${matching === 1 ? "person matches" : "people match"}`
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-2">
-        <Button variant="ghost" size="sm" onClick={() => router.push("/dashboard/segments")}>
-          <ArrowLeft className="mr-2 h-4 w-4" /> Back to segments
-        </Button>
-        <PageHeader
+    <DetailPane
+      header={
+        <DetailHeader
+          back={segment ? `/dashboard/segments/${segment.id}` : "/dashboard/segments"}
+          backLabel={segment ? "Back to the segment" : "Back to segments"}
           title={isEdit ? "Edit segment" : "New segment"}
+          line={headline}
           actions={
-          <Button onClick={handleSave} disabled={!canSave || isSaving}>
-            {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-            {isEdit ? "Save changes" : "Create segment"}
-          </Button>
+            <Button className="h-11 shrink-0 sm:h-10" onClick={handleSave} disabled={!canSave || isSaving}>
+              {isSaving && <Loader2 className="animate-spin" />}
+              {isEdit ? "Save changes" : "Create segment"}
+            </Button>
           }
         />
-      </div>
+      }
+    >
+      {kept.saved && (
+        <DraftNote
+          outdated={isEdit && kept.outdated}
+          onDiscard={() => {
+            kept.discard()
+            onDiscarded()
+          }}
+        />
+      )}
+      <DetailSection title="Details">
+        <div className="space-y-4">
+          <div className="grid gap-2">
+            <Label htmlFor="segment-name">Name</Label>
+            <Input
+              id="segment-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="VIPs in Pune"
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="segment-description">Description (optional)</Label>
+            <Input
+              id="segment-description"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="High-value customers in Pune, active recently"
+            />
+          </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2 space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Details</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid gap-2">
-                <Label htmlFor="segment-name">Name</Label>
-                <Input
-                  id="segment-name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="VIPs in Pune"
-                />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="segment-description">Description (optional)</Label>
-                <Input
-                  id="segment-description"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="High-value customers in Pune, active recently"
-                />
-              </div>
-
-              <div className="grid gap-2">
-                <Label>Kind</Label>
-                {isEdit ? (
-                  <p className="text-sm text-muted-foreground">
-                    {isStatic ? "Fixed list" : "Rules-based"}: a segment&apos;s kind can&apos;t be
-                    changed after it&apos;s created.
-                  </p>
-                ) : (
-                  <>
-                    <Tabs
-                      value={segmentType}
-                      onValueChange={(v) => setSegmentType(v as SegmentType)}
-                    >
-                      <TabsList>
-                        <TabsTrigger value="dynamic">Rules-based</TabsTrigger>
-                        <TabsTrigger value="static">Fixed list</TabsTrigger>
-                      </TabsList>
-                    </Tabs>
-                    <p className="text-xs text-muted-foreground">
-                      {isStatic
-                        ? "You pick the contacts. Membership only changes when you add or remove someone."
-                        : "Membership is re-evaluated every time the segment is used, so it keeps up as contacts change."}
-                    </p>
-                  </>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-
-          {isStatic && !isEdit && (
-            <Card>
-              <CardHeader>
-                <CardTitle>Contacts</CardTitle>
-                <CardDescription>
-                  Pick who starts on this list. You can add or remove people afterwards from the
-                  segment page.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ContactPicker
-                  accountId={accountId}
-                  selectedIds={memberIds}
-                  onChange={setMemberIds}
-                />
-              </CardContent>
-            </Card>
-          )}
-
-          <Card className={isStatic ? "hidden" : undefined}>
-            <CardHeader>
-              <CardTitle>Conditions</CardTitle>
-              <CardDescription>
-                Membership is evaluated live every time the segment is used. Group conditions to
-                mix AND and OR: “(A and B) or C”.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <datalist id="segment-attr-keys">
-                {attributeKeys.map((k) => (
-                  <option key={k} value={k} />
-                ))}
-              </datalist>
-
-              <AiSegmentPrompt
-                accountId={accountId}
-                onApply={applyAiRules}
-                onUndo={undoAiRules}
-                canUndo={aiUndo != null}
-              />
-
-              <RuleGroupEditor
-                group={rootGroup}
-                onChange={updateRootGroup}
-                options={{ attributeKeys, knownTags, campaigns, ads }}
-                serverError={serverRowError?.message ?? null}
-              />
-
-              <div className="flex items-center justify-between">
-                <div className="space-y-1">
-                  {ruleErrors.slice(0, 3).map((message) => (
-                    <p key={message} className="text-xs text-destructive">
-                      {message}
-                    </p>
-                  ))}
-                </div>
-                <Badge variant="outline">
-                  {countConditions(rootGroup)}/{MAX_TOTAL_CONDITIONS} conditions
-                </Badge>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Live preview */}
-        <Card className="h-fit lg:sticky lg:top-6">
-          <CardHeader>
-            <CardTitle>Preview</CardTitle>
-            <CardDescription>Evaluated live, nothing saved yet.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {isStatic ? (
-              // Nothing to evaluate: a fixed list is its own answer, and a
-              // "preview" of it would just echo the picker above.
-              <StatStrip
-                stats={[
-                  {
-                    label: "On this list",
-                    value: memberIds.length,
-                    icon: Users,
-                    hint:
-                      memberIds.length === 0
-                        ? "You can also add contacts after saving"
-                        : "Changes only when you add or remove someone",
-                  },
-                ]}
-              />
-            ) : !rulesValid ? (
+          <div className="grid gap-2">
+            <Label>Kind</Label>
+            {isEdit ? (
               <p className="text-sm text-muted-foreground">
-                Complete every condition to see who matches.
+                {isStatic ? "Fixed list" : "Rules-based"}: a segment&apos;s kind can&apos;t be changed after it&apos;s created.
               </p>
-            ) : previewError ? (
-              <p className="text-sm text-destructive">{previewError}</p>
             ) : (
               <>
-                {/* The rule in words, above the number it produces. */}
-                {ruleSentence && (
-                  <p className="rounded-lg border border-border-subtle bg-surface-2/60 p-3 text-sm leading-relaxed">
-                    <span className="text-muted-foreground">Contacts who </span>
-                    <span className="font-medium">{ruleSentence}</span>
-                  </p>
-                )}
-
-                <StatStrip
-                  stats={[
-                    {
-                      label: "Matching contacts",
-                      value: previewLoading ? "…" : (preview?.total ?? "-"),
-                      icon: Users,
-                      hint: previewLoading
-                        ? "Evaluating"
-                        : "Recounted every time the segment is used",
-                    },
-                  ]}
-                />
-
-                <DataTable
-                  columns={previewColumns}
-                  rows={preview?.sample ?? []}
-                  getRowKey={(contact) => contact.id}
-                  isLoading={previewLoading}
-                  skeletonRows={3}
-                  // The sample is a fixed handful the server picked, not a
-                  // page — sorting it would suggest it is the whole audience.
-                  disableSorting
-                  empty={
-                    <EmptyState
-                      plain
-                      icon={SearchX}
-                      title="Nobody matches yet"
-                      description="No contact meets all of these conditions. Loosen one, or switch the group to match any of them."
-                    />
-                  }
-                />
-
-                {preview != null && preview.total > preview.sample.length && (
-                  <p className="text-xs text-muted-foreground">
-                    Showing {preview.sample.length} of {preview.total}, a sample, not the
-                    full audience.
-                  </p>
-                )}
+                <Tabs value={segmentType} onValueChange={(v) => setSegmentType(v as SegmentType)}>
+                  <TabsList>
+                    <TabsTrigger value="dynamic">Rules-based</TabsTrigger>
+                    <TabsTrigger value="static">Fixed list</TabsTrigger>
+                  </TabsList>
+                </Tabs>
+                <p className="text-xs text-muted-foreground">
+                  {isStatic
+                    ? "You pick the contacts. Membership only changes when you add or remove someone."
+                    : "Membership is re-evaluated every time the segment is used, so it keeps up as contacts change."}
+                </p>
               </>
             )}
-          </CardContent>
-        </Card>
-      </div>
-    </div>
+          </div>
+        </div>
+      </DetailSection>
+
+      {isStatic && !isEdit && (
+        <DetailSection
+          title="Contacts"
+          description="Pick who starts on this list, or save it empty. You can add or remove people afterwards from the segment page."
+        >
+          <ContactPicker accountId={accountId} selectedIds={memberIds} onChange={setMemberIds} />
+        </DetailSection>
+      )}
+
+      <DetailSection
+        className={isStatic ? "hidden" : undefined}
+        title="Conditions"
+        description="Group conditions to mix AND and OR: “(A and B) or C”."
+      >
+        <div className="space-y-3">
+          <datalist id="segment-attr-keys">
+            {attributeKeys.map((k) => (
+              <option key={k} value={k} />
+            ))}
+          </datalist>
+
+          <AiSegmentPrompt accountId={accountId} onApply={applyAiRules} onUndo={undoAiRules} canUndo={aiUndo != null} />
+
+          <RuleGroupEditor
+            group={rootGroup}
+            onChange={updateRootGroup}
+            options={{ attributeKeys, knownTags, campaigns, ads }}
+            serverError={serverRowError?.message ?? null}
+          />
+
+          <div className="flex items-center justify-between gap-3">
+            <div className="space-y-1">
+              {ruleErrors.slice(0, 3).map((message) => (
+                <p key={message} className="text-xs text-destructive">
+                  {message}
+                </p>
+              ))}
+            </div>
+            <Badge variant="outline" className="shrink-0">
+              {countConditions(rootGroup)}/{MAX_TOTAL_CONDITIONS} conditions
+            </Badge>
+          </div>
+        </div>
+      </DetailSection>
+
+      {!isStatic && (
+        <DetailSection title="Who matches" description="Counted live. Nothing is saved yet.">
+          {!rulesValid ? (
+            <p className="text-sm text-muted-foreground">Complete every condition to see who matches.</p>
+          ) : previewError ? (
+            <p className="text-sm text-destructive">{previewError}</p>
+          ) : (
+            <>
+              {/* The rule in words, above the people it finds. */}
+              {ruleSentence && (
+                <p className="text-sm leading-relaxed">
+                  <span className="text-muted-foreground">Contacts who </span>
+                  <span className="font-medium">{ruleSentence}</span>
+                </p>
+              )}
+              {previewLoading || !preview ? (
+                <ListSkeleton label="Finding who matches" />
+              ) : preview.total === 0 ? (
+                <EmptyState
+                  plain
+                  icon={SearchX}
+                  title="Nobody matches yet"
+                  description="No contact meets all of these conditions. Loosen one, or switch the group to match any of them."
+                />
+              ) : (
+                <>
+                  <ul aria-label="Some of who matches" className="mt-2 divide-y divide-border-subtle">
+                    {preview.sample.map((contact) => (
+                      <PersonRow key={contact.id} contact={contact} />
+                    ))}
+                  </ul>
+                  {preview.total > preview.sample.length && (
+                    <p className="mt-3 text-xs text-muted-foreground">
+                      Showing {preview.sample.length} of {preview.total.toLocaleString()}.
+                    </p>
+                  )}
+                </>
+              )}
+            </>
+          )}
+        </DetailSection>
+      )}
+    </DetailPane>
   )
 }

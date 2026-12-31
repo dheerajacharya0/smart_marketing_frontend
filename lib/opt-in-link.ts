@@ -41,6 +41,18 @@ export function buildOptInLink(displayPhoneNumber: string, keyword: string): str
   return `https://wa.me/${digits}?text=${encodeURIComponent(word)}`
 }
 
+/** The number and the word in a link `buildOptInLink` made, or null for any other address. */
+export function readOptInLink(destination: string): { number: string; text: string } | null {
+  const match = destination.match(/^https:\/\/wa\.me\/(\d+)\?text=(.+)$/)
+  if (!match) return null
+  try {
+    return { number: match[1], text: decodeURIComponent(match[2].replace(/\+/g, " ")) }
+  } catch {
+    // Malformed: it still works as an ordinary address.
+    return null
+  }
+}
+
 /**
  * Whether a prefill would still register as consent.
  *

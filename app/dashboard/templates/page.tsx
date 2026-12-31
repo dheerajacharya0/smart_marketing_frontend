@@ -3,13 +3,13 @@
 import { Suspense, useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { ChevronRight, FileText, Loader2, TriangleAlert } from "lucide-react"
+import { FileText, Store } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { COVERS_ROW, OpenList } from "@/components/open-list"
+import { ListIcon, ListPane, ListRow, ListSkeleton } from "@/components/list-pane"
+import { LoadFailed } from "@/components/load-failed"
+import { TwoPane } from "@/components/two-pane"
 import { EmptyState } from "@/components/empty-state"
-import { Explain } from "@/components/explain"
-import { PageHeader } from "@/components/page-header"
 import { useAccountId } from "@/hooks/use-account-id"
 import { useActiveNumber } from "@/hooks/use-active-number"
 import { useAccountRole } from "@/hooks/use-account-role"
@@ -64,7 +64,7 @@ async function wabasFromPhoneNumbers(accountId: string): Promise<WhatsappBusines
 export default function TemplatesEntryPage() {
   // useSearchParams needs a Suspense boundary or the production build fails.
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<Opening />}>
       <TemplatesEntry />
     </Suspense>
   )
@@ -87,8 +87,7 @@ function TemplatesEntry() {
 
   const templatesHref = useCallback(
     (wabaId: string, forAccountId: string | null = accountId) =>
-      `/dashboard/whatsapp/${encodeURIComponent(forAccountId ?? "")}/templates?wabaId=${encodeURIComponent(wabaId)}` +
-      (openNew ? "&new=1" : "") +
+      `/dashboard/whatsapp/${encodeURIComponent(forAccountId ?? "")}/templates${openNew ? "/new" : ""}?wabaId=${encodeURIComponent(wabaId)}` +
       (returnTo ? `&returnTo=${encodeURIComponent(returnTo)}` : ""),
     [accountId, openNew, returnTo],
   )
@@ -139,95 +138,80 @@ function TemplatesEntry() {
     }
   }, [accountId, accountResolved, role, isManager, router, templatesHref, activeResolved, activeHref])
 
-  const description = (
-    <>
-      Message <Explain term="template">templates</Explain> Meta has approved. A campaign can only
-      send one of these.
-    </>
-  )
-
-  if (!activeResolved || activeHref || loading || (wabas.length === 1 && !loadError)) {
-    return (
-      <div className="space-y-6">
-        <PageHeader title="Templates" description={description} />
-        <p className="flex items-center gap-3 py-10 text-sm text-foreground-secondary">
-          <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> Opening your templates…
-        </p>
-      </div>
-    )
-  }
+  if (!activeResolved || activeHref || loading || (wabas.length === 1 && !loadError)) return <Opening />
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="Templates" description={description} />
-
-      {loadError ? (
-        <EmptyState
-          plain
-          icon={TriangleAlert}
-          title="Couldn't load your WhatsApp Business Accounts"
-          description={`${loadError}. Your templates are unaffected. This is a problem reading the account list.`}
-          action={
-            <Button variant="outline" onClick={() => window.location.reload()}>
-              Try again
-            </Button>
-          }
-        />
-      ) : !accountId ? (
-        <EmptyState
-          plain
-          icon={FileText}
-          title={
-            accountError ? "Couldn't check your linked accounts" : "No connected account yet"
-          }
-          description={
-            accountError
-              ? "Templates belong to a WhatsApp Business Account, and that lookup failed. This is a connection problem, not a missing account."
-              : "Templates live on a WhatsApp Business Account. Connect one and they show up here."
-          }
-          action={
-            <Button asChild>
-              <Link href="/dashboard/whatsapp/new">Connect an account</Link>
-            </Button>
-          }
-        />
-      ) : wabas.length === 0 ? (
-        <EmptyState
-          plain
-          icon={FileText}
-          title="No WhatsApp Business Account yet"
-          description="Templates are approved per WhatsApp Business Account. Finish setup and this fills in."
-          action={
-            <Button asChild>
-              <Link href="/dashboard/whatsapp">Go to WhatsApp setup</Link>
-            </Button>
-          }
-        />
-      ) : (
-        <section aria-labelledby="choose-title">
-          <h2 id="choose-title" className="text-xl">
-            Choose an account
-          </h2>
-          <p className="mb-2 mt-1 text-sm text-foreground-secondary">
-            Meta approves templates separately for each WhatsApp Business Account.
-          </p>
-          <OpenList label="WhatsApp Business Accounts">
-            {wabas.map((waba) => (
-              <li key={waba.id} className="relative flex items-center justify-between gap-3 py-5 transition-colors duration-fast ease-out-soft hover:bg-surface-2">
-                <div className="min-w-0">
-                  <h3 className="truncate text-lg">
-                    <Link href={templatesHref(waba.id)} className={COVERS_ROW}>
-                      {waba.name || waba.details?.verified_name || "WhatsApp Business Account"}
-                    </Link>
-                  </h3>
-                  <p className="truncate text-sm text-foreground-secondary">{waba.details?.display_phone_number || waba.id}</p>
-                </div>
-                <ChevronRight aria-hidden className="h-5 w-5 shrink-0 text-foreground-secondary" />
-              </li>
-            ))}
-          </OpenList>
-        </section>
-      )}
-    </div>
+    <TwoPane
+      open={false}
+      list={
+        <ListPane top={null}>
+          <h1 className="px-4 pb-1 pt-4 text-xl font-medium">Templates</h1>
+          {loadError || (!accountId && accountError) ? (
+            <LoadFailed
+              className="px-4 py-10"
+              message={
+                loadError ? "Couldn't load your WhatsApp Business Accounts. Your templates are safe." : "Couldn't check your linked accounts."
+              }
+              onRetry={() => window.location.reload()}
+            />
+          ) : !accountId ? (
+            <EmptyState
+              plain
+              icon={FileText}
+              title="No connected account yet"
+              description="Templates live on a WhatsApp Business Account. Connect one and they show up here."
+              className="px-4 py-10"
+              action={
+                <Button asChild>
+                  <Link href="/dashboard/whatsapp/new">Connect an account</Link>
+                </Button>
+              }
+            />
+          ) : wabas.length === 0 ? (
+            <EmptyState
+              plain
+              icon={FileText}
+              title="No WhatsApp Business Account yet"
+              description="Templates are approved per WhatsApp Business Account. Finish setup and this fills in."
+              className="px-4 py-10"
+              action={
+                <Button asChild>
+                  <Link href="/dashboard/whatsapp">Go to WhatsApp setup</Link>
+                </Button>
+              }
+            />
+          ) : (
+            <>
+              <p className="px-4 pb-2 text-sm text-foreground-secondary">
+                Choose an account. Meta approves templates separately for each.
+              </p>
+              <ul aria-label="WhatsApp Business Accounts">
+                {wabas.map((waba) => (
+                  <ListRow
+                    key={waba.id}
+                    href={templatesHref(waba.id)}
+                    picture={<ListIcon icon={Store} />}
+                    title={waba.name || waba.details?.verified_name || "WhatsApp Business Account"}
+                    line={waba.details?.display_phone_number || waba.id}
+                  />
+                ))}
+              </ul>
+            </>
+          )}
+        </ListPane>
+      }
+    >
+      <Resting />
+    </TwoPane>
   )
 }
+
+function Opening() {
+  return (
+    <TwoPane open={false} list={<ListPane top={null}><ListSkeleton label="Opening your templates" /></ListPane>}>
+      <Resting />
+    </TwoPane>
+  )
+}
+
+const Resting = () => <div className="chat-thread-ground h-full" />

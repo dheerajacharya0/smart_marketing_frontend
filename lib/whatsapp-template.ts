@@ -46,6 +46,22 @@ export function isPositional(tokens: string[]): boolean {
   return tokens.length > 0 && tokens.every((t) => /^\d+$/.test(t))
 }
 
+/** What Meta was shown in place of a part's blanks: {{1}} or {{name}} to its example. */
+export function exampleValues(part: TemplateComponent | undefined): Record<string, string> {
+  const tokens = extractTokens(part?.text ?? "")
+  if (!isPositional(tokens)) {
+    return Object.fromEntries((part?.example?.body_text_named_params ?? []).map((p) => [p.param_name, p.example ?? ""]))
+  }
+  const examples = part?.type === "HEADER" ? part.example?.header_text : part?.example?.body_text?.[0]
+  return Object.fromEntries([...tokens].sort((a, b) => Number(a) - Number(b)).map((token, i) => [token, examples?.[i] ?? ""]))
+}
+
+/** The body with its examples filled in, as Meta reviews it. */
+export function bodyWithExamples(body: TemplateComponent | undefined): string {
+  const examples = exampleValues(body)
+  return (body?.text ?? "").replace(/\{\{\s*([^}]+?)\s*\}\}/g, (match, token) => examples[token] || match)
+}
+
 /**
  * The media type a template's header expects, or null when it has none (or a
  * text header, which takes parameters rather than a file).

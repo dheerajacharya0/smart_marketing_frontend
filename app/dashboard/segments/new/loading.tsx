@@ -1,5 +1,5 @@
-import { FormSkeleton } from "@/components/ui/page-skeleton"
+import { DetailSkeleton } from "@/components/detail-pane"
 
 export default function Loading() {
-  return <FormSkeleton />
+  return <DetailSkeleton label="Loading segment…" />
 }

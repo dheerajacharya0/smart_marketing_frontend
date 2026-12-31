@@ -319,9 +319,18 @@ Lists are open rows split by hairlines, with no card and no table (`components/o
 
 `DataTable` is for lists that need selection and paging; pass `listEverywhere` to keep its list look at every width.
 
-### Campaign Rows
+### Two-Pane Pages
 
-The same open rows: date, name and one plain sentence, ribbon, read rate. The whole row opens the campaign. A status badge appears only when the campaign isn't simply finished.
+The inbox's layout, a WhatsApp clone, is the pattern list pages are moving to. Campaigns, Customers, Segments, Templates, Links and Calls use it; the rest still use Stage and Open Lists until they are converted. Build new list pages this way.
+
+- **Shell:** `TwoPane` (sets `.wa-look`: device font, WhatsApp sizes, our theme's colors). The list lives in the section's `layout.tsx`, so its scroll, search and filters survive opening an item. Below `lg` one pane shows at a time; an open item covers the phone, without the tab bar.
+- **List:** `ListPane` with `ListSearch`, a round add button, `FilterChips`, then `ListRow` (picture, name, time, one plain line, a quieter note). `ListShortcut` leads to things kept apart from the rows, like "Archived".
+- **Filters:** the two or three people use most, then one "More" menu. What is picked there appears as a chip with a cross. A filter row never scrolls sideways and never cuts a chip off.
+- **Rows:** other things to do with a row sit in `ListRowMenu`; picking several turns rows into checkboxes (`tick`); one button may stand at the row's end (`action`), as WhatsApp has to call back. Long lists bring more with `ListMore`.
+- **Nothing open:** `RestPane` says what the place is for and offers a way to begin.
+- **A person** opens as WhatsApp's contact info: large picture, name, number, one main button. People inside something else are `PersonRow`s.
+- **Open item:** `DetailPane`, `DetailHeader` and flat full-width `DetailSection`s with a gap between them. No cards.
+- **A message is a bubble:** what customers receive is drawn as `.chat-bubble-out` on `.chat-thread-ground`, with its time and ticks. Ticks follow a WhatsApp group: two when it reached everyone, blue when everyone read it.
 
 ### Empty States
 

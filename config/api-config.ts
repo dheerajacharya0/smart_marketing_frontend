@@ -576,11 +576,13 @@ export const CAMPAIGNS_ENDPOINTS = {
     campaignId: string
     accountId: string
     status?: string
+    replied?: boolean
     limit?: number
     offset?: number
   }) => {
     const query = new URLSearchParams({ accountId: params.accountId })
     if (params.status) query.set("status", params.status)
+    if (params.replied) query.set("replied", "true")
     if (params.limit != null) query.set("limit", String(params.limit))
     if (params.offset != null) query.set("offset", String(params.offset))
     return `${API_BASE_URL}/campaigns/${params.campaignId}/recipients?${query.toString()}`

@@ -18,6 +18,7 @@ import {
   Users,
   Workflow,
 } from "lucide-react"
+import { isOpenItem } from "@/lib/two-pane-routes"
 
 /**
  * Where everything lives. Six sections, each with the pages that belong to it
@@ -72,7 +73,7 @@ export const NAV_SECTIONS: NavSection[] = [
         href: "/dashboard/templates",
         label: "Templates",
         hint: "Messages Meta has approved",
-        also: /^\/dashboard\/whatsapp\/[^/]+\/templates$/,
+        also: /^\/dashboard\/whatsapp\/[^/]+\/templates(\/|$)/,
       },
       { href: "/dashboard/links", label: "Links", hint: "Opt-in links and click tracking" },
     ],
@@ -146,5 +147,5 @@ export function isPageActive(pathname: string, page: NavPage): boolean {
 export function showsSectionTabs(pathname: string): boolean {
   const section = sectionFor(pathname)
   if (!section || section.pages.length < 2) return false
-  return section.pages.some((p) => p.href === pathname || (p.also?.test(pathname) ?? false))
+  return section.pages.some((p) => p.href === pathname || (p.also?.test(pathname) ?? false)) && !isOpenItem(pathname)
 }

@@ -1,19 +1,17 @@
 "use client"
 
 import { swallow } from "@/lib/observability"
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react"
-import { getErrorMessage } from "@/lib/errors"
+import { useCallback, useEffect, useState, type ReactNode } from "react"
+import { getErrorMessage, getErrorStatus } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format-date"
 import { useParams, useRouter } from "next/navigation"
 import {
-  ArrowLeft,
-  ChevronDown,
   Copy,
   Loader2,
+  MoreVertical,
   PauseCircle,
   PlayCircle,
   Reply,
-  Send,
   Users,
   XCircle,
 } from "lucide-react"
@@ -26,14 +24,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { PageHeader } from "@/components/page-header"
-import { MetricCard, MetricRow } from "@/components/metric-card"
-import { DataTable, type Column } from "@/components/data-table"
 import { EmptyState } from "@/components/empty-state"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { SendFailureCell } from "@/components/send-failure-cell"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -43,7 +36,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { toast } from "react-hot-toast"
 import Link from "next/link"
@@ -66,8 +58,8 @@ import {
   type CampaignPrefill,
 } from "@/lib/campaign-prefill"
 import {
-  CampaignStatusBadge,
-  RecipientStatusBadge,
+  STATE_TEXT,
+  campaignState,
   canCancelCampaign,
   canPauseCampaign,
   canResumeCampaign,
@@ -86,38 +78,54 @@ import {
   useCampaignAnalytics,
   useCampaignFailures,
   useCampaignRecipients,
+  useWhatsappTemplates,
   useIsPlatformAdmin,
+  queryKeys,
 } from "@/hooks/use-queries"
+import { useQueryClient } from "@tanstack/react-query"
 import { useActiveNumber } from "@/hooks/use-active-number"
+import { useRealPage } from "@/hooks/use-real-page"
+import { useStillHere } from "@/hooks/use-still-here"
 import { Explain } from "@/components/explain"
 import { formatMoney } from "@/lib/money"
 import { describeStoredRules } from "@/lib/audience-tags"
+import { DetailHeader, DetailMissing, DetailPane, DetailSection, DetailSkeleton } from "@/components/detail-pane"
+import { Chip, FilterChips, FilterGroup, MoreFilters, PickedChip } from "@/components/filter-chips"
+import { ListSkeleton } from "@/components/list-pane"
+import { LoadFailed } from "@/components/load-failed"
+import { LiveDot, Tick } from "@/components/status-pill"
+import { campaignSentence } from "@/lib/campaign-stage"
+import { cn } from "@/lib/utils"
+import { CampaignPicture } from "../campaign-row"
+import { CampaignMessage } from "./campaign-message"
+import { CampaignPeople } from "./campaign-people"
+import { CampaignResults, RESULT_ICON, type ResultRow } from "./campaign-results"
 import { CampaignTimelineChart } from "./campaign-timeline-chart"
 import { CampaignFailureGroups, FailurePauseBanner } from "./failure-groups"
-import { BroadcastLoader } from "@/components/broadcast-loader"
 
 const POLL_INTERVAL_MS = 5000
 const PAGE_SIZE = 20
-// "Replied" is a timestamp, not a recipient status — the backend has no
-// status=replied filter, so we fetch a capped window and filter client-side.
-const REPLIED_FETCH_LIMIT = 500
 
 type StatusTab = "all" | "replied" | CampaignRecipientStatus
 
-const STATUS_TABS: { value: StatusTab; label: string }[] = [
+/** `more`: kept in the menu, so the row fits any screen. */
+const STATUS_TABS: { value: StatusTab; label: string; more?: true }[] = [
   { value: "all", label: "All" },
-  { value: "sent", label: "Sent" },
-  { value: "delivered", label: "Delivered" },
   { value: "read", label: "Read" },
   { value: "replied", label: "Replied" },
   { value: "failed", label: "Failed" },
-  { value: "skipped", label: "Skipped" },
+  // A person holds only the furthest step they reached.
+  { value: "sent", label: "Sent, not delivered", more: true },
+  { value: "delivered", label: "Delivered, not read", more: true },
+  { value: "skipped", label: "Skipped", more: true },
 ]
 
 export default function CampaignDetailPage() {
   const params = useParams<{ campaignId: string }>()
   const campaignId = params.campaignId
   const router = useRouter()
+  const queryClient = useQueryClient()
+  const stillHere = useStillHere()
 
   // The sending number, for Duplicate and Follow up. Null until resolved, and
   // for an account with no registered number — then those actions stay off.
@@ -138,6 +146,7 @@ export default function CampaignDetailPage() {
   const [offset, setOffset] = useState(0)
   const [isCancelling, setIsCancelling] = useState(false)
   const [isPausing, setIsPausing] = useState(false)
+  const [confirmCancel, setConfirmCancel] = useState(false)
   const [audienceSegment, setAudienceSegment] = useState<Segment | null>(null)
   // Revenue/ROAS surfaces the same ledger data as /dashboard/revenue, which
   // is platform-admin-only while mid-build — see lib/platform-admin.ts.
@@ -160,6 +169,9 @@ export default function CampaignDetailPage() {
   // names that campaign. Null id disables the query for everything else.
   const { data: followedCampaignRow } = useCampaign(accountId, campaign?.followUpCampaignId)
 
+  const { data: templates, isLoading: templatesLoading } = useWhatsappTemplates(accountId, campaign?.wabaId)
+  const template = templates?.find((t) => t.name === campaign?.templateName && t.language === campaign?.templateLanguage)
+
   // The recipients tab is a filter on a live send, so it follows the campaign's
   // own polling: while it is running, the counts move.
   const active = isCampaignActive(campaign?.status)
@@ -172,38 +184,28 @@ export default function CampaignDetailPage() {
     { refetchIntervalMs: pollMs },
   )
 
-  // "Replied" is a timestamp, not a recipient status the backend can filter on,
-  // so that tab fetches a capped window and pages it here.
-  const repliedTab = statusTab === "replied"
-  const { data: recipientsPage, refetch: refetchRecipients } = useCampaignRecipients(
+  const { data: recipientsPage, isError: recipientsFailed, refetch: refetchRecipients } = useCampaignRecipients(
     accountId,
     campaignId,
-    repliedTab
-      ? { limit: REPLIED_FETCH_LIMIT, offset: 0 }
-      : {
-          ...(statusTab === "all" ? {} : { status: statusTab }),
-          limit: PAGE_SIZE,
-          offset,
-        },
+    {
+      // A reply is a time on the person, not a status they hold.
+      ...(statusTab === "all" ? {} : statusTab === "replied" ? { replied: true } : { status: statusTab }),
+      limit: PAGE_SIZE,
+      offset,
+    },
     { refetchIntervalMs: pollMs },
   )
 
-  const { recipients, recipientsTotal } = useMemo(() => {
-    const items: CampaignRecipient[] = Array.isArray(recipientsPage?.items)
-      ? recipientsPage.items
-      : []
-    if (!repliedTab) return { recipients: items, recipientsTotal: recipientsPage?.total ?? 0 }
-    const replied = items.filter((r) => r.repliedAt)
-    return {
-      recipients: replied.slice(offset, offset + PAGE_SIZE),
-      recipientsTotal: replied.length,
-    }
-  }, [recipientsPage, repliedTab, offset])
+  const recipients: CampaignRecipient[] = Array.isArray(recipientsPage?.items) ? recipientsPage.items : []
+  const recipientsTotal = recipientsPage?.total ?? 0
+  useRealPage({ offset, setOffset, pageSize: PAGE_SIZE, total: recipientsPage?.total }, ["campaign-recipients", accountId, campaignId])
 
   const isLoading = campaignLoading || contextPending
-  const loadError = campaignError
+  // One missed refresh while it sends doesn't take the open campaign away.
+  // A 404 is an answer: it isn't there, and trying again won't change that.
+  const loadError = campaignError && !campaign && getErrorStatus(campaignError) !== 404
     ? getErrorMessage(campaignError, "Failed to load campaign")
-    : !context && contextError
+    : !campaign && !context && contextError
       ? "Couldn't load your WhatsApp number"
       : null
 
@@ -213,12 +215,20 @@ export default function CampaignDetailPage() {
     refetchIntervalMs: pollMs,
   })
 
+  // The list beside it shows the same campaign, and reads it separately.
+  const refreshList = useCallback(() => {
+    if (!accountId) return
+    void queryClient.invalidateQueries({ queryKey: queryKeys.campaigns(accountId) })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.campaignSeries(accountId) })
+  }, [queryClient, accountId])
+
   const fetchAll = useCallback(() => {
+    refreshList()
     refetchCampaign()
     refetchAnalytics()
     refetchRecipients()
     if ((campaign?.failedCount ?? 0) > 0) refetchFailures()
-  }, [refetchCampaign, refetchAnalytics, refetchRecipients, refetchFailures, campaign?.failedCount])
+  }, [refreshList, refetchCampaign, refetchAnalytics, refetchRecipients, refetchFailures, campaign?.failedCount])
 
   // The segment name behind the audience chip. Declared after the campaign
   // query because it reads `campaign.segmentId` — it used to sit above it, back
@@ -275,47 +285,34 @@ export default function CampaignDetailPage() {
 
   const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0)
 
-  if (isLoading && !campaign) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <BroadcastLoader />
-      </div>
-    )
-  }
+  if (isLoading && !campaign) return <DetailSkeleton label="Loading campaign…" message />
 
   // A failed load is not a missing campaign. This page used to print "Campaign
   // not found." for both, which tells someone their broadcast was deleted when
-  // the request merely failed — and a campaign that is mid-send keeps sending
+  // the request merely failed, and a campaign that is mid-send keeps sending
   // either way.
-  if (loadError) {
+  if (loadError || !campaign) {
     return (
-      <div className="space-y-4">
-        <Button variant="ghost" size="sm" onClick={() => router.push("/dashboard/campaigns")}>
-          <ArrowLeft className="mr-2 h-4 w-4" /> Back to campaigns
-        </Button>
-        <p className="text-muted-foreground">{loadError}</p>
-        {/* Retry what failed: refetching the campaign while the number is
-            unknown would run a disabled query against an empty account id. */}
-        <Button variant="outline" onClick={() => void (campaignError ? refetchCampaign() : retryContext())}>
-          Try again
-        </Button>
-      </div>
-    )
-  }
-
-  if (!campaign) {
-    return (
-      <div className="space-y-4">
-        <Button variant="ghost" size="sm" onClick={() => router.push("/dashboard/campaigns")}>
-          <ArrowLeft className="mr-2 h-4 w-4" /> Back to campaigns
-        </Button>
-        <p className="text-muted-foreground">Campaign not found.</p>
-      </div>
+      <DetailMissing
+        back="/dashboard/campaigns"
+        backLabel="Back to campaigns"
+        title="Campaign"
+        failed={loadError}
+        // Retry what failed: refetching the campaign while the number is
+        // unknown would run a disabled query against an empty account id.
+        onRetry={() => void (campaignError ? refetchCampaign() : retryContext())}
+      >
+        Campaign not found.
+      </DetailMissing>
     )
   }
 
   // Pre-computed backend rates when available; fall back to local % of sent.
   const rates = analytics?.rates
+  const pickTab = (tab: StatusTab) => {
+    setStatusTab(tab)
+    setOffset(0)
+  }
   const repliedCount = campaign.repliedCount ?? analytics?.campaign?.repliedCount ?? 0
   const deliveryRate = rates
     ? rates.deliveryRate
@@ -328,25 +325,92 @@ export default function CampaignDetailPage() {
       ? pct(campaign.readCount, campaign.sentCount)
       : null
 
-  // Tap-to-reveal detail behind each tile's corner info button: what the
-  // number counts, and — only when the backend gave us real rates — the
-  // health read for the current value. Replaces the "What these numbers
-  // mean" card that used to sit below the Delivery breakdown.
-  const infoLines = (lines: string[]) => (
-    <div className="space-y-1.5">
-      {lines.map((line, i) => (
-        <p key={i} className={i === 0 ? "font-medium text-foreground" : "text-muted-foreground"}>
-          {line}
-        </p>
-      ))}
-    </div>
-  )
-
-  const showReplied = () => {
-    setStatusTab("replied")
+  const showPeople = (tab: StatusTab) => {
+    setStatusTab(tab)
     setOffset(0)
-    document.getElementById("campaign-recipients")?.scrollIntoView({ behavior: "smooth" })
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    document.getElementById("campaign-people")?.scrollIntoView({ behavior: still ? "auto" : "smooth" })
   }
+
+  const ofSent = (rate: number | null) => (rate != null ? `${rate}% of sent` : "Nothing sent yet")
+  const everyone = `${campaign.totalRecipients.toLocaleString()} ${campaign.totalRecipients === 1 ? "person" : "people"}`
+  const ofEveryone = (n: number) => {
+    const share = pct(n, campaign.totalRecipients)
+    return `${n > 0 && share === 0 ? "under 1" : share}% of ${everyone}`
+  }
+  // Sent and delivered lead nowhere: the people list knows only the furthest
+  // step, so it would leave out everyone who went on to read.
+  const results: ResultRow[] = [
+    {
+      key: "sent",
+      label: "Sent",
+      value: campaign.sentCount,
+      share: `of ${everyone}`,
+      icon: <Tick state="sent" />,
+      info: ["Messages this campaign handed to Meta for delivery."],
+    },
+    {
+      key: "delivered",
+      label: "Delivered",
+      value: campaign.deliveredCount,
+      share: ofSent(deliveryRate),
+      icon: <Tick state="delivered" />,
+      info: deliveryRate != null ? rateInfoLines(DELIVERY_BENCHMARK, deliveryRate) : undefined,
+    },
+    {
+      key: "read",
+      label: "Read",
+      value: campaign.readCount,
+      share: ofSent(readRate),
+      icon: <Tick state="read" />,
+      info: readRate != null ? rateInfoLines(READ_BENCHMARK, readRate) : undefined,
+      onOpen: () => showPeople("read"),
+    },
+    {
+      key: "replied",
+      label: "Replied",
+      value: repliedCount,
+      share: ofSent(rates?.replyRate ?? (campaign.sentCount > 0 ? pct(repliedCount, campaign.sentCount) : null)),
+      icon: RESULT_ICON.replied,
+      info: rates ? rateInfoLines(REPLY_BENCHMARK, rates.replyRate) : undefined,
+      onOpen: () => showPeople("replied"),
+    },
+    // Only for a campaign that tracked its links. On one that didn't,
+    // a 0% click rate isn't a result: nobody could have been counted.
+    ...(campaign.trackLinks
+      ? [{
+          key: "clicked",
+          label: "Clicked",
+          value: campaign.clickedCount ?? 0,
+          share: ofEveryone(campaign.clickedCount ?? 0),
+          icon: RESULT_ICON.clicked,
+          info: ["Clicks count people, not taps."],
+        }]
+      : []),
+    ...(campaign.failedCount > 0
+      ? [{
+          key: "failed",
+          label: "Failed",
+          value: campaign.failedCount,
+          share: ofEveryone(campaign.failedCount),
+          icon: <Tick state="failed" />,
+          info: rates ? rateInfoLines(FAILURE_BENCHMARK, rates.failureRate) : undefined,
+          onOpen: () => showPeople("failed"),
+        }]
+      : []),
+    ...(campaign.skippedCount > 0
+      ? [{
+          key: "skipped",
+          label: "Skipped",
+          value: campaign.skippedCount,
+          share: ofEveryone(campaign.skippedCount),
+          icon: RESULT_ICON.skipped,
+          info: ["Skipped contacts opted out between creating the campaign and the send."],
+          onOpen: () => showPeople("skipped"),
+        }]
+      : []),
+  ]
+  const begun = campaign.sentCount + campaign.failedCount + campaign.skippedCount > 0
 
   const counts = followUpCounts(campaign)
   const [followedCampaign, followedFilter] = [campaign.followUpCampaignId, campaign.followUpFilter]
@@ -370,103 +434,42 @@ export default function CampaignDetailPage() {
   const revenue = analytics?.revenue
   const hasRevenue = !!revenue && revenue.conversions > 0
 
-  const recipientColumns: Column<CampaignRecipient>[] = [
-    {
-      key: "contact",
-      header: "Contact",
-      card: "title",
-      cell: (r) => (
-        <span className="font-medium">
-          {r.contactName || <span className="text-muted-foreground">-</span>}
-        </span>
-      ),
-    },
-    {
-      key: "phone",
-      header: "Phone",
-      card: "meta",
-      className: "whitespace-nowrap",
-      cell: (r) => `+${r.waId}`,
-    },
-    {
-      key: "status",
-      header: "Status",
-      card: "meta",
-      cell: (r) => <RecipientStatusBadge status={r.status} />,
-    },
-    {
-      key: "error",
-      header: "Error",
-      card: "body",
-      className: "max-w-72",
-      cell: (r) => (
-        // Skip reasons (e.g. "Contact opted out before send") are muted: a
-        // reason, not a failure. A pending row with an error is a held or
-        // retrying send.
-        <SendFailureCell
-          error={r.error}
-          errorCode={r.errorCode}
-          errorCategory={r.errorCategory}
-          muted={r.status === "skipped" || r.status === "pending"}
-          wabaId={campaign?.wabaId}
-        />
-      ),
-    },
-    ...(
-      [
-        ["sent", "Sent", (r: CampaignRecipient) => r.sentAt],
-        ["delivered", "Delivered", (r: CampaignRecipient) => r.deliveredAt],
-        ["read", "Read", (r: CampaignRecipient) => r.readAt],
-        ...(campaign.trackLinks
-          ? ([["clicked", "Clicked", (r: CampaignRecipient) => r.clickedAt]] as const)
-          : []),
-      ] as const
-    ).map(
-      ([key, header, at]): Column<CampaignRecipient> => ({
-        key,
-        header,
-        card: "body",
-        className: "whitespace-nowrap text-sm text-muted-foreground",
-        cell: (r) => formatDateTime(at(r)),
-      })
-    ),
-  ]
+  const audience =
+    followUpAudience ??
+    (campaign.segmentId
+      ? `segment ${audienceSegment?.name ?? ""}`.trim()
+      : campaign.audienceRules
+        ? `contacts labelled ${describeStoredRules(campaign.audienceRules)}`
+        : campaign.audienceTag
+          ? `contacts labelled ${campaign.audienceTag}`
+          : "all contacts")
+  const state = campaignState(campaign)
+  const cancellable = canCancelCampaign(campaign.status)
+  const paused = canResumeCampaign(campaign.status)
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-2">
-        <Button variant="ghost" size="sm" asChild className="-ml-2">
-          <Link href="/dashboard/campaigns">
-            <ArrowLeft className="mr-2 h-4 w-4" /> Back to campaigns
-          </Link>
-        </Button>
-        <PageHeader
+    <DetailPane
+      header={
+        <DetailHeader
+          back="/dashboard/campaigns"
+          backLabel="Back to campaigns"
+          picture={<CampaignPicture status={campaign.status} className="h-10 w-10" />}
           title={campaign.name}
-          description={`${campaign.templateName} (${campaign.templateLanguage}) to ${
-            followUpAudience ??
-            (campaign.segmentId
-              ? `segment ${audienceSegment?.name ?? ""}`.trim()
-              : campaign.audienceRules
-                ? `contacts labelled ${describeStoredRules(campaign.audienceRules)}`
-                : campaign.audienceTag
-                  ? `contacts labelled ${campaign.audienceTag}`
-                  : "all contacts")
-          }`}
+          line={
+            <>
+              <span className={cn("font-medium", STATE_TEXT[state.tone])}>{state.label}</span>, to {audience}
+            </>
+          }
           actions={
             <>
-              <CampaignStatusBadge
-                status={campaign.status}
-                deferredReason={campaign.deferredReason}
-                pauseReason={campaign.pauseReason}
-              />
               {/* Before the first send there is nobody to follow up. */}
               {(campaign.sentCount > 0 || campaign.failedCount > 0) && (
                 // Non-modal: a modal menu that opens a dialog leaves the page
                 // ignoring the next click once that dialog closes (Radix).
                 <DropdownMenu modal={false}>
                   <DropdownMenuTrigger asChild>
-                    <Button disabled={!context}>
-                      <Reply className="mr-2 h-4 w-4" /> Follow up <ChevronDown className="ml-1 h-4 w-4" />
+                    <Button disabled={!context} className="h-11 shrink-0 px-3 sm:h-10 sm:px-4">
+                      <Reply aria-hidden /> <span className="sr-only sm:not-sr-only">Follow up</span>
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-64">
@@ -490,352 +493,265 @@ export default function CampaignDetailPage() {
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
-              <Button
-                variant="outline"
-                disabled={!context}
-                onClick={() => setPrefill(duplicatePrefill(campaign, new Date(), followedCampaignRow?.name))}
-              >
-                <Copy className="mr-2 h-4 w-4" /> Duplicate
-              </Button>
-              {canPauseCampaign(campaign.status) && (
-                <Button variant="outline" disabled={isPausing} onClick={() => handlePauseResume("pause")}>
-                  {isPausing ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  ) : (
-                    <PauseCircle className="mr-2 h-4 w-4" />
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0" aria-label="More for this campaign" disabled={isCancelling}>
+                    {isCancelling ? <Loader2 className="h-5 w-5 animate-spin" /> : <MoreVertical className="h-5 w-5" />}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-52">
+                  <DropdownMenuItem
+                    disabled={!context}
+                    className="min-h-11 gap-3 sm:min-h-9"
+                    onSelect={() => setPrefill(duplicatePrefill(campaign, new Date(), followedCampaignRow?.name))}
+                  >
+                    <Copy className="h-4 w-4 text-muted-foreground" aria-hidden /> Duplicate
+                  </DropdownMenuItem>
+                  {cancellable && (
+                    <DropdownMenuItem
+                      className="min-h-11 gap-3 text-destructive focus:text-destructive sm:min-h-9"
+                      onSelect={() => setConfirmCancel(true)}
+                    >
+                      <XCircle className="h-4 w-4" aria-hidden /> Cancel campaign
+                    </DropdownMenuItem>
                   )}
-                  Pause
-                </Button>
-              )}
-              {canResumeCampaign(campaign.status) && (
-                <Button disabled={isPausing} onClick={() => handlePauseResume("resume")}>
-                  {isPausing ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  ) : (
-                    <PlayCircle className="mr-2 h-4 w-4" />
-                  )}
-                  Resume
-                </Button>
-              )}
-              {canCancelCampaign(campaign.status) && (
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button variant="destructive" disabled={isCancelling}>
-                      {isCancelling ? (
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      ) : (
-                        <XCircle className="mr-2 h-4 w-4" />
-                      )}
-                      Cancel Campaign
-                    </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Cancel &quot;{campaign.name}&quot;?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        Pending recipients will be skipped. Messages already sent are unaffected. This
-                        can&apos;t be undone.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Keep campaign</AlertDialogCancel>
-                      <AlertDialogAction onClick={handleCancel}>Cancel campaign</AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-              )}
+                </DropdownMenuContent>
+              </DropdownMenu>
             </>
           }
         />
-      </div>
+      }
+    >
+      {/* Still in play: how far it is, and the one button that matters. */}
+      {(paused || canPauseCampaign(campaign.status)) && (
+        <DetailSection className="py-2">
+          <div className="flex min-h-11 items-center justify-between gap-3">
+            <p className="text-sm">
+              {campaign.status === "scheduled" && campaign.scheduledAt && `Goes out ${formatDateTime(campaign.scheduledAt)}. `}
+              {campaignSentence(campaign)}
+            </p>
+            <Button
+              variant={paused ? "default" : "outline"}
+              className="h-11 shrink-0 sm:h-9"
+              disabled={isPausing}
+              onClick={() => handlePauseResume(paused ? "resume" : "pause")}
+            >
+              {isPausing ? <Loader2 className="animate-spin" /> : paused ? <PlayCircle /> : <PauseCircle />}
+              {paused ? "Resume" : "Pause"}
+            </Button>
+          </div>
+        </DetailSection>
+      )}
 
       {/* Why the counters below have stopped moving. Self-hiding. */}
-      <CampaignDeferredBanner campaign={campaign} accountId={accountId} onResolved={() => refetchCampaign()} />
-      <FailurePauseBanner campaign={campaign} />
-
-      <MetricRow>
-        <MetricCard
-          label="Sent"
-          value={campaign.sentCount}
-          read={`of ${campaign.totalRecipients} recipient${campaign.totalRecipients === 1 ? "" : "s"}`}
-          icon={Send}
-          live={active}
-          featured
-          index={0}
-          info={infoLines(
-            rates
-              ? [
-                  "Messages this campaign handed to Meta for delivery.",
-                  ...rateInfoLines(FAILURE_BENCHMARK, rates.failureRate),
-                ]
-              : ["Messages this campaign handed to Meta for delivery."],
-          )}
-        />
-        <MetricCard
-          label="Delivered"
-          value={campaign.deliveredCount}
-          read={deliveryRate != null ? `${deliveryRate}% of sent` : "Nothing sent yet"}
-          index={1}
-          info={deliveryRate != null ? infoLines(rateInfoLines(DELIVERY_BENCHMARK, deliveryRate)) : undefined}
-        />
-        <MetricCard
-          label="Read"
-          value={campaign.readCount}
-          read={readRate != null ? `${readRate}% of sent` : "Nothing sent yet"}
-          index={2}
-          info={readRate != null ? infoLines(rateInfoLines(READ_BENCHMARK, readRate)) : undefined}
-        />
-        <MetricCard
-          label="Replies"
-          value={repliedCount}
-          read={rates ? `${rates.replyRate}% reply rate · show who` : "Show who replied"}
-          onClick={showReplied}
-          index={3}
-          info={rates ? infoLines(rateInfoLines(REPLY_BENCHMARK, rates.replyRate)) : undefined}
-        />
-      </MetricRow>
-
-      {hasRevenue && isPlatformAdmin && (
-        <MetricRow>
-          <MetricCard
-            label="Revenue"
-            display={formatMoney(revenue.revenue, revenue.currency)}
-            read={`${revenue.conversions} sale${revenue.conversions === 1 ? "" : "s"}, credited to the click if there was one, otherwise the send`}
-            index={7}
-          />
-          <MetricCard
-            label="Message cost"
-            display={formatMoney(revenue.cost, revenue.currency)}
-            read="What the sends cost when they ran"
-            index={8}
-          />
-          <MetricCard
-            label="ROAS"
-            // Null when nothing was charged — there's no return to compute, and
-            // showing 0 would rank a free campaign below a profitable one.
-            display={revenue.roas != null ? `${revenue.roas}×` : "-"}
-            read={revenue.roas != null ? "Revenue per unit of message cost" : "Nothing was charged"}
-            index={8}
-          />
-        </MetricRow>
-      )}
-
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Details</CardTitle>
-            <CardDescription>How this campaign was set up</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <dl className="space-y-3 text-sm">
-              <DetailRow label={<Explain term="template">Template</Explain>}>
-                {campaign.templateName}{" "}
-                <span className="text-muted-foreground">({campaign.templateLanguage})</span>
-              </DetailRow>
-              <DetailRow label="Audience">
-                {followedCampaign && followedFilter ? (
-                  <>
-                    {FOLLOW_UP_FILTER_LABELS[followedFilter]}
-                    <span className="block text-xs font-normal text-muted-foreground">
-                      from{" "}
-                      <Link
-                        href={`/dashboard/campaigns/${followedCampaign}`}
-                        className="underline underline-offset-4 hover:text-primary"
-                      >
-                        {followedName}
-                      </Link>
-                    </span>
-                  </>
-                ) : campaign.segmentId ? (
-                  <Link href={`/dashboard/segments/${campaign.segmentId}`}>
-                    <Badge variant="outline" className="cursor-pointer hover:bg-accent">
-                      {audienceSegment?.name || "View segment"}
-                    </Badge>
-                  </Link>
-                ) : campaign.audienceRules ? (
-                  <Badge variant="outline">{describeStoredRules(campaign.audienceRules)}</Badge>
-                ) : campaign.audienceTag ? (
-                  <Badge variant="outline">{campaign.audienceTag}</Badge>
-                ) : (
-                  "All contacts"
-                )}
-              </DetailRow>
-              {campaign.skipAlreadyReceived && (
-                <DetailRow label="Left out">People who already received this template</DetailRow>
-              )}
-              {campaign.seriesId && (
-                <DetailRow label="Repeats">
-                  <Link href="/dashboard/campaigns" className="underline underline-offset-4 hover:text-primary">
-                    Part of a repeating broadcast
-                  </Link>
-                </DetailRow>
-              )}
-              <DetailRow label="Labels">
-                {campaign.recipientTags?.length ? (
-                  <div className="flex flex-wrap justify-end gap-1">
-                    {campaign.recipientTags.map((tag) => (
-                      <Link key={tag} href={`/dashboard/contacts?tag=${encodeURIComponent(tag)}`}>
-                        <Badge variant="outline" className="cursor-pointer hover:bg-accent">
-                          {tag}
-                        </Badge>
-                      </Link>
-                    ))}
-                  </div>
-                ) : (
-                  <span className="text-muted-foreground">None</span>
-                )}
-              </DetailRow>
-              <DetailRow label="Link tracking">{campaign.trackLinks ? "On" : "Off"}</DetailRow>
-              <DetailRow label="Automatic retry">
-                {campaign.autoRetryMarketingLimit ? "Once, 24h after Meta's marketing limit" : "Off"}
-              </DetailRow>
-              {campaign.scheduledAt && (
-                <DetailRow label="Scheduled">{formatDateTime(campaign.scheduledAt)}</DetailRow>
-              )}
-              {campaign.startedAt && (
-                <DetailRow label="Started">{formatDateTime(campaign.startedAt)}</DetailRow>
-              )}
-              {campaign.completedAt && (
-                <DetailRow label="Completed">{formatDateTime(campaign.completedAt)}</DetailRow>
-              )}
-            </dl>
-            {!!campaign.recipientTags?.length && (
-              <p className="mt-4 text-xs text-muted-foreground">
-                Each contact got these labels once their message was sent. Click one to see who has
-                it, or pick it as the audience of your next campaign to follow up.
-              </p>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle className="text-base">Delivery</CardTitle>
-            <CardDescription>
-              {campaign.totalRecipients === 1
-                ? "Where the one recipient got to"
-                : `Share of the ${campaign.totalRecipients} recipients at each stage`}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {[
-              { label: "Sent", value: campaign.sentCount, className: "bg-info" },
-              { label: "Delivered", value: campaign.deliveredCount, className: "bg-success" },
-              { label: "Read", value: campaign.readCount, className: "bg-success" },
-              // Only for a campaign that tracked its links. On one that didn't,
-              // a 0% click rate isn't a result — nobody could have been counted.
-              ...(campaign.trackLinks
-                ? [{ label: "Clicked", value: campaign.clickedCount ?? 0, className: "bg-primary" }]
-                : []),
-              { label: "Failed", value: campaign.failedCount, className: "bg-destructive" },
-              { label: "Skipped", value: campaign.skippedCount, className: "bg-muted-foreground" },
-            ].map((row) => (
-              <div key={row.label} className="flex items-center gap-3">
-                <span className="w-20 text-xs text-muted-foreground">{row.label}</span>
-                <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-muted">
-                  <div
-                    className={`h-full rounded-full transition-all ${row.className}`}
-                    style={{ width: `${pct(row.value, campaign.totalRecipients)}%` }}
-                  />
-                </div>
-                <span className="w-24 text-right font-mono text-xs tabular-nums text-muted-foreground">
-                  {row.value} ({pct(row.value, campaign.totalRecipients)}%)
-                </span>
-              </div>
-            ))}
-            <p className="pt-2 text-xs text-muted-foreground">
-              Skipped contacts opted out between creating the campaign and the send.
-              {campaign.trackLinks && " Clicks count people, not taps."} The Failed and Skipped tabs
-              below show why for each contact.
-            </p>
-          </CardContent>
-        </Card>
+      <div className="space-y-2 px-3 py-1 empty:hidden sm:px-6">
+        <CampaignDeferredBanner campaign={campaign} accountId={accountId} onResolved={fetchAll} />
+        <FailurePauseBanner campaign={campaign} />
       </div>
 
-      {campaign.failedCount > 0 && (
-        <CampaignFailureGroups
-          campaign={campaign}
-          accountId={accountId}
-          groups={failureGroups}
-          onResent={fetchAll}
-        />
+      <CampaignMessage campaign={campaign} template={template} loading={templatesLoading} />
+
+      {begun && (
+        <DetailSection title="How it did" aside={active && <LiveDot className="mt-2" />}>
+          <CampaignResults rows={results} />
+        </DetailSection>
       )}
 
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <CardTitle className="text-base">Delivery timeline</CardTitle>
-              <CardDescription>Sent, delivered, read and replied over time</CardDescription>
-            </div>
-            <Tabs
-              value={chartInterval ?? "day"}
-              onValueChange={(v) => setChartInterval(v as "hour" | "day")}
-            >
+      {hasRevenue && isPlatformAdmin && (
+        <DetailSection title="Sales">
+          <dl className="space-y-3 text-sm">
+            <DetailRow label="Revenue">
+              {formatMoney(revenue.revenue, revenue.currency)}
+              <span className="block text-xs font-normal text-muted-foreground">
+                {revenue.conversions} sale{revenue.conversions === 1 ? "" : "s"}, credited to the click if there was one, otherwise the send
+              </span>
+            </DetailRow>
+            <DetailRow label="Message cost">{formatMoney(revenue.cost, revenue.currency)}</DetailRow>
+            {/* Null when nothing was charged: there's no return to compute, and
+                showing 0 would rank a free campaign below a profitable one. */}
+            <DetailRow label="Return on message cost">{revenue.roas != null ? `${revenue.roas}×` : "Nothing was charged"}</DetailRow>
+          </dl>
+        </DetailSection>
+      )}
+
+      {campaign.failedCount > 0 && (
+        <CampaignFailureGroups campaign={campaign} accountId={accountId} groups={failureGroups} onResent={fetchAll} />
+      )}
+
+      {begun && (
+        <DetailSection
+          title="Over time"
+          aside={
+            <Tabs value={chartInterval ?? "day"} onValueChange={(v) => setChartInterval(v as "hour" | "day")}>
               <TabsList>
                 <TabsTrigger value="hour">Hour</TabsTrigger>
                 <TabsTrigger value="day">Day</TabsTrigger>
               </TabsList>
             </Tabs>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <CampaignTimelineChart
-            timeline={analytics?.timeline || []}
-            interval={analytics?.interval || chartInterval || "day"}
-          />
-        </CardContent>
-      </Card>
+          }
+        >
+          <CampaignTimelineChart timeline={analytics?.timeline || []} interval={analytics?.interval || chartInterval || "day"} />
+        </DetailSection>
+      )}
 
-      <Card id="campaign-recipients" className="scroll-mt-6">
-        <CardHeader>
-          <CardTitle className="text-base">Recipients</CardTitle>
-          <CardDescription>Per-contact delivery status</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <Tabs
-            value={statusTab}
-            onValueChange={(v) => {
-              setStatusTab(v as StatusTab)
-              setOffset(0)
-            }}
-          >
-            <TabsList className="h-auto flex-wrap">
-              {STATUS_TABS.map((t) => (
-                <TabsTrigger key={t.value} value={t.value}>
-                  {t.label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
+      <DetailSection title="Details">
+        <dl className="space-y-3 text-sm">
+          <DetailRow label={<Explain term="template">Template</Explain>}>
+            {campaign.templateName}{" "}
+            <span className="text-muted-foreground">({campaign.templateLanguage})</span>
+          </DetailRow>
+          <DetailRow label="Audience">
+            {followedCampaign && followedFilter ? (
+              <>
+                {FOLLOW_UP_FILTER_LABELS[followedFilter]}
+                <span className="block text-xs font-normal text-muted-foreground">
+                  from{" "}
+                  <Link
+                    href={`/dashboard/campaigns/${followedCampaign}`}
+                    className="underline underline-offset-4 hover:text-primary"
+                  >
+                    {followedName}
+                  </Link>
+                </span>
+              </>
+            ) : campaign.segmentId ? (
+              <Link href={`/dashboard/segments/${campaign.segmentId}`}>
+                <Badge variant="outline" className="cursor-pointer hover:bg-accent">
+                  {audienceSegment?.name || "View segment"}
+                </Badge>
+              </Link>
+            ) : campaign.audienceRules ? (
+              <Badge variant="outline">{describeStoredRules(campaign.audienceRules)}</Badge>
+            ) : campaign.audienceTag ? (
+              <Badge variant="outline">{campaign.audienceTag}</Badge>
+            ) : (
+              "All contacts"
+            )}
+          </DetailRow>
+          {campaign.skipAlreadyReceived && (
+            <DetailRow label="Left out">People who already received this template</DetailRow>
+          )}
+          {campaign.seriesId && (
+            <DetailRow label="Repeats">
+              <Link href="/dashboard/campaigns/repeating" className="underline underline-offset-4 hover:text-primary">
+                Part of a repeating broadcast
+              </Link>
+            </DetailRow>
+          )}
+          <DetailRow label="Labels">
+            {campaign.recipientTags?.length ? (
+              <div className="flex flex-wrap justify-end gap-1">
+                {campaign.recipientTags.map((tag) => (
+                  <Link key={tag} href={`/dashboard/contacts?tag=${encodeURIComponent(tag)}`}>
+                    <Badge variant="outline" className="cursor-pointer hover:bg-accent">
+                      {tag}
+                    </Badge>
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <span className="text-muted-foreground">None</span>
+            )}
+          </DetailRow>
+          <DetailRow label="Link tracking">{campaign.trackLinks ? "On" : "Off"}</DetailRow>
+          <DetailRow label="Automatic retry">
+            {campaign.autoRetryMarketingLimit ? "Once, 24h after Meta's marketing limit" : "Off"}
+          </DetailRow>
+          {campaign.scheduledAt && (
+            <DetailRow label="Scheduled">{formatDateTime(campaign.scheduledAt)}</DetailRow>
+          )}
+          {campaign.startedAt && (
+            <DetailRow label="Started">{formatDateTime(campaign.startedAt)}</DetailRow>
+          )}
+          {campaign.completedAt && (
+            <DetailRow label="Completed">{formatDateTime(campaign.completedAt)}</DetailRow>
+          )}
+        </dl>
+        {!!campaign.recipientTags?.length && (
+          <p className="mt-4 text-xs text-muted-foreground">
+            Each contact got these labels once their message was sent. Click one to see who has
+            it, or pick it as the audience of your next campaign to follow up.
+          </p>
+        )}
+      </DetailSection>
 
-          <DataTable
-            columns={recipientColumns}
-            rows={recipients}
-            getRowKey={(r) => r.id}
-            isLoading={!recipientsPage}
-            skeletonRows={5}
-            // Paged and filtered server-side: sorting here would only reorder
-            // the current page.
-            disableSorting
-            pagination={{
-              offset,
-              pageSize: PAGE_SIZE,
-              total: recipientsTotal,
-              onOffsetChange: setOffset,
-              noun: "recipient",
-            }}
-            empty={
-              <EmptyState
-                plain
-                icon={Users}
-                title="No recipients in this status"
-                description="Pick another tab to see the rest of the audience."
-              />
-            }
-          />
-        </CardContent>
-      </Card>
+      <DetailSection title="People" id="campaign-people">
+        <FilterChips label="Which people">
+          {STATUS_TABS.filter((t) => !t.more).map((t) => (
+            <Chip key={t.value} on={statusTab === t.value} onClick={() => pickTab(t.value)}>
+              {t.label}
+            </Chip>
+          ))}
+          <MoreFilters>
+            <FilterGroup
+              title="Show"
+              value={statusTab}
+              options={STATUS_TABS.map((t) => [t.value, t.label] as const)}
+              onChange={(value) => pickTab(value as StatusTab)}
+            />
+          </MoreFilters>
+          {STATUS_TABS.filter((t) => t.more && t.value === statusTab).map((t) => (
+            <PickedChip key={t.value} onClear={() => pickTab("all")}>
+              {t.label}
+            </PickedChip>
+          ))}
+        </FilterChips>
+
+        <div className="mt-2">
+          {!recipientsPage ? (
+            recipientsFailed ? (
+              <LoadFailed message="Couldn't load the people in this campaign." onRetry={() => void refetchRecipients()} />
+            ) : (
+              <ListSkeleton label="Loading people" />
+            )
+          ) : recipients.length === 0 ? (
+            <EmptyState
+              plain
+              icon={Users}
+              title={statusTab === "all" ? "Nobody picked yet" : "Nobody here"}
+              description={
+                statusTab === "all" ? "People are added when the campaign goes out." : "Pick another filter to see the rest."
+              }
+            />
+          ) : (
+            <CampaignPeople people={recipients} wabaId={campaign.wabaId} trackLinks={campaign.trackLinks} />
+          )}
+        </div>
+
+        {recipientsTotal > PAGE_SIZE && (
+          <nav aria-label="Pages of people" className="mt-3 flex items-center justify-between gap-3">
+            <Button variant="outline" className="h-11 sm:h-9" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>
+              Previous
+            </Button>
+            <p className="text-sm tabular-nums text-muted-foreground">
+              {offset + 1} to {Math.min(offset + PAGE_SIZE, recipientsTotal)} of {recipientsTotal.toLocaleString()}
+            </p>
+            <Button
+              variant="outline"
+              className="h-11 sm:h-9"
+              disabled={offset + PAGE_SIZE >= recipientsTotal}
+              onClick={() => setOffset(offset + PAGE_SIZE)}
+            >
+              Next
+            </Button>
+          </nav>
+        )}
+      </DetailSection>
+
+      <AlertDialog open={confirmCancel} onOpenChange={setConfirmCancel}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Cancel &quot;{campaign.name}&quot;?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Pending recipients will be skipped. Messages already sent are unaffected. This can&apos;t be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep campaign</AlertDialogCancel>
+            <AlertDialogAction onClick={handleCancel}>Cancel campaign</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {context && (
         <NewCampaignDialog
@@ -845,13 +761,14 @@ export default function CampaignDetailPage() {
           }}
           context={context}
           prefill={prefill ?? undefined}
-          onCreated={(created) =>
-            // A repeating broadcast has no campaign yet; its sends are listed on the campaigns page.
-            router.push(created ? `/dashboard/campaigns/${created.id}` : "/dashboard/campaigns")
-          }
+          onCreated={(created) => {
+            refreshList()
+            // A repeating broadcast has no campaign yet; its sends are listed with the repeating ones.
+            if (stillHere()) router.push(created ? `/dashboard/campaigns/${created.id}` : "/dashboard/campaigns/repeating")
+          }}
         />
       )}
-    </div>
+    </DetailPane>
   )
 }
 

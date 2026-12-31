@@ -15,14 +15,13 @@ import {
 } from "@/components/ui/dialog"
 import { getErrorMessage } from "@/lib/errors"
 import { toastActionError } from "@/lib/plan-limit-toast"
-import type { TemplateComponent } from "@/lib/whatsapp-template"
+import { bodyWithExamples, type TemplateComponent } from "@/lib/whatsapp-template"
 import {
   suggestTemplateFix,
   updateWhatsappTemplate,
   type TemplateFix,
   type WhatsappTemplate,
 } from "@/services/api"
-import { bodyWithExamples } from "./template-card"
 
 interface Props {
   /** The rejected template to fix; null closes the dialog. */

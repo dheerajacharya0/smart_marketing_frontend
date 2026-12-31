@@ -3,6 +3,7 @@ import { routeAfterNumberSwitch } from "./number-switch-route"
 
 describe("routeAfterNumberSwitch", () => {
   it("sends the templates screen back to the entry page, which resolves the new number", () => {
+    expect(routeAfterNumberSwitch("/dashboard/whatsapp/acc-1/templates/t-1/edit")).toBe("/dashboard/templates")
     expect(routeAfterNumberSwitch("/dashboard/whatsapp/acc-1/templates")).toBe("/dashboard/templates")
   })
 
@@ -16,6 +17,7 @@ describe("routeAfterNumberSwitch", () => {
 
   it("sends an open campaign, drip or chatbot flow back to its list", () => {
     expect(routeAfterNumberSwitch("/dashboard/campaigns/c-1")).toBe("/dashboard/campaigns")
+    expect(routeAfterNumberSwitch("/dashboard/calls/call-1")).toBe("/dashboard/calls")
     expect(routeAfterNumberSwitch("/dashboard/drips/d-1/edit")).toBe("/dashboard/drips")
     expect(routeAfterNumberSwitch("/dashboard/flows/f-1/sessions")).toBe("/dashboard/flows")
   })

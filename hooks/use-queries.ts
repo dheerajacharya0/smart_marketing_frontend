@@ -9,9 +9,10 @@
  * `queryClient.invalidateQueries` to refresh affected lists.
  */
 import { useEffect, useState } from "react"
-import { useInfiniteQuery, useQuery, type QueryClient } from "@tanstack/react-query"
+import { infiniteQueryOptions, keepPreviousData, useInfiniteQuery, useQuery, type QueryClient } from "@tanstack/react-query"
 import {
   listSegments,
+  listTrackedLinks,
   listContacts,
   getContact,
   getChatConversations,
@@ -96,6 +97,7 @@ export const queryKeys = {
   conversationAiTags: (accountId: string, conversationId: string) =>
     ["conversation-ai-tags", accountId, conversationId] as const,
   segments: (accountId: string) => ["segments", accountId] as const,
+  trackedLinks: (accountId: string) => ["tracked-links", accountId] as const,
   contacts: (accountId: string, filters?: ContactListFilters) =>
     ["contacts", accountId, filters ?? {}] as const,
   contact: (accountId: string, contactId: string) => ["contact", accountId, contactId] as const,
@@ -205,13 +207,38 @@ export function useSegments(accountId: string | null | undefined) {
   })
 }
 
+/** The newest 100 short links. */
+export function useTrackedLinks(accountId: string | null | undefined) {
+  return useQuery({
+    queryKey: queryKeys.trackedLinks(accountId ?? ""),
+    queryFn: () => listTrackedLinks(accountId as string, 100, 0),
+    enabled: Boolean(accountId),
+  })
+}
+
 /**
- * Rows per page on the contacts list. Lives here rather than in the page
- * because the nav prefetcher has to reproduce the page's first query key
- * exactly — a different page size is a different cache entry, and the prefetch
- * would warm a row the page never reads.
+ * The customers list, gathered page by page as it is scrolled. Options rather
+ * than only a hook because the nav prefetcher has to ask for exactly the same.
  */
-export const CONTACTS_PAGE_SIZE = 20
+export const contactPages = (accountId: string | null | undefined, filters: Omit<ContactListFilters, "limit" | "offset"> = {}) =>
+  infiniteQueryOptions({
+    queryKey: [...queryKeys.contacts(accountId ?? "", filters), "pages"],
+    queryFn: ({ pageParam }) => 
+      listContacts(accountId as string, { ...filters, limit: pageParam === 0 ? FIRST_CONTACTS : MORE_CONTACTS, offset: pageParam }),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => {
+      const seen = pages.reduce((n, page) => n + page.items.length, 0)
+      return last.items.length > 0 && seen < last.total ? seen : undefined
+    },
+  })
+
+/** The first page is quick to show. Later ones are big: an edit reads every page again, and the API allows 120 requests a minute. */
+const FIRST_CONTACTS = 40
+const MORE_CONTACTS = 200
+
+export function useContactPages(accountId: string | null | undefined, filters: Omit<ContactListFilters, "limit" | "offset">) {
+  return useInfiniteQuery({ ...contactPages(accountId, filters), enabled: Boolean(accountId), placeholderData: keepPreviousData })
+}
 
 /** Paginated/filtered contacts for an account. */
 export function useContacts(accountId: string | null | undefined, filters?: ContactListFilters) {
@@ -673,24 +700,25 @@ export function useCampaignAnalytics(
   })
 }
 
-/** A page of a campaign's recipients, filtered by delivery status. */
+/** A page of a campaign's recipients, filtered by delivery status or to those who replied. */
 export function useCampaignRecipients(
   accountId: string | null | undefined,
   campaignId: string | null | undefined,
-  params: { status?: CampaignRecipientStatus; limit: number; offset: number },
+  params: { status?: CampaignRecipientStatus; replied?: boolean; limit: number; offset: number },
   { refetchIntervalMs }: { refetchIntervalMs?: number | false } = {},
 ) {
   return useQuery({
     queryKey: queryKeys.campaignRecipients(
       accountId ?? "",
       campaignId ?? "",
-      params.status ?? "all",
+      params.replied ? "replied" : (params.status ?? "all"),
       params.limit,
       params.offset,
     ),
     queryFn: () =>
       listCampaignRecipients(campaignId as string, accountId as string, {
         ...(params.status ? { status: params.status } : {}),
+        ...(params.replied ? { replied: true } : {}),
         limit: params.limit,
         offset: params.offset,
       }),

@@ -1,5 +1,5 @@
-import { PageSkeleton } from "@/components/ui/page-skeleton"
+import { DetailSkeleton } from "@/components/detail-pane"
 
 export default function Loading() {
-  return <PageSkeleton />
+  return <DetailSkeleton label="Loading campaign…" message />
 }

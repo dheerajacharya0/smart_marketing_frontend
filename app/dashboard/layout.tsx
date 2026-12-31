@@ -20,14 +20,15 @@ import { MobileTabBar, showsMobileTabBar } from "@/components/layout/mobile-tab-
 import { AccessGate } from "@/components/access-gate"
 import { useActiveNumber, useNumberEpoch } from "@/hooks/use-active-number"
 import { routeAfterNumberSwitch } from "@/lib/number-switch-route"
+import { isTwoPane } from "@/lib/two-pane-routes"
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const isMobile = useIsMobile()
   const [isSidebarOpen, setIsSidebarOpen] = useState(!isMobile)
   const pathname = usePathname()
-  // Chat wants the full pane (its own scroll regions, conversation list + thread side by side) —
-  // skip the padded container the rest of the dashboard sections use.
-  const isFullBleed = pathname?.startsWith("/dashboard/chat")
+  // Two-pane pages (a list, and what is open beside it) take the full pane and
+  // scroll inside it, so they skip the padded container the others use.
+  const isFullBleed = isTwoPane(pathname)
   // Switching the active number re-mounts the page (see use-active-number),
   // so everything on it reads the new number. Followed across tabs here, once.
   useActiveNumber({ followOtherTabs: true })

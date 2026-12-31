@@ -10,7 +10,9 @@ const PHONE = { width: 360, height: 740 }
 
 const PAGES = [
   "/dashboard", "/dashboard/chat", "/dashboard/chat/c1", "/dashboard/contacts", "/dashboard/contacts/k1",
-  "/dashboard/segments", "/dashboard/calls", "/dashboard/campaigns", "/dashboard/whatsapp/a1/templates?wabaId=w1", "/dashboard/links", "/dashboard/ai",
+  "/dashboard/segments", "/dashboard/segments/start", "/dashboard/segments/new", "/dashboard/segments/sg1", "/dashboard/segments/sg1/edit", "/dashboard/calls", "/dashboard/calls/cl1", "/dashboard/campaigns", "/dashboard/campaigns/g1", "/dashboard/campaigns/g2", "/dashboard/campaigns/start", "/dashboard/campaigns/repeating", 
+  "/dashboard/whatsapp/a1/templates?wabaId=w1", "/dashboard/whatsapp/a1/templates/t1?wabaId=w1", "/dashboard/whatsapp/a1/templates/t1/edit?wabaId=w1",
+  "/dashboard/whatsapp/a1/templates/new?wabaId=w1", "/dashboard/links", "/dashboard/links/k1", "/dashboard/links/g1", "/dashboard/links/new", "/dashboard/ai",
   "/dashboard/automation", "/dashboard/flows", "/dashboard/flows/f1", "/dashboard/drips", "/dashboard/drips/d1", "/dashboard/whatsapp-flows",
   "/dashboard/results", "/dashboard/ads", "/dashboard/more", "/dashboard/whatsapp", "/dashboard/whatsapp/a1", "/dashboard/settings",
   "/dashboard/notifications", "/dashboard/integrations", "/dashboard/api-usage", "/dashboard/docs",
@@ -199,13 +201,20 @@ test("the chat list: pinned first, archived apart, and one tap to a kind of chat
   await chips.getByRole("button", { name: /^Unread/ }).click()
   expect(await chatNames(page)).toEqual(["Sample Kabir", "Sample Meera"])
   await chips.getByRole("button", { name: "All" }).click()
-  await chips.getByRole("button", { name: /^Needs a person/ }).click()
+  // Waiting customers are said out loud, not only in a menu.
+  await page.getByRole("button", { name: "Needs a person 1 waiting" }).click()
   expect(await chatNames(page)).toEqual(["Sample Arjun"])
-  await chips.getByRole("button", { name: "All" }).click()
-  await chips.getByRole("button", { name: "Labels" }).click()
+  await chips.getByRole("button", { name: "Clear filter: Needs a person" }).click()
+  expect(await chatNames(page)).toHaveLength(6)
+  const more = chips.getByRole("button", { name: "More filters" })
+  await more.click()
   await page.getByRole("menuitemradio", { name: "wholesale" }).click()
   expect(await chatNames(page)).toEqual(["Sample Meera"])
   await chips.getByRole("button", { name: "All" }).click()
+  await more.click()
+  await page.getByRole("menuitemradio", { name: "Unassigned" }).click()
+  expect(await chatNames(page)).not.toContain("Sample Ravi")
+  await chips.getByRole("button", { name: "Clear filter: Unassigned" }).click()
 
   await page.getByRole("button", { name: /^Archived/ }).click()
   expect(await chatNames(page)).toEqual(["Sample Archived"])
@@ -587,7 +596,8 @@ test("a quote, a search result and a star open the chat at that message", async 
   await expect(line(5)).toBeInViewport()
 
   await page.getByRole("button", { name: "Clear search" }).click()
-  await page.getByRole("button", { name: "Starred" }).click()
+  await page.getByRole("button", { name: "More filters" }).click()
+  await page.getByRole("menuitem", { name: "Starred messages" }).click()
   await expect(page.getByRole("link", { name: /Sample Meera.*Photo/ })).toBeVisible()
   await page.getByRole("button", { name: "Back to all chats" }).click()
   await expect(page.getByRole("heading", { name: "Sample Kabir" })).toBeVisible()

@@ -1,7 +1,6 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
   Archive,
@@ -10,38 +9,27 @@ import {
   Bell,
   BellOff,
   CheckCheck,
-  ChevronDown,
   MessageCircleMore,
   MessagesSquare,
   Pin,
   PinOff,
   PlugZap,
-  Plus,
-  Search,
   SearchX,
   Star,
   Tag,
   UserCheck,
   UserMinus,
-  X,
+  UserRound,
 } from "lucide-react"
 import toast from "react-hot-toast"
 import { Button } from "@/components/ui/button"
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Input } from "@/components/ui/input"
-import { ScrollArea } from "@/components/ui/scroll-area"
-import { Skeleton } from "@/components/ui/skeleton"
+import { DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
+import { Chip, FILTER_ITEM, FilterChips, FilterGroup, MoreFilters, PickedChip } from "@/components/filter-chips"
+import { ListNew, ListScroll, ListSearch, ListShortcut, ListSkeleton } from "@/components/list-pane"
 import { EmptyState } from "@/components/empty-state"
 import { LoadFailed } from "@/components/load-failed"
-import { ScrollRow } from "@/components/scroll-row"
 import { ChatRow, rowHeight } from "@/components/chat/chat-row"
 import { MessageHits } from "@/components/chat/message-hits"
 import { ConversationLabels } from "@/components/chat/conversation-meta"
@@ -62,7 +50,6 @@ import {
   type ChatView,
 } from "@/lib/chat-list"
 import { displayLabel } from "@/lib/team-display"
-import { cn } from "@/lib/utils"
 import type { MuteFor } from "@/services/api"
 
 const ANY = "any"
@@ -144,6 +131,7 @@ export function ChatSidebar() {
   const teammates = assignees.filter((a) => a.userId !== currentUserId)
   const mine = !!currentUserId && view.assignee === currentUserId
   const others = view.assignee && !mine ? view.assignee : ANY
+  const team = [[ANY, "Anyone"], [UNASSIGNED, "Unassigned"], ...teammates.map((a) => [a.userId, a.name] as const)] as const
 
   const archive = useCallback((chat: Conversation) => {
     const wasPinned = chat.pinnedAt !== null
@@ -208,6 +196,7 @@ export function ChatSidebar() {
 
   return (
     <div className="flex h-full w-full flex-col border-r border-border-subtle bg-card lg:w-80 xl:w-96">
+      <h1 className="sr-only">Chats</h1>
       {view.show === "archived" || starredOpen ? (
         <div className="flex items-center gap-2 border-b border-border-subtle px-2 py-2">
           <Button
@@ -224,36 +213,10 @@ export function ChatSidebar() {
       ) : (
         <div className="space-y-2 px-3 pb-2 pt-3">
           <div className="flex items-center gap-2">
-            <div className="relative flex-1">
-              <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-              <Input
-                type="search"
-                aria-label="Search chats and messages"
-                placeholder="Search chats, messages"
-                className="h-11 rounded-full border-transparent bg-muted pl-10 pr-10 sm:h-10 [&::-webkit-search-cancel-button]:hidden"
-                value={query}
-                maxLength={100}
-                onChange={(e) => setQuery(e.target.value)}
-                autoComplete="off"
-              />
-              {query && (
-                <button
-                  type="button"
-                  aria-label="Clear search"
-                  onClick={() => setQuery("")}
-                  className="focus-ring absolute right-0 top-0 flex h-full w-11 items-center justify-center rounded-full text-muted-foreground"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              )}
-            </div>
-            <Button size="icon" className="h-11 w-11 shrink-0 rounded-full !bg-primary !bg-none sm:h-10 sm:w-10" asChild>
-              <Link href="/dashboard/chat/new" aria-label="New conversation" title="New conversation">
-                <Plus className="h-5 w-5" />
-              </Link>
-            </Button>
+            <ListSearch label="Search chats and messages" placeholder="Search chats, messages" value={query} onChange={setQuery} />
+            <ListNew label="New conversation" href="/dashboard/chat/new" />
           </div>
-          <ScrollRow label="Which chats" className="-mx-3">
+          <FilterChips label="Which chats">
             <Chip on={!filtered} onClick={() => setView(ALL_CHATS)}>
               All
             </Chip>
@@ -269,44 +232,55 @@ export function ChatSidebar() {
                 Mine
               </Chip>
             )}
-            <Chip
-              on={view.show === "needs-person"}
-              count={waiting}
-              onClick={() => setView({ ...view, show: view.show === "needs-person" ? "all" : "needs-person" })}
-            >
-              Needs a person
-            </Chip>
-            <MenuChip
-              name="Labels"
-              value={view.label ?? ANY}
-              options={[[ANY, "All labels"], ...knownLabels.map((l): [string, string] => [l, displayLabel(l)])]}
-              onChange={(value) => setView({ ...view, label: value === ANY ? undefined : value })}
-            />
-            <MenuChip
-              name="Team"
-              value={others}
-              options={[[ANY, "Anyone"], [UNASSIGNED, "Unassigned"], ...teammates.map((a): [string, string] => [a.userId, a.name])]}
-              onChange={(value) => setView({ ...view, assignee: value === ANY ? undefined : value })}
-            />
-            <Chip on={false} onClick={() => setStarredOpen(true)}>
-              <Star className="h-3.5 w-3.5" aria-hidden /> Starred
-            </Chip>
-          </ScrollRow>
+            <MoreFilters>
+              <DropdownMenuCheckboxItem
+                className={FILTER_ITEM}
+                checked={view.show === "needs-person"}
+                onCheckedChange={(on) => setView({ ...view, show: on ? "needs-person" : "all" })}
+              >
+                <span className="flex-1">Needs a person</span>
+                {waiting > 0 && <span className="tabular-nums text-muted-foreground">{waiting}</span>}
+              </DropdownMenuCheckboxItem>
+              <DropdownMenuItem inset className={FILTER_ITEM} onSelect={() => setStarredOpen(true)}>
+                Starred messages
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <FilterGroup
+                title="Handled by"
+                value={others}
+                options={team}
+                onChange={(value) => setView({ ...view, assignee: value === ANY ? undefined : value })}
+              />
+              {knownLabels.length > 0 && (
+                <>
+                  <DropdownMenuSeparator />
+                  <FilterGroup
+                    title="Label"
+                    value={view.label ?? ANY}
+                    options={[[ANY, "Any label"], ...knownLabels.map((l) => [l, displayLabel(l)] as const)]}
+                    onChange={(value) => setView({ ...view, label: value === ANY ? undefined : value })}
+                  />
+                </>
+              )}
+            </MoreFilters>
+            {view.show === "needs-person" && (
+              <PickedChip onClear={() => setView({ ...view, show: "all" })}>Needs a person</PickedChip>
+            )}
+            {others !== ANY && (
+              <PickedChip onClear={() => setView({ ...view, assignee: undefined })}>
+                {team.find(([id]) => id === others)?.[1] ?? "Teammate not found"}
+              </PickedChip>
+            )}
+            {view.label && (
+              <PickedChip onClear={() => setView({ ...view, label: undefined })}>{displayLabel(view.label)}</PickedChip>
+            )}
+          </FilterChips>
         </div>
       )}
 
-      {/* Radix's viewport lays its content out as a table, which would let one long name widen every row. */}
-      <ScrollArea className="min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:!block">
+      <ListScroll>
         {loading ? (
-          Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="flex items-center gap-3 px-3 py-3">
-              <Skeleton className="h-12 w-12 shrink-0 rounded-full" />
-              <div className="min-w-0 flex-1 space-y-2">
-                <Skeleton className="h-3.5 w-28" />
-                <Skeleton className="h-3 w-full max-w-44" />
-              </div>
-            </div>
-          ))
+          <ListSkeleton label="Loading chats" />
         ) : error ? (
           // Before "no account" and the list: a failed lookup leaves both empty.
           <LoadFailed className="px-4 py-10" message="Couldn't load your conversations. Messages still arrive." onRetry={retry} />
@@ -336,23 +310,15 @@ export function ChatSidebar() {
           )
         ) : (
           <>
+            {!search && !filtered && waiting > 0 && (
+              <ListShortcut icon={UserRound} count={waiting} countLabel="waiting" onClick={() => setView({ show: "needs-person" })}>
+                Needs a person
+              </ListShortcut>
+            )}
             {!search && !filtered && archived.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setView({ show: "archived" })}
-                className="focus-ring flex min-h-12 w-full items-center gap-3 px-3 text-left hover:bg-accent"
-              >
-                <span className="flex w-12 justify-center text-primary">
-                  <Archive className="h-5 w-5" aria-hidden />
-                </span>
-                <span className="flex-1 text-base">Archived</span>
-                {archivedUnread > 0 && (
-                  <span className="text-xs font-semibold tabular-nums text-primary-emphasis">
-                    {archivedUnread}
-                    <span className="sr-only"> with unread messages</span>
-                  </span>
-                )}
-              </button>
+              <ListShortcut icon={Archive} count={archivedUnread} countLabel="with unread messages" onClick={() => setView({ show: "archived" })}>
+                Archived
+              </ListShortcut>
             )}
             {search && shown.length > 0 && <ListHeading>Chats</ListHeading>}
             <ContextMenu
@@ -442,7 +408,7 @@ export function ChatSidebar() {
             ) : null}
           </>
         )}
-      </ScrollArea>
+      </ListScroll>
 
       <Dialog open={!!dialogChat} onOpenChange={(open) => !open && setDialog(null)}>
         {dialogChat && dialog?.kind === "mute" && (
@@ -539,50 +505,4 @@ function RowMenu({
 
 function ListHeading({ children }: { children: ReactNode }) {
   return <h2 className="px-4 pb-1 pt-3 text-sm font-medium text-primary-emphasis">{children}</h2>
-}
-
-const chipClass = (on: boolean) =>
-  cn(
-    "focus-ring flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-sm font-medium sm:h-8",
-    on ? "border-primary/30 bg-primary-soft text-primary-emphasis" : "border-border text-foreground-secondary hover:bg-accent",
-  )
-
-function Chip({ on, count = 0, onClick, children }: { on: boolean; count?: number; onClick: () => void; children: ReactNode }) {
-  return (
-    <button type="button" aria-pressed={on} onClick={onClick} className={chipClass(on)}>
-      {children}
-      {count > 0 && <span className="tabular-nums">{count}</span>}
-    </button>
-  )
-}
-
-function MenuChip({
-  name,
-  value,
-  options,
-  onChange,
-}: {
-  name: string
-  value: string
-  options: [value: string, label: string][]
-  onChange: (value: string) => void
-}) {
-  const on = value !== ANY
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger className={chipClass(on)}>
-        <span className="max-w-40 truncate">{on ? `${name}: ${options.find(([v]) => v === value)?.[1] ?? "not found"}` : name}</span>
-        <ChevronDown className="h-3.5 w-3.5" aria-hidden />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-h-80 w-56 overflow-y-auto">
-        <DropdownMenuRadioGroup value={value} onValueChange={onChange}>
-          {options.map(([v, label]) => (
-            <DropdownMenuRadioItem key={v} value={v} className="min-h-11 sm:min-h-9">
-              <span className="truncate">{label}</span>
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
 }

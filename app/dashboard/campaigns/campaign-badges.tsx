@@ -21,93 +21,75 @@ export function isCampaignDeferred(campaign: Pick<Campaign, "status" | "deferred
   return campaign.status === "running" && Boolean(campaign.deferredReason)
 }
 
-export function CampaignStatusBadge({
+type StateTone = "danger" | "warning" | "info" | "success" | "plain" | "quiet"
+
+/** What a campaign is doing, in a word or two, and how loudly to say it. */
+export function campaignState({
   status,
   deferredReason,
   pauseReason,
-}: {
+}: Pick<Campaign, "status" | "deferredReason" | "pauseReason">): { label: string; tone: StateTone } {
+  // Paused by the failure-rate rule, not by a person: red, so it reads as a
+  // problem to look at rather than a choice someone made.
+  if (status === "paused" && pauseReason === "high_failure_rate") return { label: "Paused: most failing", tone: "danger" }
+  // A deferred campaign is still `running`, but calling something that is
+  // sending nothing "Running" reads as a lie.
+  if (status === "running" && deferredReason) {
+    switch (deferredReason) {
+      case "meta_blocked":
+        return { label: "Held: Meta blocking", tone: "danger" }
+      case "meta_payment":
+        return { label: "Held: Meta billing", tone: "danger" }
+      case "template_paused":
+        return { label: "Waiting: template paused", tone: "warning" }
+      // Only a stale pre-cutover row can have this (see isCampaignDeferred).
+      case "insufficient_balance":
+        return { label: "Paused on billing", tone: "danger" }
+      default:
+        return { label: "Waiting on daily limit", tone: "warning" }
+    }
+  }
+  switch (status) {
+    case "scheduled":
+      return { label: "Scheduled", tone: "info" }
+    case "running":
+      return { label: "Running", tone: "warning" }
+    case "paused":
+      return { label: "Paused", tone: "plain" }
+    case "completed":
+      return { label: "Completed", tone: "success" }
+    case "cancelled":
+      return { label: "Cancelled", tone: "quiet" }
+    default:
+      return { label: status, tone: "quiet" }
+  }
+}
+
+const BADGE_TONE: Record<StateTone, string> = {
+  danger: "bg-destructive-soft text-destructive hover:bg-destructive-soft",
+  warning: "bg-warning-soft text-warning hover:bg-warning-soft",
+  info: "bg-info-soft text-info hover:bg-info-soft",
+  success: "bg-success-soft text-success hover:bg-success-soft",
+  plain: "bg-muted text-foreground hover:bg-muted",
+  quiet: "bg-muted text-muted-foreground hover:bg-muted",
+}
+
+export const STATE_TEXT: Record<StateTone, string> = {
+  danger: "text-destructive",
+  warning: "text-warning",
+  info: "text-info",
+  success: "text-success",
+  plain: "text-foreground",
+  quiet: "text-muted-foreground",
+}
+
+export function CampaignStatusBadge(props: {
   status: CampaignStatus
   deferredReason?: Campaign["deferredReason"]
   pauseReason?: Campaign["pauseReason"]
 }) {
-  // Paused by the failure-rate rule, not by a person: red, so it reads as a
-  // problem to look at rather than a choice someone made.
-  if (status === "paused" && pauseReason === "high_failure_rate") {
-    return (
-      <Badge className="bg-destructive-soft text-destructive hover:bg-destructive-soft">
-        Paused: most failing
-      </Badge>
-    )
-  }
-  // A deferred campaign is still `running`, but showing a pulsing "Running"
-  // badge for something that is sending nothing reads as a lie.
-  // `insufficient_balance` can't be produced anymore (see isCampaignDeferred's
-  // docstring) — this label only exists for a stale pre-cutover row.
-  if (status === "running" && deferredReason) {
-    if (deferredReason === "meta_blocked") {
-      return (
-        <Badge className="bg-destructive-soft text-destructive hover:bg-destructive-soft">
-          Held: Meta blocking
-        </Badge>
-      )
-    }
-    if (deferredReason === "meta_payment") {
-      return (
-        <Badge className="bg-destructive-soft text-destructive hover:bg-destructive-soft">
-          Held: Meta billing
-        </Badge>
-      )
-    }
-    if (deferredReason === "template_paused") {
-      return (
-        <Badge className="bg-warning-soft text-warning hover:bg-warning-soft">
-          Waiting: template paused
-        </Badge>
-      )
-    }
-    return deferredReason === "insufficient_balance" ? (
-      <Badge className="bg-destructive-soft text-destructive hover:bg-destructive-soft">
-        Paused on billing
-      </Badge>
-    ) : (
-      <Badge className="bg-warning-soft text-warning hover:bg-warning-soft">
-        Waiting on daily limit
-      </Badge>
-    )
-  }
-
-  switch (status) {
-    case "scheduled":
-      return (
-        <Badge className="bg-info-soft text-info hover:bg-info-soft">
-          Scheduled
-        </Badge>
-      )
-    case "running":
-      return (
-        <Badge className="bg-warning-soft text-warning hover:bg-warning-soft animate-pulse">
-          Running
-        </Badge>
-      )
-    case "paused":
-      // Not pulsing, and not the orange of a deferral: this one stopped because
-      // someone chose to stop it, and it stays stopped until someone resumes it.
-      return (
-        <Badge className="bg-muted text-foreground hover:bg-muted">
-          Paused
-        </Badge>
-      )
-    case "completed":
-      return (
-        <Badge className="bg-success-soft text-success hover:bg-success-soft">
-          Completed
-        </Badge>
-      )
-    case "cancelled":
-      return <Badge variant="secondary">Cancelled</Badge>
-    default:
-      return <Badge variant="outline">{status}</Badge>
-  }
+  const { label, tone } = campaignState(props)
+  return <Badge className={BADGE_TONE[tone]}>{label}</Badge>
 }
 
 export function RecipientStatusBadge({ status }: { status: CampaignRecipientStatus }) {
