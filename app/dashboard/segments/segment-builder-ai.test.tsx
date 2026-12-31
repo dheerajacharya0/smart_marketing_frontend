@@ -11,7 +11,6 @@ const api = vi.hoisted(() => ({
   updateSegment: vi.fn(),
 }))
 vi.mock("@/services/api", async (orig) => ({ ...(await orig<Record<string, unknown>>()), ...api }))
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }))
 vi.mock("@/hooks/use-queries", () => ({
   useAds: () => ({ data: [] }),
   useCampaigns: () => ({ data: [] }),
@@ -46,7 +45,7 @@ afterEach(cleanup)
 
 describe("SegmentBuilder AI fill", () => {
   it("fills the rules and an empty name, then Undo puts both back", async () => {
-    render(<SegmentBuilder accountId="acc-1" />)
+    render(<SegmentBuilder accountId="acc-1" onSaved={vi.fn()} />)
     expect(screen.getByText("Complete every condition to see who matches.")).toBeTruthy()
 
     await fill()
@@ -61,7 +60,7 @@ describe("SegmentBuilder AI fill", () => {
   })
 
   it("keeps a name the owner typed", async () => {
-    render(<SegmentBuilder accountId="acc-1" />)
+    render(<SegmentBuilder accountId="acc-1" onSaved={vi.fn()} />)
     fireEvent.change(nameInput(), { target: { value: "My list" } })
     await fill()
     expect(nameInput().value).toBe("My list")
@@ -72,7 +71,7 @@ describe("SegmentBuilder AI fill", () => {
   it("keeps a name typed while the AI was working", async () => {
     let answer: (v: unknown) => void = () => {}
     api.draftSegmentWithAi.mockReturnValue(new Promise((resolve) => (answer = resolve)))
-    render(<SegmentBuilder accountId="acc-1" />)
+    render(<SegmentBuilder accountId="acc-1" onSaved={vi.fn()} />)
     fireEvent.change(screen.getByLabelText(/Describe who you want/), { target: { value: "vip customers" } })
     fireEvent.click(screen.getByRole("button", { name: /Fill the rules/ }))
     // Typed after the click, before the answer.
@@ -86,7 +85,7 @@ describe("SegmentBuilder AI fill", () => {
   })
 
   it("goes back to the owner's own rules after two fills in a row", async () => {
-    render(<SegmentBuilder accountId="acc-1" />)
+    render(<SegmentBuilder accountId="acc-1" onSaved={vi.fn()} />)
     await fill()
     api.draftSegmentWithAi.mockResolvedValue({
       rules: { combinator: "and", conditions: [{ type: "field", field: "optedIn", operator: "is_true" }] },
@@ -108,7 +107,7 @@ describe("SegmentBuilder AI fill", () => {
   it("replaces the rules of a segment being edited, and Undo restores them", async () => {
     render(
       <SegmentBuilder
-        accountId="acc-1"
+        accountId="acc-1" onSaved={vi.fn()}
         segment={
           {
             id: "s-1",
@@ -138,7 +137,7 @@ describe("SegmentBuilder AI fill", () => {
   })
 
   it("hides the AI box for a fixed list, which has no rules", () => {
-    render(<SegmentBuilder accountId="acc-1" />)
+    render(<SegmentBuilder accountId="acc-1" onSaved={vi.fn()} />)
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Fixed list" }))
     fireEvent.click(screen.getByRole("tab", { name: "Fixed list" }))
     expect(screen.getByLabelText(/Describe who you want/).closest(".hidden")).toBeTruthy()

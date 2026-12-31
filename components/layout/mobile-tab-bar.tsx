@@ -29,15 +29,17 @@ import { useAccountRole } from "@/hooks/use-account-role"
 import { canOpen } from "@/lib/access"
 import { unreadForNumber } from "@/lib/unread-by-number"
 import { sectionFor } from "@/lib/nav"
+import { isOpenItem } from "@/lib/two-pane-routes"
 import { cn } from "@/lib/utils"
 
 /**
  * Whether the tab bar is on screen for this route. An open conversation owns the
  * bottom edge for its composer, and a bar under the keyboard-side input would
- * cover the thing being typed into.
+ * cover the thing being typed into. Anything else opened from a list fills the
+ * screen the same way.
  */
 export function showsMobileTabBar(pathname: string | null) {
-  return !(pathname?.startsWith("/dashboard/chat/") ?? false)
+  return !isOpenItem(pathname)
 }
 
 interface Tab {

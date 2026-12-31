@@ -22,7 +22,8 @@ const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock("react-hot-toast", () => ({ toast }))
 
 import { TemplateFixDialog, canSuggestFix } from "./template-fix-dialog"
-import { TemplateCard, rejectionReason } from "./template-card"
+import { rejectionReason } from "@/lib/template-status"
+import { TemplateReview } from "./template-review"
 
 const template = {
   id: "0b5c8a3e-1f2d-4c6b-9a7e-123456789abc",
@@ -322,18 +323,9 @@ describe("TemplateFixDialog", () => {
   })
 })
 
-describe("TemplateCard on a rejected template", () => {
+describe("TemplateReview", () => {
   const card = (t: Record<string, unknown>, onFix?: () => void) =>
-    render(
-      <TemplateCard
-        template={t as never}
-        editable
-        deleting={false}
-        onEdit={vi.fn()}
-        onDelete={vi.fn()}
-        onFix={onFix}
-      />,
-    )
+    render(<TemplateReview template={t as never} onFix={onFix} />)
 
   it("shows the stored reason and offers the fix", () => {
     const onFix = vi.fn()

@@ -10,9 +10,9 @@ import { EmptyState } from "@/components/empty-state"
  */
 export default function ChatPage() {
   return (
-    <div className="flex h-full items-center justify-center p-6">
+    <div className="chat-thread-ground flex h-full items-center justify-center p-6">
       <EmptyState
-        doodle
+        plain
         icon={MessagesSquare}
         title="Pick a conversation"
         description="Open a thread on the left to read it and reply."

@@ -14,6 +14,7 @@ import { Loader2, MessageCircle, X } from "lucide-react"
 import { toast } from "react-hot-toast"
 import { sendWhatsappTemplate, type WhatsappTemplate } from "@/services/api"
 import { useWhatsappConversations, type Conversation } from "@/hooks/use-whatsapp-conversations"
+import { useStillHere } from "@/hooks/use-still-here"
 import { ConversationChargeNote } from "@/components/cost-estimate"
 import { TemplateMessagePreview } from "@/components/template-message-preview"
 import { useWhatsappTemplates } from "@/hooks/use-queries"
@@ -53,6 +54,7 @@ export default function NewChatPage() {
     if (waId) setPhoneNumber(waId)
   }, [])
 
+  const stillHere = useStillHere()
   const { context, refetchConversations } = useWhatsappConversations()
 
   // Shares the templates cache with the templates screen and the inbox
@@ -111,12 +113,15 @@ export default function NewChatPage() {
         // after "Template sent" and invite a second, double-billed send.
         const list = await refetchConversations().catch(() => null)
         const match = list?.find((c: Conversation) => c.contactWaId === digitsOnly)
+        // They may have opened another chat from the list meanwhile.
+        if (!stillHere()) return
         if (match) {
           router.push(`/dashboard/chat/${match.id}`)
           return
         }
         await sleep(POLL_INTERVAL_MS)
       }
+      if (!stillHere()) return
       toast("Conversation will appear in the list shortly", { icon: "⏳" })
       router.push("/dashboard/chat")
     } catch (err) {

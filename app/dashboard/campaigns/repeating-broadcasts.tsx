@@ -2,12 +2,11 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { ChevronDown, ChevronUp, Loader2, PauseCircle, PlayCircle, Repeat, XCircle } from "lucide-react"
+import { ChevronDown, ChevronUp, Loader2, PauseCircle, PlayCircle, XCircle } from "lucide-react"
 import { useQueryClient } from "@tanstack/react-query"
 import { toast } from "react-hot-toast"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -66,46 +65,23 @@ function when(iso: string) {
 }
 
 /**
- * Repeating broadcasts on the campaigns page: what each one is doing, when it
- * sends next, and every planned send with its outcome. Each send that went out
- * is an ordinary campaign, linked from its row, so delivery and replies are
- * read where they always are.
+ * The active number's repeating broadcasts. A series without the field (an
+ * older backend) is kept rather than hidden.
  */
-export function RepeatingBroadcasts({
-  accountId,
-  phoneNumberId,
-}: {
-  accountId: string
-  phoneNumberId: string
-}) {
-  const { data } = useCampaignSeries(accountId)
-  // Each series sends from one number; show the active number's. A series
-  // without the field (an older backend) is kept rather than hidden.
-  const series = (Array.isArray(data) ? data : []).filter(
+export function useRepeatingBroadcasts(accountId: string | undefined, phoneNumberId: string | undefined) {
+  const query = useCampaignSeries(accountId)
+  const series = (Array.isArray(query.data) ? query.data : []).filter(
     (s) => !s.phoneNumberId || s.phoneNumberId === phoneNumberId,
   )
-  if (series.length === 0) return null
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          <Repeat className="h-4 w-4" /> Repeating broadcasts
-        </CardTitle>
-        <CardDescription>
-          Each send picks its audience at its own time and appears below as its own campaign.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {series.map((s) => (
-          <SeriesRow key={s.id} series={s} accountId={accountId} />
-        ))}
-      </CardContent>
-    </Card>
-  )
+  return { ...query, series }
 }
 
-function SeriesRow({ series, accountId }: { series: CampaignSeries; accountId: string }) {
+/**
+ * One repeating broadcast: what it is doing, when it sends next, and every
+ * planned send with its outcome. Each send that went out is an ordinary
+ * campaign, linked from its row, so delivery and replies are read there.
+ */
+export function SeriesRow({ series, accountId }: { series: CampaignSeries; accountId: string }) {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
@@ -151,9 +127,9 @@ function SeriesRow({ series, accountId }: { series: CampaignSeries; accountId: s
   }
 
   return (
-    <div className="rounded-md border">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 p-3">
-        <div className="min-w-0 flex-1">
+    <div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="min-w-0 basis-60 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="truncate font-medium">{series.name}</span>
             <Badge className={badge.className}>{badge.label}</Badge>
@@ -224,9 +200,9 @@ function SeriesRow({ series, accountId }: { series: CampaignSeries; accountId: s
       </div>
 
       {open && (
-        <ul className="divide-y border-t text-sm">
+        <ul className="mt-3 divide-y divide-border-subtle border-t border-border-subtle text-sm">
           {series.runs.map((run) => (
-            <li key={run.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
+            <li key={run.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
               <span className="w-40 shrink-0 font-mono text-xs tabular-nums">{when(run.runAt)}</span>
               <span className={`w-20 shrink-0 text-xs font-medium ${RUN_TONE[run.status]}`}>
                 {RUN_LABEL[run.status]}

@@ -1,26 +1,18 @@
 "use client"
 
 import { useCallback, useState } from "react"
-import { getErrorMessage } from "@/lib/errors"
-import { useParams, useRouter } from "next/navigation"
-import {
-  ArrowLeft,
-  ChevronLeft,
-  ChevronRight,
-  Loader2,
-  Megaphone,
-  Pencil,
-  Plus,
-  Users,
-  X,
-} from "lucide-react"
-import { Badge } from "@/components/ui/badge"
-import { ConsentBadge } from "@/components/contacts/consent-badge"
-import { PageHeader } from "@/components/page-header"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import Link from "next/link"
+import { useParams } from "next/navigation"
+import { useQueryClient } from "@tanstack/react-query"
+import { ChevronLeft, ChevronRight, Loader2, Megaphone, MoreVertical, Plus, UsersRound, X } from "lucide-react"
 import { toast } from "react-hot-toast"
+import { ContactPicker } from "@/components/contact-picker"
+import { DetailHeader, DetailMissing, DetailPane, DetailSection, DetailSkeleton } from "@/components/detail-pane"
+import { ListIcon, ListSkeleton } from "@/components/list-pane"
+import { LoadFailed } from "@/components/load-failed"
+import { PersonRow } from "@/components/person-row"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
@@ -29,16 +21,25 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { ContactPicker } from "@/components/contact-picker"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { useAccountId } from "@/hooks/use-account-id"
+import { useRealPage } from "@/hooks/use-real-page"
+import { queryKeys, useAds, useCampaigns, useSegment, useSegmentContacts } from "@/hooks/use-queries"
+import { AD_PICKER_DAYS, adNameResolver } from "@/lib/ads"
+import { contactLabel } from "@/lib/contact-name"
+import { getErrorMessage, getErrorStatus } from "@/lib/errors"
+import { describeCondition } from "@/lib/segment-rules"
 import {
   addSegmentMembers,
-  removeSegmentMembers,
   isSegmentGroup,
+  removeSegmentMembers,
   type Campaign,
   type Contact,
   type SegmentRules,
 } from "@/services/api"
-import { describeCondition } from "@/lib/segment-rules"
+import { useSegmentActions } from "../use-segment-actions"
+
+const PAGE_SIZE = 20
 
 /**
  * Renders a rule tree as nested badge rows. Indentation carries the grouping:
@@ -76,19 +77,11 @@ function RulesTree({
     </div>
   )
 }
-import { useAccountId } from "@/hooks/use-account-id"
-import { useSegment, useCampaigns, useSegmentContacts, useAds, queryKeys } from "@/hooks/use-queries"
-import { AD_PICKER_DAYS, adNameResolver } from "@/lib/ads"
-import { useQueryClient } from "@tanstack/react-query"
-import { BroadcastLoader } from "@/components/broadcast-loader"
-
-const PAGE_SIZE = 20
-
 export default function SegmentDetailPage() {
   const params = useParams<{ segmentId: string }>()
   const segmentId = params.segmentId
-  const router = useRouter()
-  const { accountId, resolved } = useAccountId()
+  const { accountId, resolved, error: accountError, retry: retryAccount } = useAccountId()
+  const actions = useSegmentActions(accountId)
 
   const queryClient = useQueryClient()
   const [offset, setOffset] = useState(0)
@@ -103,9 +96,6 @@ export default function SegmentDetailPage() {
     error: segmentError,
     refetch: refetchSegment,
   } = useSegment(accountId, segmentId)
-  const segmentLoadError = segmentError
-    ? getErrorMessage(segmentError, "Failed to load segment")
-    : null
 
   // Campaign names for the rule chips ("replied to July Promo within 7 days").
   // Shares the campaigns list cache with /dashboard/campaigns, so arriving from
@@ -123,9 +113,7 @@ export default function SegmentDetailPage() {
   } = useSegmentContacts(accountId, segmentId, { limit: PAGE_SIZE, offset })
   const members: Contact[] = Array.isArray(membersPage?.items) ? membersPage.items : []
   const membersTotal = membersPage?.total ?? 0
-  const membersLoadError = membersError
-    ? getErrorMessage(membersError, "Failed to load members")
-    : null
+  useRealPage({ offset, setOffset, pageSize: PAGE_SIZE, total: membersPage?.total }, ["segment-contacts", accountId, segmentId])
 
   // Every page of the membership, not just the one on screen: removing a
   // contact shifts every page after it, so patching the current one would leave
@@ -133,7 +121,8 @@ export default function SegmentDetailPage() {
   const invalidateMembers = useCallback(() => {
     if (!accountId) return
     queryClient.invalidateQueries({ queryKey: ["segment-contacts", accountId, segmentId] })
-    // The rule tree's match count comes from the segment itself.
+    // The counts here and in the list beside it.
+    queryClient.invalidateQueries({ queryKey: queryKeys.segments(accountId) })
     queryClient.invalidateQueries({ queryKey: queryKeys.segment(accountId, segmentId) })
   }, [queryClient, accountId, segmentId])
 
@@ -164,7 +153,9 @@ export default function SegmentDetailPage() {
     setRemovingId(contact.id)
     try {
       await removeSegmentMembers(segmentId, accountId, [contact.id])
-      toast.success(`Removed ${contact.name || contact.waId}`)
+      toast.success(`Removed ${contactLabel(contact.name, contact.waId)}`)
+      // The last one on a page takes the page with them.
+      if (members.length === 1 && offset > 0) setOffset(offset - PAGE_SIZE)
       invalidateMembers()
     } catch (err) {
       toast.error(getErrorMessage(err) || "Failed to remove contact")
@@ -173,248 +164,150 @@ export default function SegmentDetailPage() {
     }
   }
 
-  if (!resolved || isLoading) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <BroadcastLoader />
-      </div>
-    )
-  }
+  if (!resolved || isLoading) return <DetailSkeleton label="Loading segment…" />
 
-  // A load failure and a deleted segment are different answers, and this page
-  // gave both of them the same one. It matters here: a segment is an audience
-  // definition someone may be about to rebuild by hand.
-  if (segmentLoadError) {
-    return (
-      <div className="space-y-4">
-        <Button variant="ghost" size="sm" onClick={() => router.push("/dashboard/segments")}>
-          <ArrowLeft className="mr-2 h-4 w-4" /> Back to segments
-        </Button>
-        <p className="text-muted-foreground">{segmentLoadError}</p>
-        <Button variant="outline" onClick={() => refetchSegment()}>
-          Try again
-        </Button>
-      </div>
-    )
-  }
-
+  // A load failure and a deleted segment are different answers: a segment is an
+  // audience definition someone may be about to rebuild by hand.
   if (!segment) {
+    const failed = accountError || (segmentError && getErrorStatus(segmentError) !== 404)
     return (
-      <div className="space-y-4">
-        <Button variant="ghost" size="sm" onClick={() => router.push("/dashboard/segments")}>
-          <ArrowLeft className="mr-2 h-4 w-4" /> Back to segments
-        </Button>
-        <p className="text-muted-foreground">Segment not found.</p>
-      </div>
+      <DetailMissing
+        back="/dashboard/segments"
+        backLabel="Back to segments"
+        title="Segment"
+        failed={failed ? "Couldn't load this segment." : null}
+        onRetry={() => void (accountId ? refetchSegment() : retryAccount())}
+      >
+        Segment not found.
+      </DetailMissing>
     )
   }
 
   const campaignName = (id: string) => campaigns.find((c) => c.id === id)?.name
   const isStatic = segment.type === "static"
-  const from = membersTotal === 0 ? 0 : offset + 1
-  const to = Math.min(offset + PAGE_SIZE, membersTotal)
-
-  // Shared by the phone list and the desktop table, so the two can't drift.
-  const membersStatus = membersLoading ? (
-    <Loader2 className="h-5 w-5 animate-spin text-primary" />
-  ) : membersLoadError ? (
-    // On a static segment an empty table means the membership is empty, which
-    // is a thing someone fixes by adding contacts — so a failed read must not
-    // borrow that sentence.
-    <>
-      <p className="text-sm text-muted-foreground">{membersLoadError}</p>
-      <Button variant="outline" size="sm" className="mt-2" onClick={() => refetchMembers()}>
-        Try again
-      </Button>
-    </>
-  ) : members.length === 0 ? (
-    <p className="text-sm text-muted-foreground">No contacts match this segment right now.</p>
-  ) : null
-
-  // A long tag stays on one line and truncates; wrapping it inside a
-  // rounded-full pill turned it into a multi-line blob.
-  const memberTags = (c: Contact) =>
-    c.tags && c.tags.length > 0 ? (
-      <div className="flex flex-wrap gap-1">
-        {c.tags.map((t) => (
-          <Badge key={t} variant="outline" className="max-w-full text-xs" title={t}>
-            <span className="truncate">{t}</span>
-          </Badge>
-        ))}
-      </div>
-    ) : null
-
-  const removeButton = (c: Contact) => (
-    <Button
-      variant="ghost"
-      size="sm"
-      disabled={removingId === c.id}
-      onClick={() => handleRemoveMember(c)}
-      title="Remove from this list"
-      aria-label="Remove from this list"
-    >
-      {removingId === c.id ? (
-        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-      ) : (
-        <X className="h-3.5 w-3.5" />
-      )}
-    </Button>
-  )
+  const busy = actions.busyId === segment.id
+  const people = `${segment.memberCount.toLocaleString()} ${segment.memberCount === 1 ? "person" : "people"}`
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-2">
-        <Button variant="ghost" size="sm" onClick={() => router.push("/dashboard/segments")}>
-          <ArrowLeft className="mr-2 h-4 w-4" /> Back to segments
-        </Button>
-        <PageHeader
+    <DetailPane
+      header={
+        <DetailHeader
+          back="/dashboard/segments"
+          backLabel="Back to segments"
+          picture={<ListIcon icon={UsersRound} className="h-10 w-10" />}
           title={segment.name}
-          description={segment.description || undefined}
+          line={`${people}, ${isStatic ? "a fixed list" : "kept up to date"}`}
           actions={
-          <>
-            <Button variant="outline" onClick={() => router.push(`/dashboard/segments/${segment.id}/edit`)}>
-              <Pencil className="mr-2 h-4 w-4" /> Edit
-            </Button>
-            <Button
-              className="flex-1 lg:flex-none"
-              onClick={() => router.push(`/dashboard/campaigns?segment=${segment.id}`)}
-            >
-              <Megaphone className="mr-2 h-4 w-4" />
-              <span className="lg:hidden">Create campaign</span>
-              <span className="hidden lg:inline">Create campaign from this segment</span>
-            </Button>
-          </>
+            <>
+              <Button className="h-11 shrink-0 px-3 sm:h-10 sm:px-4" asChild>
+                <Link href={`/dashboard/campaigns?segment=${segment.id}`}>
+                  <Megaphone aria-hidden /> <span className="sr-only sm:not-sr-only">Message them</span>
+                </Link>
+              </Button>
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0" aria-label="More for this segment" disabled={busy}>
+                    {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <MoreVertical className="h-5 w-5" />}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="min-w-48">
+                  {actions.menu(segment)}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
           }
         />
-      </div>
+      }
+    >
+      <DetailSection
+        title={isStatic ? "A fixed list" : "Who belongs"}
+        description={
+          isStatic
+            ? "It only changes when someone is added or removed."
+            : `Anyone who matches ${segment.rules?.combinator === "and" ? "all" : "any"} of these, checked again every time it is used.`
+        }
+      >
+        {segment.description && <p className="mb-3 text-sm">{segment.description}</p>}
+        {segment.rules && <RulesTree group={segment.rules} campaignName={campaignName} adName={adNameResolver(adsData)} />}
+      </DetailSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{segment.type === "static" ? "Membership" : "Rules"}</CardTitle>
-          <CardDescription>
-            {segment.type === "static" ? (
-              "A fixed list. Membership only changes when someone is added or removed."
-            ) : (
-              <>
-                Contacts matching {segment.rules?.combinator === "and" ? "ALL" : "ANY"} of these
-                conditions, re-evaluated every time the segment is used.
-              </>
-            )}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {segment.rules ? (
-            <RulesTree group={segment.rules} campaignName={campaignName} adName={adNameResolver(adsData)} />
-          ) : (
+      <DetailSection
+        title="People"
+        description="Anyone who opted out never receives campaigns."
+        aside={
+          isStatic && (
+            <Button variant="outline" className="h-11 shrink-0 sm:h-10" onClick={() => setShowAddMembers(true)}>
+              <Plus /> Add contacts
+            </Button>
+          )
+        }
+      >
+        {membersError && !membersPage ? (
+          // Nobody listed would be a claim someone acts on by adding people.
+          <LoadFailed message="Couldn't load the people in this segment." onRetry={() => void refetchMembers()} />
+        ) : membersLoading ? (
+          <ListSkeleton label="Loading people" />
+        ) : members.length === 0 ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">
+            {isStatic ? "Nobody is on this list yet." : "Nobody matches right now."}
+          </p>
+        ) : (
+          <ul aria-label="People in this segment" className="divide-y divide-border-subtle">
+            {members.map((contact) => (
+              <PersonRow
+                key={contact.id}
+                contact={contact}
+                href={`/dashboard/contacts/${contact.id}`}
+                action={
+                  isStatic && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="-mr-2 h-11 w-11 shrink-0 sm:h-10 sm:w-10"
+                      disabled={removingId === contact.id}
+                      onClick={() => handleRemoveMember(contact)}
+                      aria-label={`Remove ${contactLabel(contact.name, contact.waId)} from this list`}
+                    >
+                      {removingId === contact.id ? <Loader2 className="animate-spin" /> : <X />}
+                    </Button>
+                  )
+                }
+              />
+            ))}
+          </ul>
+        )}
+        {membersTotal > PAGE_SIZE && (
+          <div className="mt-3 flex items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">
-              {segment.memberCount} contact{segment.memberCount === 1 ? "" : "s"} on this list.
+              {(offset + 1).toLocaleString()} to {Math.min(offset + PAGE_SIZE, membersTotal).toLocaleString()} of{" "}
+              {membersTotal.toLocaleString()}
             </p>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <CardTitle className="flex items-center gap-2">
-                <Users className="h-5 w-5" /> Members
-              </CardTitle>
-              <CardDescription>
-                {membersTotal} member{membersTotal === 1 ? "" : "s"},{" "}
-                {isStatic ? "a fixed list you manage" : "evaluated live"}. Members who opted out
-                never receive campaigns.
-              </CardDescription>
-            </div>
-            {isStatic && (
-              <Button variant="outline" onClick={() => setShowAddMembers(true)}>
-                <Plus className="mr-2 h-4 w-4" /> Add contacts
+            <div className="flex gap-1">
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-11 w-11 sm:h-10 sm:w-10"
+                aria-label="Previous people"
+                disabled={offset === 0 || membersLoading}
+                onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
+              >
+                <ChevronLeft />
               </Button>
-            )}
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-11 w-11 sm:h-10 sm:w-10"
+                aria-label="Next people"
+                disabled={offset + PAGE_SIZE >= membersTotal || membersLoading}
+                onClick={() => setOffset(offset + PAGE_SIZE)}
+              >
+                <ChevronRight />
+              </Button>
+            </div>
           </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {membersStatus ? (
-            <div className="flex min-h-24 flex-col items-center justify-center rounded-md border p-4 text-center">
-              {membersStatus}
-            </div>
-          ) : (
-            <>
-              {/* Phones get a stacked list: four columns don't fit, and a
-                  sideways-scrolling table hides the name or the status. */}
-              <ul className="divide-y rounded-md border md:hidden">
-                {members.map((c) => (
-                  <li key={c.id} className="flex items-start gap-3 p-3">
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="truncate font-medium">{c.name || "-"}</p>
-                          <p className="text-sm text-muted-foreground">+{c.waId}</p>
-                        </div>
-                        <ConsentBadge contact={c} />
-                      </div>
-                      {memberTags(c)}
-                    </div>
-                    {isStatic && removeButton(c)}
-                  </li>
-                ))}
-              </ul>
-              <div className="hidden rounded-md border md:block">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Phone</TableHead>
-                      <TableHead>Labels</TableHead>
-                      <TableHead>Status</TableHead>
-                      {isStatic && <TableHead className="text-right">Actions</TableHead>}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {members.map((c) => (
-                      <TableRow key={c.id}>
-                        <TableCell className="font-medium">{c.name || "-"}</TableCell>
-                        <TableCell className="whitespace-nowrap">+{c.waId}</TableCell>
-                        <TableCell className="max-w-48">{memberTags(c)}</TableCell>
-                        <TableCell>
-                          <ConsentBadge contact={c} />
-                        </TableCell>
-                        {isStatic && <TableCell className="text-right">{removeButton(c)}</TableCell>}
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </>
-          )}
-
-          {membersTotal > 0 && (
-            <div className="flex items-center justify-between">
-              <p className="text-sm text-muted-foreground">
-                Showing {from}–{to} of {membersTotal}
-              </p>
-              <div className="flex gap-1">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={offset === 0 || membersLoading}
-                  onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
-                >
-                  <ChevronLeft className="h-4 w-4" /> Previous
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={offset + PAGE_SIZE >= membersTotal || membersLoading}
-                  onClick={() => setOffset(offset + PAGE_SIZE)}
-                >
-                  Next <ChevronRight className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+        )}
+      </DetailSection>
+      {actions.dialogs}
 
       <Dialog
         open={showAddMembers}
@@ -451,6 +344,6 @@ export default function SegmentDetailPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </DetailPane>
   )
 }

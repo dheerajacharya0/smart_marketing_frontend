@@ -1,50 +1,60 @@
 "use client"
 
 import { Suspense } from "react"
+import Link from "next/link"
 import { useSearchParams } from "next/navigation"
+import { DetailMissing, DetailSkeleton } from "@/components/detail-pane"
 import { useAccountId } from "@/hooks/use-account-id"
 import { getSegmentStarter, readNoReplyStarter } from "@/lib/segment-starters"
 import { SegmentBuilder } from "../segment-builder"
-import { BroadcastLoader } from "@/components/broadcast-loader"
+import { useSegmentSaved } from "../use-segment-actions"
 
-function Spinner() {
-  return (
-    <div className="flex h-64 items-center justify-center">
-      <BroadcastLoader />
-    </div>
-  )
-}
+const LOADING = <DetailSkeleton label="Loading the segment builder…" />
 
 function NewSegmentContent() {
-  const { accountId, resolved } = useAccountId()
+  const { accountId, resolved, error, retry } = useAccountId()
+  const onSaved = useSegmentSaved(accountId)
   // `?starter=<id>` pre-fills from the starter library. An unknown id resolves
-  // to undefined and falls through to a blank builder rather than erroring —
+  // to undefined and falls through to a blank builder rather than erroring:
   // a stale bookmark shouldn't be a dead end.
   const params = useSearchParams()
   const campaignId = params.get("readNoReply")
   const starter = campaignId ? readNoReplyStarter(campaignId) : getSegmentStarter(params.get("starter"))
 
-  if (!resolved) return <Spinner />
-
+  if (!resolved) return LOADING
   if (!accountId) {
     return (
-      <p className="text-muted-foreground py-12 text-center">
-        No connected account yet. Link a Facebook/WhatsApp account first.
-      </p>
+      <DetailMissing
+        back="/dashboard/segments"
+        backLabel="Back to segments"
+        title="New segment"
+        failed={error ? "Couldn't check your linked accounts." : null}
+        onRetry={() => void retry()}
+      >
+        No connected account yet.{" "}
+        <Link href="/dashboard/whatsapp/new" className="font-medium text-primary-emphasis underline underline-offset-4">
+          Connect one first
+        </Link>
+        .
+      </DetailMissing>
     )
   }
-
-  return <SegmentBuilder accountId={accountId} starter={starter} />
+  // Keyed: another starter picked while this one is open begins again.
+  return (
+    <SegmentBuilder
+      key={`${accountId} ${params}`}
+      accountId={accountId}
+      starter={starter}
+      from={starter ? params.toString() : undefined}
+      onSaved={onSaved}
+    />
+  )
 }
 
-/**
- * useSearchParams needs a Suspense boundary or the production build fails
- * during static generation — see the `/_document` worker-crash note in the
- * repo's build troubleshooting.
- */
+/** useSearchParams needs a Suspense boundary or the production build fails. */
 export default function NewSegmentPage() {
   return (
-    <Suspense fallback={<Spinner />}>
+    <Suspense fallback={LOADING}>
       <NewSegmentContent />
     </Suspense>
   )

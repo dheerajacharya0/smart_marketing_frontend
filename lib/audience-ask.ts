@@ -15,6 +15,15 @@ export function leaveAudienceAsk(text: string): boolean {
   }
 }
 
+/** Whether one is waiting. Leaves it there. */
+export function hasAudienceAsk(): boolean {
+  try {
+    return !!sessionStorage.getItem(KEY)
+  } catch {
+    return false
+  }
+}
+
 export function takeAudienceAsk(): string | null {
   try {
     const text = sessionStorage.getItem(KEY)

@@ -5,6 +5,7 @@ import type { MetaErrorCategory } from "@/lib/meta-errors"
 import type { GoogleSheetsStatus } from "@/lib/google-sheets"
 import { isPushActive, setPushActive } from "@/lib/push-state"
 import { clearDrafts } from "@/lib/chat-drafts"
+import { formDrafts } from "@/lib/form-drafts"
 import { clearCachedMedia } from "@/lib/media-device-cache"
 
 export interface WhatsappContext {
@@ -500,6 +501,7 @@ export async function logout(): Promise<void> {
   await clearCachedMedia()
   // Nor may replies this person started and didn't send.
   clearDrafts()
+  formDrafts.clear()
 }
 
 // The real session lives in the httpOnly access_token cookie, which JS cannot
@@ -4957,7 +4959,7 @@ export async function getCampaign(campaignId: string, accountId: string): Promis
 export async function listCampaignRecipients(
   campaignId: string,
   accountId: string,
-  filters: { status?: CampaignRecipientStatus; limit?: number; offset?: number } = {}
+  filters: { status?: CampaignRecipientStatus; replied?: boolean; limit?: number; offset?: number } = {}
 ): Promise<CampaignRecipientListResponse> {
   return apiRequest<CampaignRecipientListResponse>(
     CAMPAIGNS_ENDPOINTS.RECIPIENTS({ campaignId, accountId, ...filters })
@@ -5141,6 +5143,9 @@ export async function listContactTags(accountId: string): Promise<ContactTag[]> 
   return apiRequest<ContactTag[]>(CONTACTS_ENDPOINTS.TAGS(accountId))
 }
 
+/** The most hand-picked contacts the backend takes in one request. */
+const MAX_BULK_CONTACTS = 1000
+
 /**
  * Adds and/or removes tags on every contact matching `filters` — the Contacts
  * list's own filters, so it touches the people on screen, however many pages
@@ -5156,12 +5161,17 @@ export async function bulkTagContacts(details: {
   remove?: string[]
 }): Promise<{ updated: number }> {
   const { accountId, contactIds, filters, add, remove } = details
-  return apiRequest<{ updated: number }>(CONTACTS_ENDPOINTS.BULK_TAGS, {
-    method: "POST",
-    body: JSON.stringify(
-      contactIds ? { accountId, contactIds, add, remove } : { accountId, ...filters, add, remove }
-    ),
-  })
+  const send = (who: object) =>
+    apiRequest<{ updated: number }>(CONTACTS_ENDPOINTS.BULK_TAGS, {
+      method: "POST",
+      body: JSON.stringify({ accountId, ...who, add, remove }),
+    })
+  if (!contactIds) return send({ ...filters })
+  let updated = 0
+  for (let from = 0; from < contactIds.length; from += MAX_BULK_CONTACTS) {
+    updated += (await send({ contactIds: contactIds.slice(from, from + MAX_BULK_CONTACTS) })).updated
+  }
+  return { updated }
 }
 
 /**

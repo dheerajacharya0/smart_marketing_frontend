@@ -26,6 +26,7 @@ describe("navigation", () => {
     expect(sectionFor("/dashboard/contacts/123")?.id).toBe("inbox")
     expect(sectionFor("/dashboard/flows/1/edit")?.id).toBe("automate")
     expect(sectionFor("/dashboard/whatsapp/acc/templates")?.id).toBe("campaigns")
+    expect(sectionFor("/dashboard/whatsapp/acc/templates/t1")?.id).toBe("campaigns")
     expect(sectionFor("/dashboard/whatsapp")).toBeNull()
     expect(sectionFor("/dashboard")?.id).toBe("home")
   })
@@ -33,6 +34,7 @@ describe("navigation", () => {
   it("shows tabs on a section's own pages only", () => {
     expect(showsSectionTabs("/dashboard/contacts")).toBe(true)
     expect(showsSectionTabs("/dashboard/whatsapp/acc/templates")).toBe(true)
+    expect(showsSectionTabs("/dashboard/whatsapp/acc/templates/t1/edit")).toBe(false)
     expect(showsSectionTabs("/dashboard/contacts/123")).toBe(false)
     expect(showsSectionTabs("/dashboard/ai")).toBe(false)
     expect(showsSectionTabs("/dashboard/settings")).toBe(false)

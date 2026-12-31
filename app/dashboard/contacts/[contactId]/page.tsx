@@ -2,285 +2,183 @@
 
 import { use, useMemo } from "react"
 import Link from "next/link"
-import {
-  AlertTriangle,
-  ArrowLeft,
-  MessageSquare,
-  Tag,
-  UserCheck,
-  UserX,
-} from "lucide-react"
+import { Loader2, MessageSquare, MoreVertical, Pencil } from "lucide-react"
+import { ChatAvatar } from "@/components/chat/chat-row"
+import { ConsentBadge } from "@/components/contacts/consent-badge"
+import { CustomerThread } from "@/components/customer/customer-thread"
+import { DetailFacts, DetailHeader, DetailMissing, DetailPane, DetailSection, DetailSkeleton } from "@/components/detail-pane"
+import { Explain } from "@/components/explain"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Skeleton } from "@/components/ui/skeleton"
-import { PageHeader } from "@/components/page-header"
-import { EmptyState } from "@/components/empty-state"
-import { Explain } from "@/components/explain"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { useAccountId } from "@/hooks/use-account-id"
 import { useContact, useConversations } from "@/hooks/use-queries"
-import {
-  OPT_IN_SOURCE_LABELS,
-  formatOptTimestamp,
-  optedOutViaStop,
-} from "@/lib/contact-consent"
-import { contactLabel } from "@/lib/contact-name"
-import { CustomerThread } from "@/components/customer/customer-thread"
+import { OPT_IN_SOURCE_LABELS, consentState, formatOptTimestamp, optedOutViaStop } from "@/lib/contact-consent"
+import { contactLabel, realName } from "@/lib/contact-name"
+import { getErrorStatus } from "@/lib/errors"
+import type { Contact } from "@/services/api"
+import { useContactActions } from "../use-contact-actions"
 import { ReachabilityCard } from "./reachability-card"
 
+const BACK = { back: "/dashboard/contacts", backLabel: "Back to customers" }
+
 /**
- * Contact profile — one page holding everything the product actually knows
- * about a person: who they are, what consent you hold, and the full message
- * history with them.
- *
- * Before this, contact data was spread across a table row (identity, tags) and
- * the inbox (messages), with no way to get from one to the other. The list now
- * links here, and here links on to the thread.
- *
- * **What is deliberately absent:** campaign and drip history. Both exist only as
- * per-campaign (`listCampaignRecipients`) and per-drip (`listDripEnrollments`)
- * endpoints — there is no reverse index from a contact to the sends that touched
- * them. Building that view client-side would mean fanning out across every
- * campaign and every drip on the account, so it waits for a backend endpoint
- * rather than shipping as a slow half-answer or, worse, a fabricated one.
+ * Everything known about one person, laid out as WhatsApp's contact info: who
+ * they are, their labels, the consent you hold, and what has happened so far.
  */
-export default function ContactProfilePage({
-  params,
-}: {
-  params: Promise<{ contactId: string }>
-}) {
+export default function ContactProfilePage({ params }: { params: Promise<{ contactId: string }> }) {
   const { contactId } = use(params)
-  const { accountId, resolved } = useAccountId()
+  const { accountId, resolved, error: accountError, retry: retryAccount } = useAccountId()
   const contact = useContact(accountId, contactId)
   const conversations = useConversations(accountId)
+  const actions = useContactActions(accountId)
 
-  // No conversation-by-contact endpoint — match the account's threads on waId.
-  const conversation = useMemo(() => {
-    if (!contact.data) return undefined
-    return (conversations.data ?? []).find((c) => c.contactWaId === contact.data.waId)
-  }, [conversations.data, contact.data])
+  // There is no conversation-by-contact endpoint: match the threads on the number.
+  const conversation = useMemo(
+    () => (contact.data ? (conversations.data ?? []).find((c) => c.contactWaId === contact.data.waId) : undefined),
+    [conversations.data, contact.data],
+  )
 
-  if (resolved && !accountId) {
+  if (contact.isLoading || !resolved) return <DetailSkeleton label="Loading customer…" />
+
+  if (!contact.data) {
+    // A 404 is an id that isn't on this account. Anything else says nothing about whether they exist.
+    const failed = accountError || (contact.isError && getErrorStatus(contact.error) !== 404)
     return (
-      <div className="space-y-6">
-        <BackLink />
-        <EmptyState
-          icon={UserX}
-          title="No connected account"
-          description="Link a WhatsApp account before viewing contacts."
-        />
-      </div>
-    )
-  }
-
-  if (contact.isLoading || !resolved) {
-    return (
-      <div className="space-y-6">
-        <BackLink />
-        <Skeleton className="h-10 w-64" />
-        <div className="grid gap-6 lg:grid-cols-3">
-          <Skeleton className="h-64 lg:col-span-1" />
-          <Skeleton className="h-64 lg:col-span-2" />
-        </div>
-      </div>
-    )
-  }
-
-  // `useContact` has retry off, so an error here is settled — almost always a
-  // 404 for an id that isn't on this account.
-  if (contact.isError || !contact.data) {
-    return (
-      <div className="space-y-6">
-        <BackLink />
-        <EmptyState
-          icon={AlertTriangle}
-          title="Contact not found"
-          description="This contact doesn't exist, or it belongs to a different account."
-          action={
-            <Button asChild variant="outline">
-              <Link href="/dashboard/contacts">Back to contacts</Link>
-            </Button>
-          }
-        />
-      </div>
+      <DetailMissing
+        {...BACK}
+        title="Customer"
+        failed={failed ? "Couldn't load this customer." : null}
+        onRetry={() => void (accountId ? contact.refetch() : retryAccount())}
+      >
+        {accountId ? "This customer doesn't exist, or belongs to a different account." : "Link a WhatsApp account to see your customers."}
+      </DetailMissing>
     )
   }
 
   const person = contact.data
-  const displayName = contactLabel(person.name, person.waId)
+  const name = contactLabel(person.name, person.waId)
   const attributes = Object.entries(person.attributes ?? {})
-  const viaStop = optedOutViaStop(person)
+  const busy = actions.busyId === person.id
 
   return (
-    <div className="space-y-6">
-      <BackLink />
-
-      <PageHeader
-        title={displayName}
-        description={person.name ? `+${person.waId}` : undefined}
-        actions={
-          conversation ? (
-            <Button asChild>
-              <Link href={`/dashboard/chat/${conversation.id}`}>
-                <MessageSquare className="mr-2 h-4 w-4" />
-                Open conversation
-              </Link>
+    <DetailPane
+      header={
+        <DetailHeader
+          {...BACK}
+          title="Customer info"
+          titleBelow
+          actions={
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0" aria-label="More for this customer" disabled={busy}>
+                  {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <MoreVertical className="h-5 w-5" />}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-48">
+                {actions.menu(person)}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          }
+        />
+      }
+    >
+      <DetailSection>
+        <div className="flex flex-col items-center text-center">
+          <ChatAvatar name={name} className="h-24 w-24 [&>span]:text-3xl [&>span]:font-medium" />
+          <h1 className="mt-3 max-w-full break-words text-xl font-medium">{name}</h1>
+          {realName(person.name) && <p className="mt-0.5 tabular-nums text-foreground-secondary">+{person.waId}</p>}
+          <div className="mt-4 flex gap-2">
+            {conversation && (
+              <Button className="h-11" asChild>
+                <Link href={`/dashboard/chat/${conversation.id}`}>
+                  <MessageSquare /> Open chat
+                </Link>
+              </Button>
+            )}
+            <Button variant="outline" className="h-11" onClick={() => actions.openForm(person)}>
+              <Pencil /> Edit
             </Button>
-          ) : undefined
-        }
+          </div>
+        </div>
+      </DetailSection>
+
+      <ReachabilityCard contact={person} accountId={accountId} />
+
+      <DetailSection title="Labels">
+        {person.tags?.length ? (
+          <div className="flex flex-wrap gap-1.5">
+            {person.tags.map((tag) => (
+              <Badge key={tag} variant="outline" className="max-w-full">
+                <span className="truncate">{tag}</span>
+              </Badge>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-foreground-secondary">None yet. Labels let you message part of your list.</p>
+        )}
+      </DetailSection>
+
+      <DetailSection title="Consent" aside={<ConsentBadge contact={person} />}>
+        <Consent person={person} />
+      </DetailSection>
+
+      <DetailSection title="Details">
+        <DetailFacts facts={[...attributes, ["Added", formatOptTimestamp(person.createdAt) ?? "-"]]} />
+        {attributes.length === 0 && (
+          <p className="mt-3 text-sm text-foreground-secondary">
+            Add <Explain term="attribute">attributes</Explain>, like a city, to filter by them and use them in messages.
+          </p>
+        )}
+      </DetailSection>
+
+      <DetailSection title="So far" description="Messages, campaigns, payments and notes, newest first.">
+        {accountId && !conversations.isLoading && (
+          <CustomerThread
+            key={person.id}
+            accountId={accountId}
+            contact={person}
+            conversationId={conversation?.id}
+            phoneNumberId={conversation?.phoneNumberId}
+          />
+        )}
+      </DetailSection>
+      {actions.dialogs}
+    </DetailPane>
+  )
+}
+
+/** How and when they agreed, or what their silence or their no means for sending. */
+function Consent({ person }: { person: Contact }) {
+  const state = consentState(person)
+  if (state === "in") {
+    return (
+      <DetailFacts
+        facts={[
+          ["How", person.optInSource ? (OPT_IN_SOURCE_LABELS[person.optInSource] ?? person.optInSource) : "Not recorded"],
+          ["When", formatOptTimestamp(person.optedInAt) ?? "Not recorded"],
+        ]}
       />
-
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-1">
-          <ReachabilityCard contact={person} accountId={accountId} />
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                Consent
-                <Explain term="opt-in" />
-              </CardTitle>
-              <CardDescription>Whether you may message this person</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {person.optedIn ? (
-                <>
-                  <Badge className="bg-success-soft text-success hover:bg-success-soft">
-                    <UserCheck className="mr-1 h-3 w-3" />
-                    Opted in
-                  </Badge>
-                  <dl className="space-y-1 text-sm">
-                    <Row
-                      label="How"
-                      value={
-                        person.optInSource
-                          ? OPT_IN_SOURCE_LABELS[person.optInSource] ?? person.optInSource
-                          : "Not recorded"
-                      }
-                    />
-                    <Row label="When" value={formatOptTimestamp(person.optedInAt) ?? "Not recorded"} />
-                  </dl>
-                </>
-              ) : !person.optedOutAt ? (
-                <>
-                  <Badge variant="outline" className="border-warning/40 text-warning">
-                    No consent recorded
-                  </Badge>
-                  <p className="text-xs text-muted-foreground">
-                    Broadcasts reach this contact; drip sequences don&apos;t until you record an opt-in.
-                  </p>
-                </>
-              ) : (
-                <>
-                  <Badge variant="secondary">
-                    <UserX className="mr-1 h-3 w-3" />
-                    Opted out
-                  </Badge>
-                  <dl className="space-y-1 text-sm">
-                    <Row label="When" value={formatOptTimestamp(person.optedOutAt) ?? "Not recorded"} />
-                  </dl>
-                  {viaStop ? (
-                    <p className="rounded-md border border-warning/25 bg-warning-soft p-3 text-xs text-warning">
-                      This person unsubscribed themselves by texting STOP. Don&apos;t opt them back
-                      in unless they ask you to. Re-messaging someone who opted out is the
-                      fastest way to damage your number&apos;s quality rating.
-                    </p>
-                  ) : (
-                    <p className="text-xs text-muted-foreground">
-                      Campaigns and drips skip this contact automatically.
-                    </p>
-                  )}
-                </>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Tag className="h-4 w-4" />
-                Labels &amp; attributes
-              </CardTitle>
-              <CardDescription>
-                What you can filter and personalise on
-                <Explain term="attribute" />
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <p className="mb-1.5 text-xs font-medium text-muted-foreground">Labels</p>
-                {person.tags?.length ? (
-                  <div className="flex flex-wrap gap-1">
-                    {person.tags.map((tag) => (
-                      <Badge key={tag} variant="outline" className="text-xs">
-                        {tag}
-                      </Badge>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-sm text-muted-foreground">None</p>
-                )}
-              </div>
-
-              <div>
-                <p className="mb-1.5 text-xs font-medium text-muted-foreground">Attributes</p>
-                {attributes.length ? (
-                  <dl className="space-y-1 text-sm">
-                    {attributes.map(([key, value]) => (
-                      <Row key={key} label={key} value={value} />
-                    ))}
-                  </dl>
-                ) : (
-                  <p className="text-sm text-muted-foreground">None</p>
-                )}
-              </div>
-
-              <dl className="border-t pt-3 text-sm">
-                <Row label="Added" value={formatOptTimestamp(person.createdAt) ?? "-"} />
-              </dl>
-            </CardContent>
-          </Card>
-        </div>
-
-        <div className="order-first space-y-6 lg:order-none lg:col-span-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>So far</CardTitle>
-              <CardDescription>Messages, campaigns, payments and notes, newest first.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {accountId && !conversations.isLoading && (
-                <CustomerThread
-                  accountId={accountId}
-                  contact={person}
-                  conversationId={conversation?.id}
-                  phoneNumberId={conversation?.phoneNumberId}
-                />
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function BackLink() {
+    )
+  }
+  if (state === "none") {
+    return (
+      <p className="text-sm text-foreground-secondary">
+        Broadcasts reach this customer. Drip sequences don&apos;t until you record an opt-in.
+      </p>
+    )
+  }
   return (
-    <Button variant="ghost" size="sm" asChild className="-ml-2">
-      <Link href="/dashboard/contacts">
-        <ArrowLeft className="mr-2 h-4 w-4" />
-        Back to customers
-      </Link>
-    </Button>
-  )
-}
-
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between gap-3">
-      <dt className="shrink-0 text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 break-words text-right font-medium">{value}</dd>
-    </div>
+    <>
+      <DetailFacts facts={[["When", formatOptTimestamp(person.optedOutAt) ?? "Not recorded"]]} />
+      {optedOutViaStop(person) ? (
+        <p className="mt-3 rounded-md bg-warning-soft p-3 text-sm text-warning">
+          They unsubscribed by texting STOP. Don&apos;t opt them back in unless they ask you to. Messaging someone who opted
+          out is the fastest way to damage your number&apos;s quality rating.
+        </p>
+      ) : (
+        <p className="mt-3 text-sm text-foreground-secondary">Campaigns and drips skip this customer automatically.</p>
+      )}
+    </>
   )
 }

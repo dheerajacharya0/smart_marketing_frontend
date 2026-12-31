@@ -109,7 +109,7 @@ const campaign = (
   phoneNumberId: "p1",
   templateName: "sample_offer",
   templateLanguage: "en",
-  templateParameters: [],
+  templateParameters: ["{{name}}"],
   audienceTag: null,
   totalRecipients: counts[0],
   sentCount: counts[1],
@@ -126,11 +126,64 @@ const campaign = (
   ...more,
 })
 
-const campaigns = [
+export const campaigns = [
   campaign("g1", "Sample weekend offer", "scheduled", [0, 0, 0, 0, 0, 0], null, { scheduledAt: ago(-40) }),
   campaign("g2", "Sample winter sale", "completed", [912, 900, 871, 560, 38, 12], 21),
   campaign("g3", "Sample new arrivals", "completed", [640, 632, 610, 431, 52, 8], 190, { audienceTag: "vip" }),
   campaign("g4", "Sample festival greeting", "paused", [1200, 410, 396, 201, 9, 4], 260),
+]
+
+const recipient = (i: number, status: string, more: Record<string, unknown> = {}) => ({
+  id: `cr${i}`, contactId: `k${i}`, waId: `91980000000${i}`, contactName: chats[i - 1]?.contactName ?? null, status, error: null, attempts: 1,
+  sentAt: status === "failed" ? null : ago(21), deliveredAt: ["delivered", "read"].includes(status) ? ago(20.9) : null,
+  readAt: status === "read" ? ago(20) : null, repliedAt: null, clickedAt: null, ...more,
+})
+const recipients = [
+  recipient(1, "read", { repliedAt: ago(19) }),
+  recipient(2, "read"),
+  recipient(3, "delivered"),
+  recipient(4, "sent"),
+  recipient(6, "failed", { error: "Message undeliverable", errorCode: 131026, errorCategory: "recipient" }),
+  recipient(8, "delivered", { waId: "919800000008" }),
+]
+const failures = [
+  { code: 131026, category: "recipient", label: "Not reachable on WhatsApp", hint: "The number isn't on WhatsApp, or can't get this message.", fixUrl: null, count: 8, resendable: false, readyCount: 0, readyAt: null },
+  { code: 131049, category: "marketing_limit", label: "Marketing limit", hint: "Meta held it back: this person got enough marketing messages for now.", fixUrl: null, count: 4, resendable: true, readyCount: 4, readyAt: null },
+]
+/** One campaign and what hangs off it: `/campaigns/g2`, `/campaigns/g2/recipients` and so on. */
+function campaignAnswer(path: string, query: URLSearchParams): unknown {
+  const [, , id, part] = path.split("/")
+  const row = campaigns.find((c) => c.id === id) ?? campaigns[1]
+  if (part === "recipients") {
+    const wanted = query.get("status")
+    const replied = query.get("replied") === "true"
+    const items = row.sentCount ? recipients.filter((r) => (!wanted || r.status === wanted) && (!replied || r.repliedAt)) : []
+    return { items, total: wanted || replied || !items.length ? items.length : row.totalRecipients, limit: 20, offset: 0 }
+  }
+  if (part === "failures") return row.failedCount ? failures : []
+  if (part === "analytics") {
+    const of = (n: number) => (row.sentCount ? Math.round((n / row.sentCount) * 1000) / 10 : 0)
+    return {
+      campaign: row,
+      interval: "hour",
+      rates: { deliveryRate: of(row.deliveredCount), readRate: of(row.readCount), replyRate: of(row.repliedCount), clickRate: 0, failureRate: of(row.failedCount) },
+      timeline: [21, 20, 19, 18, 17, 16].map((h, i) => ({
+        bucket: ago(h), sent: i ? 0 : row.sentCount, delivered: Math.round(row.deliveredCount / 2 ** (i + 1)), read: Math.round((row.readCount * (6 - i)) / 21), replied: Math.round((row.repliedCount * (6 - i)) / 21),
+      })),
+      revenue: { conversions: 0, revenueMicros: "0", revenue: 0, currency: "INR", costMicros: "0", cost: 0, roas: null, netMicros: "0" },
+    }
+  }
+  return row
+}
+const series = [
+  {
+    id: "cs1", name: "Sample Friday reminder", phoneNumberId: "p1", templateName: "sample_reminder", templateLanguage: "en", audienceTag: "vip", segmentId: null, recipientTags: [], timeZone: "Asia/Kolkata",
+    status: "active", createdAt: ago(600), nextRunAt: ago(-60), sentCount: 1,
+    runs: [
+      { id: "r1", runAt: ago(108), status: "sent", campaignId: "g3", error: null },
+      { id: "r2", runAt: ago(-60), status: "pending", campaignId: null, error: null },
+    ],
+  },
 ]
 
 const segments = [["sg1", "Sample regulars", 214], ["sg2", "Sample gone quiet for 90 days", 87]].map(([id, name, memberCount]) => ({
@@ -258,6 +311,8 @@ function answer(path: string, query: URLSearchParams, options: SampleOptions): u
   }
   const waiting = path.match(/^\/drips\/([^/]+)\/enrollments/)
   if (waiting && query.get("status") === "active" && Number(query.get("limit")) > 1) return page(onTheWay(waiting[1]))
+  if (/^\/campaigns\/g\d/.test(path)) return campaignAnswer(path, query)
+  if (/^\/analytics\/campaigns\/g\d/.test(path)) return campaignAnswer(`${path.replace("/analytics", "")}/analytics`, query)
   if (path.startsWith("/ledger/")) return ledger(path, query.get("by"))
   const matches = (key: "status" | "direction") => (c: (typeof calls)[number]) => !query.get(key) || c[key] === query.get(key)
   const routes: [RegExp, unknown][] = [
@@ -282,7 +337,7 @@ function answer(path: string, query: URLSearchParams, options: SampleOptions): u
     ]],
     [/^\/chat\/conversations/, list(chats.filter((c) => !query.get("needsPerson") || "needsPersonAt" in c))],
     [/^\/campaigns/, list(campaigns)],
-    [/^\/campaign-series/, []],
+    [/^\/campaign-series/, list(series)],
     [/^\/contacts\/tags/, [{ tag: "vip", count: 1 }]],
     [/^\/contacts\/attribute-keys/, ["city"]],
     [/^\/contacts\/[^/]+\/activity/, page([
@@ -290,8 +345,13 @@ function answer(path: string, query: URLSearchParams, options: SampleOptions): u
       { kind: "drip", at: ago(200), status: "completed", dripId: "d1", dripName: "Sample welcome series", stepIndex: 1, error: null },
     ])],
     [/^\/contacts\/k/, contacts.find((c) => path.startsWith(`/contacts/${c.id}`)) ?? contacts[0]],
-    [/^\/contacts/, page(list(contacts))],
-    [/^\/segments\/sg/, segments[0]],
+    [/^\/contacts/, page(list(contacts.filter((c) =>
+      (!query.get("search") || `${c.name ?? ""} ${c.waId}`.toLowerCase().includes(query.get("search")!.toLowerCase().replace("+", ""))) &&
+      (!query.get("optedIn") || String(c.optedIn) === query.get("optedIn")) &&
+      (!query.get("tag") || c.tags.includes(query.get("tag")!)))))],
+    [/^\/segments\/sg\d\/contacts/, page(contacts.slice(0, 4))],
+    [/^\/segments\/sg/, segments.find((s) => path === `/segments/${s.id}`)],
+    [/^\/segments\/preview/, { total: 3, sample: contacts.slice(0, 3) }],
     [/^\/segments/, list(segments)],
     [/^\/drips\/[^/]+\/enrollments/, page([enrollment("e1", "active", 1), enrollment("e2", "completed", 2), enrollment("e3", "stopped", 1, { exitReason: "replied", exitedAt: ago(12) })])],
     [/^\/drips\/d\d/, drips.find((d) => path.startsWith(`/drips/${d.id}`))],
@@ -306,7 +366,8 @@ function answer(path: string, query: URLSearchParams, options: SampleOptions): u
     [/^\/analytics\/messaging/, messaging],
     [/^\/calls\/permission/, { allowed: false }],
     [/^\/calls\/ringing/, null],
-    [/^\/calls/, page(list(calls.filter(matches("status")).filter(matches("direction"))))],
+    [/^\/calls\/cl/, calls.find((c) => path === `/calls/${c.id}`)],
+    [/^\/calls/, page(list(calls.filter(matches("status")).filter(matches("direction")).filter((c) => !query.get("customerWaId") || c.customerWaId === query.get("customerWaId"))))],
     [/^\/team\/members/, { owner: { userId: "u1", name: "Sample Owner", email: "owner@example.com" }, members: [{ id: "tm2", userId: "u2", name: "Sample Agent", email: "agent@example.com", role: "agent", conversationScope: "all", createdAt: ago(500) }] }],
     [/^\/payments\/razorpay/, options.razorpay ? { connected: true, id: "r1", provider: "razorpay", mode: "test", status: "connected", lastError: null, webhookSeenAt: null, connectedAt: ago(300) } : { connected: false }],
     [/^\/payments\/links\/chat/, options.razorpay ? [{ id: "l1", provider: "razorpay", phoneNumberId: "p1", contactWaId: contacts[0].waId, amountMinor: 149900, amount: "₹1,499.00", currency: "INR", description: "Sample lamp", status: "paid", shortUrl: null, expiresAt: null, source: "manual", paidAt: ago(80), amountRefundedMinor: 0, createdAt: ago(90) }] : []],

@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   listCalls: vi.fn(),
 }))
 
+vi.mock("next/navigation", () => ({ usePathname: () => "/dashboard/calls" }))
 vi.mock("@/hooks/use-account-id", () => ({ useAccountId: () => state.account }))
 vi.mock("@/hooks/use-active-number", () => ({ useActiveNumber: () => ({ active: null }) }))
 vi.mock("@/hooks/use-chat-socket", () => ({ useChatSocket: () => {} }))
@@ -35,13 +36,13 @@ vi.mock("@/lib/errors", async () => {
 })
 
 import { ApiError } from "@/services/api"
-import CallsPage from "./page"
+import { CallSidebar } from "./call-sidebar"
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <CallsPage />
+      <CallSidebar />
     </QueryClientProvider>,
   )
 }
@@ -52,7 +53,7 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-describe("CallsPage", () => {
+describe("CallSidebar", () => {
   it("says it couldn't load on a non-403 failure, not 'No calls yet'", async () => {
     state.listCalls.mockRejectedValue(new Error("network down"))
     renderPage()
@@ -106,14 +107,13 @@ describe("CallsPage", () => {
       createdAt: "2026-11-17T10:00:00Z",
     })
 
-    it("a failed tab switch shows the error, not the previous tab's calls", async () => {
+    it("a failed filter switch shows the error, not the calls from before", async () => {
       state.listCalls.mockResolvedValueOnce({ items: [call(1)], total: 1 })
       renderPage()
       await screen.findByText("Caller 1")
 
       state.listCalls.mockRejectedValue(new Error("network down"))
-      const missed = screen.getByRole("tab", { name: "Missed" })
-      fireEvent.mouseDown(missed)
+      const missed = screen.getByRole("button", { name: "Missed" })
       fireEvent.click(missed)
 
       expect(await screen.findByText("Couldn't load your calls.")).toBeTruthy()

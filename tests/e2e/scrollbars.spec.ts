@@ -6,7 +6,7 @@ import { useSampleApi } from "./support/sample-api"
 // The test browser hides them otherwise, and with them anything one bar too wide.
 test.use({ viewport: { width: 1440, height: 600 }, launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } })
 
-for (const path of ["/dashboard", "/dashboard/campaigns", "/dashboard/links", "/dashboard/whatsapp/a1/templates?wabaId=w1"]) {
+for (const path of ["/dashboard", "/dashboard/ai", "/dashboard/results", "/dashboard/drips"]) {
   test(`${path} only scrolls down`, async ({ page }) => {
     await useSampleApi(page)
     await page.goto(path)

@@ -4,8 +4,8 @@ import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { Loader2, PhoneOff, RotateCcw } from "lucide-react"
 import { toast } from "react-hot-toast"
+import { DetailSection } from "@/components/detail-pane"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { queryKeys } from "@/hooks/use-queries"
 import { isUnreachable, unreachableExplanation } from "@/lib/contact-reachability"
 import { formatOptTimestamp } from "@/lib/contact-consent"
@@ -37,25 +37,19 @@ export function ReachabilityCard({ contact, accountId }: { contact: Contact; acc
 
   const since = formatOptTimestamp(contact.undeliverableAt)
   return (
-    <Card className="border-destructive/40">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base text-destructive">
-          <PhoneOff className="h-4 w-4" aria-hidden />
-          Not reachable on WhatsApp
-        </CardTitle>
-        <CardDescription>{since ? `Last failed ${since}` : "Meta couldn't deliver recent messages"}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <p className="text-sm text-muted-foreground">{unreachableExplanation(contact)}</p>
-        <p className="text-xs text-muted-foreground">
-          You can still reply to them in the inbox. If you know the number works now, include them again; two
-          more failures mark them again.
-        </p>
-        <Button variant="outline" size="sm" onClick={tryAgain} disabled={busy || !accountId}>
-          {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RotateCcw className="mr-2 h-4 w-4" />}
-          Include in campaigns again
-        </Button>
-      </CardContent>
-    </Card>
+    <DetailSection
+      title="Not reachable on WhatsApp"
+      description={since ? `Last failed ${since}` : "Meta couldn't deliver recent messages"}
+      aside={<PhoneOff className="h-5 w-5 shrink-0 text-destructive" aria-hidden />}
+    >
+      <p className="text-sm text-foreground-secondary">{unreachableExplanation(contact)}</p>
+      <p className="mt-2 text-sm text-foreground-secondary">
+        You can still reply to them in the inbox. If you know the number works now, include them again. Two more failures
+        mark them again.
+      </p>
+      <Button variant="outline" className="mt-3 h-11 sm:h-10" onClick={tryAgain} disabled={busy || !accountId}>
+        {busy ? <Loader2 className="animate-spin" /> : <RotateCcw />} Include in campaigns again
+      </Button>
+    </DetailSection>
   )
 }

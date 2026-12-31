@@ -6,7 +6,7 @@ import { toast } from "react-hot-toast"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { DetailSection } from "@/components/detail-pane"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -70,12 +70,11 @@ export function CampaignFailureGroups({
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Why messages failed</CardTitle>
-        <CardDescription>Grouped by Meta&apos;s reason. Each recipient&apos;s own error is in the Failed tab below.</CardDescription>
-      </CardHeader>
-      <CardContent className="divide-y">
+    <DetailSection
+      title="Why messages failed"
+      description="Grouped by Meta's reason. Each person's own error is in the list below."
+    >
+      <div className="divide-y divide-border-subtle">
         {groups.map((group) => {
           const label = canResend ? resendLabel(group) : null
           const auto = canResend ? autoRetryNote(group, campaign.autoRetryMarketingLimit) : null
@@ -100,7 +99,7 @@ export function CampaignFailureGroups({
                 {auto && <p className="text-xs text-muted-foreground">{auto}</p>}
                 {waiting && <p className="text-xs text-muted-foreground">{waiting}</p>}
                 {repeated && (
-                  <p className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
+                  <p className="flex items-start gap-1.5 text-xs text-warning">
                     <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span>{repeated}</span>
                   </p>
@@ -131,7 +130,7 @@ export function CampaignFailureGroups({
             </div>
           )
         })}
-      </CardContent>
+      </div>
 
       <AlertDialog open={confirming != null} onOpenChange={(open) => !open && !sending && setConfirming(null)}>
         <AlertDialogContent>
@@ -154,7 +153,7 @@ export function CampaignFailureGroups({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </Card>
+    </DetailSection>
   )
 }
 
