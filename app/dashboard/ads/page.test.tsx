@@ -72,14 +72,14 @@ afterEach(cleanup)
 describe("AdsPage", () => {
   it("explains the page when no ad has started a chat", () => {
     render(<AdsPage />)
-    expect(screen.getAllByText("No chats from ads yet").length).toBeGreaterThan(0)
+    expect(screen.getAllByText("No chats from ads in these dates").length).toBeGreaterThan(0)
     expect(screen.queryByText("Chats started")).toBeNull()
   })
 
   it("shows the error instead of the empty state when loading fails", () => {
     state.ads = { data: undefined, isLoading: false, error: new Error("boom") }
     render(<AdsPage />)
-    expect(screen.queryByText("No chats from ads yet")).toBeNull()
+    expect(screen.queryByText("No chats from ads in these dates")).toBeNull()
   })
 
   it("lists ads with totals", () => {

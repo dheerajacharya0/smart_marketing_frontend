@@ -51,9 +51,9 @@ export function MessagingVolumeChart({ data }: { data: MessagingAnalytics }) {
         <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-border-subtle bg-surface-2 shadow-sm">
           <MessageSquare className="h-5 w-5 text-primary" />
         </div>
-        <p className="text-sm font-medium">No messaging activity yet</p>
+        <p className="text-sm font-medium">No messages in these dates</p>
         <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted-foreground">
-          Volume appears here once your WhatsApp numbers start sending and receiving messages.
+          Everything your WhatsApp numbers send and receive is counted here. Try a longer range.
         </p>
       </div>
     )

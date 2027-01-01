@@ -124,11 +124,11 @@ export default function AdsPage() {
             <EmptyState
               plain
               icon={Target}
-              title="No chats from ads yet"
+              title="No chats from ads in these dates"
               description={
                 <>
                   When someone taps a Click-to-WhatsApp ad or a boosted post with a WhatsApp button and messages you, the ad
-                  shows up here with everyone it brought in. Earlier ad chats on your numbers are already included.
+                  shows up here with everyone it brought in. Try a longer range for older ones.
                 </>
               }
               hint="Run the ad from Meta Ads Manager with WhatsApp as the destination and pick this number."
