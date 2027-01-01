@@ -327,3 +327,14 @@ test("a campaign's audience never calls unread segments and labels missing", asy
   await expect(wizard.getByText("Couldn't load your labels.")).toBeVisible()
   await expect(wizard.getByText(/No segments yet|No labels yet/)).toHaveCount(0)
 })
+
+test("an agent sees the plan without the money they may not touch", async ({ page }) => {
+  await useSampleApi(page, { role: "agent" })
+  await page.route(/localhost:3000\/billing\/(subscription|number-addon|tax-profile)/, (r) => r.fulfill({ status: 403, json: { message: "Not allowed" }, headers: cors(r) }))
+  await page.goto("/dashboard/settings/plan?reason=calling")
+  await expect(page.getByText(/^Only the owner or an admin/)).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText("Growth", { exact: true }).first()).toBeVisible()
+  await page.waitForTimeout(2500)
+  await expect(page.getByRole("button", { name: /Subscribe|Switch to|Try again|^Save/ })).toHaveCount(0)
+  await expect(page.getByText(/Couldn't load/)).toHaveCount(0)
+})

@@ -37,6 +37,7 @@ import { SubscriptionInvoicesTable } from "@/components/billing/subscription-inv
 import { TaxProfileCard } from "@/components/billing/tax-profile-card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useAccountId } from "@/hooks/use-account-id"
+import { useAccountRole } from "@/hooks/use-account-role"
 import {
   refreshOwnerPlan,
   useEntitlementUsage,
@@ -181,6 +182,9 @@ type Phase = "idle" | "starting" | "checkout" | "confirming" | "unavailable"
 
 export default function PlanPage() {
   const { accountId, resolved } = useAccountId()
+  // The server shows money only to the owner and admins. An agent still sees which plan they work on.
+  const isAgent = useAccountRole().role === "agent"
+  const billingId = isAgent ? null : accountId
   const queryClient = useQueryClient()
   const [period, setPeriod] = useState<BillingPeriod>("monthly")
   const [phase, setPhase] = useState<Phase>("idle")
@@ -202,8 +206,8 @@ export default function PlanPage() {
 
   const { data: catalog, error: catalogError, refetch: refetchCatalog } = usePlanCatalog()
   const { data: usage } = useEntitlementUsage(accountId)
-  const { data: subscription, isError: subscriptionFailed, refetch: refetchSubscription } = useSubscription(accountId)
-  const { data: numberAddon, isError: addonFailed, refetch: refetchAddon } = useNumberAddon(accountId)
+  const { data: subscription, isError: subscriptionFailed, refetch: refetchSubscription } = useSubscription(billingId)
+  const { data: numberAddon, isError: addonFailed, refetch: refetchAddon } = useNumberAddon(billingId)
   const { data: launchDeal } = useLaunchDealStatus()
   const trialDays = trialDaysLeft(usage?.trialEndsAt)
   // Cheapest tier that actually has the feature the user got bounced here for.
@@ -424,7 +428,7 @@ export default function PlanPage() {
                   </p>
                 </div>
               </div>
-              {accountId && callingEntry && (
+              {accountId && !isAgent && callingEntry && (
                 <Button
                   size="lg"
                   className="shrink-0 gap-2"
@@ -469,14 +473,21 @@ export default function PlanPage() {
             </Alert>
           )}
 
-          {subscriptionFailed && subscriptionUnknown && (
+          {!isAgent && subscriptionFailed && subscriptionUnknown && (
             <LoadFailed
               message="Couldn't load your subscription, so plans can't be changed right now. It is unaffected."
               onRetry={() => void refetchSubscription()}
             />
           )}
 
-          {usage && subscription !== undefined && reason !== "calling" && (
+          {isAgent && (
+            <Alert>
+              <AlertTitle>{usage ? `Current plan: ${TIER_LABEL[usage.plan]}` : "Your team's plan"}</AlertTitle>
+              <AlertDescription>Only the owner or an admin can change it or see its invoices.</AlertDescription>
+            </Alert>
+          )}
+
+          {!isAgent && usage && subscription !== undefined && reason !== "calling" && (
             <Alert>
               <AlertTitle className="flex items-center gap-2">
                 Current plan: {TIER_LABEL[usage.plan]}
@@ -530,7 +541,7 @@ export default function PlanPage() {
             </TabsList>
           </Tabs>
 
-          {period === "yearly" && launchDeal?.open && (
+          {!isAgent && period === "yearly" && launchDeal?.open && (
             <Alert>
               <Gift className="h-4 w-4" />
               <AlertTitle>Launch deal: pay for 12 months, get 15</AlertTitle>
@@ -649,7 +660,7 @@ export default function PlanPage() {
                       </p>
                     )}
                   </div>
-                  {accountId ? (
+                  {isAgent ? null : accountId ? (
                     <Button
                       className="w-full"
                       variant={current ? "outline" : "default"}
@@ -694,7 +705,7 @@ export default function PlanPage() {
         </div>
       </DetailSection>
 
-      {subscriptionLive && subscription?.tier === "pro" && (
+      {!isAgent && subscriptionLive && subscription?.tier === "pro" && (
         <DetailSection
           title="Extra WhatsApp numbers"
           description={
@@ -769,7 +780,7 @@ export default function PlanPage() {
         </DetailSection>
       )}
 
-      {subscription?.status === "active" && !subscription.cancelAtCycleEnd && (
+      {!isAgent && subscription?.status === "active" && !subscription.cancelAtCycleEnd && (
         <DetailSection
           title="Cancel subscription"
           description={
@@ -828,7 +839,7 @@ export default function PlanPage() {
         </DetailSection>
       )}
 
-      {(accountId || !resolved) && (
+      {!isAgent && (accountId || !resolved) && (
         <>
           <SubscriptionInvoicesTable accountId={accountId} />
           <TaxProfileCard accountId={accountId} />
