@@ -19,6 +19,8 @@ const PAGES = [
   "/dashboard/whatsapp-flows", "/dashboard/whatsapp-flows/wf1", "/dashboard/whatsapp-flows/wf2", "/dashboard/whatsapp-flows/new",
   "/dashboard/results", "/dashboard/ads", "/dashboard/more", "/dashboard/whatsapp", "/dashboard/whatsapp/a1", "/dashboard/settings",
   "/dashboard/notifications", "/dashboard/integrations", "/dashboard/api-usage", "/dashboard/docs",
+  "/dashboard/docs/automation", "/dashboard/glossary", "/dashboard/support", "/dashboard/profile", "/dashboard/users", "/dashboard/settings/team",
+  "/dashboard/settings/plan", "/dashboard/settings/pricing", "/dashboard/settings/messages",
 ]
 
 /** Anything sticking out past the right edge that isn't inside its own sideways scroller. */

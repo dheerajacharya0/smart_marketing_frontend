@@ -7,7 +7,8 @@ import { AlertTriangle, CheckCircle2, Copy, Eye, EyeOff, IndianRupee, Loader2, U
 import { toast } from "react-hot-toast"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { LoadFailed } from "@/components/load-failed"
+import { DetailSection } from "@/components/detail-pane"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -103,7 +104,7 @@ function ConnectForm({
         In Razorpay: Account &amp; Settings → API Keys → Generate key. The secret is shown once there; we
         store it encrypted. Test keys (rzp_test_…) work too, without moving real money.
       </p>
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <div className="flex gap-2">
         <Button type="submit" disabled={busy || !keyId.trim() || !keySecret.trim()}>
           {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -203,8 +204,9 @@ function WebhookSetup({
 }
 
 function RecentLinks({ accountId }: { accountId: string }) {
-  const { data, isLoading } = usePaymentLinks(accountId)
+  const { data, isLoading, isError, refetch } = usePaymentLinks(accountId)
   if (isLoading) return <Loader2 className="h-4 w-4 animate-spin text-primary" />
+  if (isError && !data) return <LoadFailed message="Couldn't load your payment links." onRetry={() => void refetch()} />
   const links = (data ?? []).filter((l) => l.status !== "creating").slice(0, 10)
   if (links.length === 0) {
     return (
@@ -250,7 +252,7 @@ function RecentLinks({ accountId }: { accountId: string }) {
  */
 export function RazorpayCard({ accountId }: { accountId: string | null }) {
   const queryClient = useQueryClient()
-  const { data, isLoading } = useRazorpayConnection(accountId)
+  const { data, isLoading, isError, refetch } = useRazorpayConnection(accountId)
   const [reconnecting, setReconnecting] = useState(false)
   const [disconnecting, setDisconnecting] = useState(false)
 
@@ -271,9 +273,9 @@ export function RazorpayCard({ accountId }: { accountId: string | null }) {
   const warning = connectionWarning(data)
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex flex-wrap items-center gap-2">
+    <DetailSection
+      title={
+        <span className="flex flex-wrap items-center gap-2">
           <IndianRupee className="h-5 w-5" /> Razorpay payment links
           {data?.connected && (
             <Badge variant={data.status === "error" ? "destructive" : "default"}>
@@ -281,19 +283,24 @@ export function RazorpayCard({ accountId }: { accountId: string | null }) {
             </Badge>
           )}
           {data?.connected && data.mode === "test" && <Badge variant="outline">Test mode</Badge>}
-        </CardTitle>
-        <CardDescription>
+        </span>
+      }
+      description={
+        <>
           Ask for payment inside a chat: the buyer gets a &quot;Pay now&quot; button and pays by UPI, card or
           netbanking on your own Razorpay account. Paid links show up in{" "}
           <Link href="/dashboard/revenue" className="underline underline-offset-4">
             Revenue
           </Link>{" "}
           and can trigger an automation.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+        </>
+      }
+    >
+      <div className="space-y-4">
         {isLoading || !accountId ? (
           <Loader2 className="h-5 w-5 animate-spin text-primary" />
+        ) : isError && !data ? (
+          <LoadFailed message="Couldn't check your Razorpay connection. If it is connected, it keeps working." onRetry={() => void refetch()} />
         ) : !data?.connected ? (
           <ConnectForm accountId={accountId} />
         ) : (
@@ -350,7 +357,7 @@ export function RazorpayCard({ accountId }: { accountId: string | null }) {
             <RecentLinks accountId={accountId} />
           </>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </DetailSection>
   )
 }

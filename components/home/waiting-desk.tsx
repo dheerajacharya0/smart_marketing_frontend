@@ -5,7 +5,7 @@ import Link from "next/link"
 import { ArrowRight, Bot, Loader2, Send } from "lucide-react"
 import { toast } from "react-hot-toast"
 
-import { chatInitials } from "@/lib/chat-initials"
+import { ChatAvatar } from "@/components/chat/chat-row"
 import { ReplySuggestions } from "@/components/chat/reply-suggestions"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -44,7 +44,7 @@ export function WaitingDesk({
   const more = chats.length - rows.length
 
   return (
-    <div className="mt-5">
+    <div>
       {chats.length > 1 && (
         <ul className="-mx-2" aria-label="Waiting for a reply, least time first">
           {rows.map((chat, i) => (
@@ -62,7 +62,7 @@ export function WaitingDesk({
         onReplied={() => onReplied(current)}
       />
       {more > 0 && (
-        <Button asChild variant="link" className="mt-1 h-11 px-0 text-stage-paper hover:text-stage-paper">
+        <Button asChild variant="link" className="mt-1 h-11 px-0">
           <Link href="/dashboard/chat">
             {more} more in the inbox <ArrowRight />
           </Link>
@@ -89,22 +89,22 @@ function ThreadRow({ chat, index, active, onPick }: { chat: WaitingChat; index: 
       aria-pressed={active}
       style={{ "--signal-index": index } as React.CSSProperties}
       className={cn(
-        "signal-rise focus-ring flex min-h-11 w-full items-center gap-3 rounded-md px-2 text-left text-sm",
-        active ? "bg-stage-paper/15" : "hover:bg-stage-paper/10",
+        "signal-rise focus-ring flex min-h-14 w-full items-center gap-3 rounded-md px-2 text-left text-sm",
+        active ? "bg-muted" : "hover:bg-accent",
       )}
     >
-      <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-stage-paper text-xs font-semibold text-stage-ink">
-        {chatInitials(chat.name)}
+      <span aria-hidden>
+        <ChatAvatar name={chat.name} className="h-10 w-10" />
       </span>
-      <span className="w-24 shrink-0 truncate font-medium sm:w-32">{chat.name}</span>
+      <span className="w-24 min-w-0 truncate text-base sm:w-36">{chat.name}</span>
       {/* The number beside it says the same thing in words. */}
-      <span aria-hidden className="relative h-6 min-w-0 flex-1">
+      <span aria-hidden className="stream relative h-6 min-w-0 flex-1">
         {share > 0 && (
           <svg
             viewBox="0 0 100 24"
             preserveAspectRatio="none"
             fill="none"
-            className="stream-fibre absolute inset-y-0 left-0 h-full overflow-visible"
+            className="absolute inset-y-0 left-0 h-full overflow-visible"
             style={{ width: `${share * 100}%` }}
           >
             {[0, 1, 2, 3, 4].map((i) => (
@@ -113,7 +113,7 @@ function ThreadRow({ chat, index, active, onPick }: { chat: WaitingChat; index: 
                 {...strand(i, 5)}
                 d={`M0,${8 + i * 2} C35,${12 + (i - 2) * swing} 65,${12 - (i - 2) * swing} 100,12`}
                 vectorEffect="non-scaling-stroke"
-                style={{ stroke: urgent ? "var(--stream-3)" : `var(--stream-${(i % 2) + 1})` }}
+                style={{ stroke: urgent ? "hsl(var(--warning))" : `var(--stream-${(i % 2) + 1})` }}
               />
             ))}
           </svg>
@@ -121,12 +121,12 @@ function ThreadRow({ chat, index, active, onPick }: { chat: WaitingChat; index: 
         {/* Where their time ends. */}
         {share > 0 && (
           <span
-            className="absolute top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-stage-paper shadow-sm"
+            className="absolute top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground-secondary"
             style={{ left: `${share * 100}%` }}
           />
         )}
       </span>
-      <span className={cn("w-16 shrink-0 text-right tabular-nums", urgent ? "font-semibold" : "stage-muted")}>
+      <span className={cn("min-w-16 shrink-0 text-right tabular-nums", urgent ? "font-semibold text-warning" : "text-foreground-secondary")}>
         {timeText(chat)}
         {chat.timeLeft != null && <span className="sr-only"> left to reply</span>}
       </span>
@@ -169,7 +169,7 @@ function Focus({
   }
 
   return (
-    <div className="signal-rise mt-4">
+    <div className="signal-rise chat-thread-ground mt-3 rounded-lg p-4">
       <div className="chat-bubble chat-bubble-in max-w-xl text-sm">
         <Link href={`/dashboard/chat/${chat.id}`} className="font-semibold text-foreground hover:underline hover:underline-offset-4">
           {chat.name}
@@ -234,21 +234,21 @@ function Focus({
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {chat.templateOnly || !accountId ? (
-          <Button asChild variant="stage" className="h-11">
+          <Button asChild className="h-11">
             <Link href={`/dashboard/chat/${chat.id}`}>{chat.templateOnly ? "Send a template" : "Open chat"}</Link>
           </Button>
         ) : (
           !writing && (
-            <Button variant="stage" className="h-11 px-6" onClick={() => setWriting(true)}>
+            <Button className="h-11 px-6" onClick={() => setWriting(true)}>
               Reply
             </Button>
           )
         )}
-        <Button variant="stage-outline" className="h-11 px-5" onClick={onSkip} disabled={sending}>
+        <Button variant="outline" className="h-11 px-5" onClick={onSkip} disabled={sending}>
           Skip
         </Button>
         {chat.templateOnly ? null : (
-          <Button asChild variant="link" className="h-11 text-stage-paper hover:text-stage-paper">
+          <Button asChild variant="link" className="h-11">
             <Link href={`/dashboard/chat/${chat.id}`}>Open chat</Link>
           </Button>
         )}

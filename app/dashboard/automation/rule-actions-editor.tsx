@@ -58,8 +58,11 @@ export function RuleActionsEditor({
   issues,
   templates,
   allTemplates,
+  onReloadTemplates,
   flows,
   agents,
+  flowsKnown = true,
+  agentsKnown = true,
   accountId = null,
   phoneNumberId = null,
   attributeKeys = [],
@@ -71,6 +74,11 @@ export function RuleActionsEditor({
   templates: WhatsappTemplate[]
   /** Every status, for the empty state's review/rejected counts; null while loading. */
   allTemplates?: WhatsappTemplate[] | null
+  /** Set when the templates could not be loaded. */
+  onReloadTemplates?: () => void
+  /** False while the list is loading or after it failed: "none yet" would be a guess. */
+  flowsKnown?: boolean
+  agentsKnown?: boolean
   flows: Flow[]
   agents: TeamAssignee[]
   /** For uploading a template's header image/video/document. */
@@ -202,6 +210,7 @@ export function RuleActionsEditor({
                     onChange={(fallbackTemplate) => update(index, { ...action, fallbackTemplate })}
                     templates={templates}
                     allTemplates={allTemplates}
+                    onReloadTemplates={onReloadTemplates}
                     accountId={accountId}
                     phoneNumberId={phoneNumberId}
                     attributeKeys={attributeKeys}
@@ -218,6 +227,7 @@ export function RuleActionsEditor({
               onChange={(fields) => update(index, { ...fields, type: "send_template" })}
               templates={templates}
               allTemplates={allTemplates}
+                    onReloadTemplates={onReloadTemplates}
               accountId={accountId}
               phoneNumberId={phoneNumberId}
               attributeKeys={attributeKeys}
@@ -262,7 +272,7 @@ export function RuleActionsEditor({
               }}
             >
               <SelectTrigger aria-label="Teammate">
-                <SelectValue placeholder={agents.length ? "Pick a teammate" : "No teammates yet"} />
+                <SelectValue placeholder={agents.length || !agentsKnown ? "Pick a teammate" : "No teammates yet"} />
               </SelectTrigger>
               <SelectContent>
                 {agents.map((a) => (
@@ -281,7 +291,7 @@ export function RuleActionsEditor({
                 onValueChange={(flowId) => update(index, { ...action, flowId })}
               >
                 <SelectTrigger aria-label="Chatbot">
-                  <SelectValue placeholder={flows.length ? "Pick a chatbot" : "No chatbots built yet"} />
+                  <SelectValue placeholder={flows.length || !flowsKnown ? "Pick a chatbot" : "No chatbots built yet"} />
                 </SelectTrigger>
                 <SelectContent>
                   {flows.map((f) => (

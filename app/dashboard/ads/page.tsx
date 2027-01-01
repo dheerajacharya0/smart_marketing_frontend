@@ -10,10 +10,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Bundle } from "@/components/bundle"
 import { LoadFailed } from "@/components/load-failed"
-import { BandFigures, COVERS_ROW, OpenList, OpenListSkeleton } from "@/components/open-list"
+import { DetailSection } from "@/components/detail-pane"
+import { ListSkeleton } from "@/components/list-pane"
+import { COVERS_ROW } from "@/components/open-list"
 import { cn } from "@/lib/utils"
 import { EmptyState } from "@/components/empty-state"
-import { PageHeader } from "@/components/page-header"
+import { Figures, SheetPage } from "@/components/sheet-page"
 import { useAccountId } from "@/hooks/use-account-id"
 import { useAdClicks, useAds } from "@/hooks/use-queries"
 import { adLabel } from "@/lib/ads"
@@ -38,7 +40,7 @@ const PERIODS = [
  * post, with no extra permission.
  */
 export default function AdsPage() {
-  const { accountId, resolved, error: accountError } = useAccountId()
+  const { accountId, resolved, error: accountError, retry: retryAccount } = useAccountId()
   const [days, setDays] = useState(30)
   const [openAd, setOpenAd] = useState<AdSummary | null>(null)
 
@@ -59,20 +61,33 @@ export default function AdsPage() {
 
   if (resolved && !accountId) {
     return (
-      <div className="space-y-6">
-        <PageHeader title="Ads" />
-        <p className="text-sm text-destructive">
-          {accountError ? getErrorMessage(accountError, "Couldn't load your account.") : "No account found."}
-        </p>
-      </div>
+      <SheetPage title="Ads">
+        <DetailSection wide>
+          {accountError ? (
+            <LoadFailed message="Couldn't load your account. Your ads keep running." onRetry={() => void retryAccount()} />
+          ) : (
+            <EmptyState
+              plain
+              icon={Target}
+              title="No connected account yet"
+              description="Link a WhatsApp account and the ads that bring you chats show up here."
+              action={
+                <Button asChild>
+                  <Link href="/dashboard/whatsapp">Connect WhatsApp</Link>
+                </Button>
+              }
+            />
+          )}
+        </DetailSection>
+      </SheetPage>
     )
   }
 
   return (
-    <div className="space-y-8">
-      <PageHeader
+    <>
+      <SheetPage
         title="Ads"
-        description="Chats started from your Click-to-WhatsApp ads and boosted posts, and who they brought in."
+        line="Chats started from your Click-to-WhatsApp ads and boosted posts, and who they brought in."
         actions={
           <Select value={String(days)} onValueChange={(v) => setDays(Number(v))}>
             <SelectTrigger className="h-11 w-44" aria-label="Period">
@@ -88,65 +103,70 @@ export default function AdsPage() {
           </Select>
         }
       >
-        {!error && rows.length > 0 && (
-          <BandFigures
-            figures={[
-              { value: totals.chats.toLocaleString(), label: "Chats started" },
-              { value: totals.people.toLocaleString(), label: "People, counted once per ad" },
-              { value: totals.ads.toLocaleString(), label: totals.ads === 1 ? "Ad that brought chats" : "Ads that brought chats" },
-            ]}
-          />
+        {rows.length > 0 && (
+          <DetailSection wide>
+            <Figures
+              figures={[
+                { value: totals.chats.toLocaleString(), label: "Chats started" },
+                { value: totals.people.toLocaleString(), label: "People, counted once per ad" },
+                { value: totals.ads.toLocaleString(), label: totals.ads === 1 ? "Ad that brought chats" : "Ads that brought chats" },
+              ]}
+            />
+          </DetailSection>
         )}
-      </PageHeader>
 
-      {!resolved || isLoading ? (
-        <OpenListSkeleton className="h-10" />
-      ) : error ? (
-        <LoadFailed message={getErrorMessage(error, "Couldn't load your ads.")} onRetry={() => void refetch()} />
-      ) : rows.length === 0 ? (
-        <EmptyState
-          icon={Target}
-          title="No chats from ads yet"
-          description={
-            <>
-              When someone taps a Click-to-WhatsApp ad or a boosted post with a WhatsApp button and messages you, the ad
-              shows up here with everyone it brought in. Earlier ad chats on your numbers are already included.
-            </>
-          }
-          hint="Run the ad from Meta Ads Manager with WhatsApp as the destination and pick this number."
-        />
-      ) : (
-        <OpenList label="Your ads, most chats first">
-          {rows.map((ad) => (
-            <li
-              key={ad.adKey}
-              className="relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 py-5 transition-colors duration-fast ease-out-soft hover:bg-surface-2 sm:gap-x-6 md:grid-cols-[auto_minmax(0,1fr)_minmax(8rem,18rem)_6rem_auto] md:px-2"
-            >
-              <AdThumb url={ad.thumbnailUrl} />
-              <div className="min-w-0">
-                <h2 className="text-lg leading-snug">
-                  <button type="button" onClick={() => setOpenAd(ad)} className={cn(COVERS_ROW, "line-clamp-2")}>
-                    {adLabel(ad)}
-                  </button>
-                </h2>
-                <p className="mt-0.5 text-sm text-foreground-secondary">
-                  {ad.sourceType === "post" ? "Boosted post" : "Ad"}
-                  {ad.mediaType ? `, ${ad.mediaType}` : ""}. Last chat {formatDate(ad.lastClickAt)}
-                </p>
-              </div>
-              <Bundle value={ad.clicks} max={rows[0].clicks} className="hidden h-14 md:block" />
-              <p className="text-right">
-                <span className="block font-display text-3xl font-semibold leading-none">{ad.clicks.toLocaleString()}</span>
-                <span className="text-sm text-foreground-secondary">{ad.clicks === 1 ? "chat" : "chats"}</span>
-              </p>
-              <ChevronRight aria-hidden className="hidden h-5 w-5 text-foreground-secondary md:block" />
-            </li>
-          ))}
-        </OpenList>
-      )}
+        <DetailSection wide title={rows.length > 0 ? "Your ads" : undefined}>
+          {!resolved || isLoading ? (
+            <ListSkeleton label="Loading your ads" />
+          ) : error && !ads ? (
+            <LoadFailed message={getErrorMessage(error, "Couldn't load your ads.")} onRetry={() => void refetch()} />
+          ) : rows.length === 0 ? (
+            <EmptyState
+              plain
+              icon={Target}
+              title="No chats from ads yet"
+              description={
+                <>
+                  When someone taps a Click-to-WhatsApp ad or a boosted post with a WhatsApp button and messages you, the ad
+                  shows up here with everyone it brought in. Earlier ad chats on your numbers are already included.
+                </>
+              }
+              hint="Run the ad from Meta Ads Manager with WhatsApp as the destination and pick this number."
+            />
+          ) : (
+            <ul aria-label="Your ads, most chats first" className="divide-y divide-border-subtle">
+              {rows.map((ad) => (
+                <li
+                  key={ad.adKey}
+                  className="relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 py-3 transition-colors duration-fast hover:bg-accent sm:gap-x-5 md:grid-cols-[auto_minmax(0,1fr)_minmax(8rem,18rem)_6rem_auto] md:px-2"
+                >
+                  <AdThumb url={ad.thumbnailUrl} />
+                  <div className="min-w-0">
+                    <h3 className="text-base leading-snug">
+                      <button type="button" onClick={() => setOpenAd(ad)} className={cn(COVERS_ROW, "line-clamp-2")}>
+                        {adLabel(ad)}
+                      </button>
+                    </h3>
+                    <p className="mt-0.5 text-sm text-foreground-secondary">
+                      {ad.sourceType === "post" ? "Boosted post" : "Ad"}
+                      {ad.mediaType ? `, ${ad.mediaType}` : ""}. Last chat {formatDate(ad.lastClickAt)}
+                    </p>
+                  </div>
+                  <Bundle value={ad.clicks} max={rows[0].clicks} className="hidden h-10 md:block" />
+                  <p className="text-right">
+                    <span className="block text-xl font-semibold leading-tight tabular-nums">{ad.clicks.toLocaleString()}</span>
+                    <span className="text-sm text-foreground-secondary">{ad.clicks === 1 ? "chat" : "chats"}</span>
+                  </p>
+                  <ChevronRight aria-hidden className="hidden h-5 w-5 text-foreground-secondary md:block" />
+                </li>
+              ))}
+            </ul>
+          )}
+        </DetailSection>
+      </SheetPage>
 
       <AdSheet accountId={accountId} ad={openAd} days={days} onClose={() => setOpenAd(null)} />
-    </div>
+    </>
   )
 }
 
@@ -242,7 +262,7 @@ function AdThumb({ url }: { url: string | null }) {
   const safe = url && /^https:\/\//i.test(url) ? url : null
   if (!safe || failed) {
     return (
-      <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-muted sm:h-20 sm:w-20">
+      <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-muted sm:h-16 sm:w-16">
         <Target className="h-6 w-6 text-muted-foreground" />
       </div>
     )
@@ -252,7 +272,7 @@ function AdThumb({ url }: { url: string | null }) {
     <img
       src={safe}
       alt=""
-      className="h-16 w-16 shrink-0 rounded-lg object-cover sm:h-20 sm:w-20"
+      className="h-14 w-14 shrink-0 rounded-lg object-cover sm:h-16 sm:w-16"
       loading="lazy"
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}

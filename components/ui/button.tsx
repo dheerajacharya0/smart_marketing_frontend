@@ -27,9 +27,6 @@ const buttonVariants = cva(
         secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
         /** Tinted, low-weight primary — for secondary actions that are still brand. */
         soft: "bg-primary-soft text-primary-emphasis hover:bg-primary-soft/70",
-        /** On a `.stage` only: the main action, and everything beside it. */
-        stage: "stage-action font-semibold shadow-sm",
-        "stage-outline": "border border-stage-paper/40 bg-stage-paper/10 text-stage-paper hover:border-stage-paper/70 hover:bg-stage-paper/20",
         ghost: "text-foreground-secondary hover:bg-accent/70 hover:text-accent-foreground",
         link: "text-primary underline-offset-4 hover:text-primary-emphasis hover:underline",
       },

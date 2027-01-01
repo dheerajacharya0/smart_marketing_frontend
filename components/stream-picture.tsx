@@ -16,7 +16,7 @@ const colourAt = (p: number) =>
 /**
  * Messages as threads that fall away from one stage to the next. Decorative:
  * always show the same numbers as text under it, one column per stage.
- * Colours come from the `.stage` or `.stream` around it.
+ * Colours come from the `.stream` on or around it.
  */
 export function StreamPicture({ stages, className }: { stages: readonly StreamStage[]; className?: string }) {
   const gradient = useId()
@@ -25,7 +25,7 @@ export function StreamPicture({ stages, className }: { stages: readonly StreamSt
       viewBox={`0 0 ${W} ${H}`}
       preserveAspectRatio="none"
       aria-hidden
-      className={cn("stream-in stream-fibre block w-full", className)}
+      className={cn("stream-in block w-full", className)}
       fill="none"
     >
       <defs>

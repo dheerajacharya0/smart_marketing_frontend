@@ -100,7 +100,7 @@ export function AiSegmentPrompt({
         </span>
       </div>
 
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
       {result && (
         <div className="space-y-1 text-sm" aria-live="polite">

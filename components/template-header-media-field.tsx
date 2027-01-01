@@ -1,6 +1,7 @@
 "use client"
 
-import { useId, useRef, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { FileUp, Loader2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -9,7 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useStillHere } from "@/hooks/use-still-here"
 import { getErrorMessage } from "@/lib/errors"
 import { checkMediaFile, formatBytes } from "@/lib/media-upload"
-import { uploadWhatsappMedia, type TemplateHeaderMedia } from "@/services/api"
+import { ApiError, getWhatsappMediaMetadata, uploadWhatsappMedia, type TemplateHeaderMedia } from "@/services/api"
 
 /**
  * The file (or URL) that fills a template's media header.
@@ -25,6 +26,9 @@ import { uploadWhatsappMedia, type TemplateHeaderMedia } from "@/services/api"
  * the only way to make the header differ per recipient — a campaign freezes
  * them at creation, a drip resolves them at send time.
  *
+ * An upload saved earlier is looked up: our server keeps a copy and renews it at
+ * Meta, but one from before it did may be gone, and then nothing would send.
+ *
  * Give it the template as `key`: a file still uploading when another template is
  * picked belongs to neither.
  */
@@ -35,6 +39,7 @@ export function TemplateHeaderMediaField({
   accountId,
   phoneNumberId,
   allowTokens = false,
+  clearWhenGone = false,
 }: {
   /** From `templateHeaderMediaFormat(template)`. */
   format: "image" | "video" | "document"
@@ -44,6 +49,8 @@ export function TemplateHeaderMediaField({
   phoneNumberId: string | null | undefined
   /** Show the personalisation hint — only true where tokens are resolved. */
   allowTokens?: boolean
+  /** Drop a saved upload that no longer exists, where the form can't go on without one. */
+  clearWhenGone?: boolean
 }) {
   // One left from a template with another kind of header is none for this one.
   const value = saved?.type === format ? saved : undefined
@@ -59,6 +66,23 @@ export function TemplateHeaderMediaField({
   // The form goes on changing while a file uploads, so its newest `onChange` gets the result.
   const latest = useRef(onChange)
   latest.current = onChange
+
+  const savedId = value?.mediaId && uploaded?.id !== value.mediaId ? value.mediaId : undefined
+  const { error: lookup } = useQuery({
+    queryKey: ["media-info", accountId, savedId],
+    queryFn: () => getWhatsappMediaMetadata(savedId!, accountId!),
+    enabled: !!savedId && !!accountId,
+    retry: false,
+    staleTime: 5 * 60_000,
+  })
+  // Meta's code for "no such file". Anything else says nothing about the file.
+  const gone = !!savedId && lookup instanceof ApiError && lookup.metaCode === 100
+  const goneText = `WhatsApp no longer has this ${format}. Choose it again.`
+  useEffect(() => {
+    if (!gone || !clearWhenGone) return
+    setError(goneText)
+    latest.current(undefined)
+  }, [gone, clearWhenGone, goneText])
 
   const handleFile = async (file: File | null) => {
     setError(null)
@@ -167,7 +191,6 @@ export function TemplateHeaderMediaField({
               and a deployment-level cap can be lower still. */}
           <p className="mt-2 text-xs text-muted-foreground">
             Up to {formatBytes(format === "image" ? 5 * 1024 * 1024 : format === "video" ? 16 * 1024 * 1024 : 100 * 1024 * 1024)}.
-            {allowTokens ? " Meta keeps an upload for 30 days. For anything that runs longer, use a URL." : ""}
           </p>
         </TabsContent>
 
@@ -202,7 +225,11 @@ export function TemplateHeaderMediaField({
         </div>
       )}
 
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {(error || gone) && (
+        <p role="alert" className="text-sm text-destructive">
+          {error || goneText}
+        </p>
+      )}
     </div>
   )
 }

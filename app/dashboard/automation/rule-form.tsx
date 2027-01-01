@@ -108,7 +108,7 @@ function Builder({ context, rule, onDiscarded }: Props & { onDiscarded: () => vo
   const wabaId =
     numbers.find((n) => n.phoneNumberId === form.phoneNumberId)?.wabaId ??
     (form.phoneNumberId === rule?.phoneNumberId ? rule.wabaId : context.wabaId)
-  const { data: allTemplates } = useWhatsappTemplates(accountId, wabaId)
+  const { data: allTemplates, isError: templatesFailed, refetch: reloadTemplates } = useWhatsappTemplates(accountId, wabaId)
   const templates = useMemo(
     () => (Array.isArray(allTemplates) ? allTemplates.filter((t) => t.status === "APPROVED") : []),
     [allTemplates],
@@ -118,7 +118,7 @@ function Builder({ context, rule, onDiscarded }: Props & { onDiscarded: () => vo
   const { data: flows } = useFlows(accountId)
   const { data: attributeKeys } = useContactAttributeKeys(accountId)
   const { data: tags } = useContactTags(accountId)
-  const { assignees } = useTeamMembers(accountId)
+  const { assignees, loading: teamLoading, error: teamError } = useTeamMembers(accountId)
   const paymentsConnected = useRazorpayConnection(accountId).data?.connected === true
 
   const issues: RuleIssue[] = useMemo(() => validateRule(form, templates), [form, templates])
@@ -243,8 +243,11 @@ function Builder({ context, rule, onDiscarded }: Props & { onDiscarded: () => vo
           issues={issuesFor("actions")}
           templates={templates}
           allTemplates={Array.isArray(allTemplates) ? allTemplates : null}
+          onReloadTemplates={templatesFailed && !allTemplates ? () => void reloadTemplates() : undefined}
           flows={forActiveNumber(Array.isArray(flows) ? flows : [], form.phoneNumberId)}
           agents={assignees}
+          flowsKnown={!!flows}
+          agentsKnown={!teamLoading && !teamError}
           accountId={accountId}
           phoneNumberId={form.phoneNumberId}
           attributeKeys={Array.isArray(attributeKeys) ? attributeKeys : []}

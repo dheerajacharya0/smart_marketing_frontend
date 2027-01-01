@@ -82,7 +82,7 @@ export function CampaignFunnel({ className }: { className?: string }) {
       {/* The same threads the product draws from a real campaign. */}
       {shown && (
         <div className="-mx-4 mt-2 [--stream-1:theme(colors.teal.500)] [--stream-2:theme(colors.sky.500)] [--stream-3:theme(colors.blue.600)]">
-          <StreamPicture stages={STAGES} className="h-24" />
+          <StreamPicture stages={STAGES} className="h-24 drop-shadow-[0_6px_7px_hsl(var(--stage-ink)/0.55)]" />
         </div>
       )}
       <div className="-mx-2 mt-2 grid grid-cols-4 text-center">

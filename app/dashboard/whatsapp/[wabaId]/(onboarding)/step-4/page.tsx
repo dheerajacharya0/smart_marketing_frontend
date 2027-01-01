@@ -4,7 +4,7 @@ import { useState, useEffect } from "react"
 import { getErrorMessage } from "@/lib/errors"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   ArrowRight,
   Check,
@@ -16,6 +16,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react"
+import { LoadFailed } from "@/components/load-failed"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
@@ -92,8 +93,15 @@ function ConfirmationContent({ params }: { params: Promise<{ wabaId: string }> }
     displayName,
   } = confirmedNumber(phoneNumberId, accountSummary, ourNumbers)
 
-  const { data: automation, isLoading: isLoadingAutomation } = useQuery({
-    queryKey: ["conversational-automation", unwrappedParams.wabaId, phoneNumberId],
+  const queryClient = useQueryClient()
+  const automationKey = ["conversational-automation", unwrappedParams.wabaId, phoneNumberId]
+  const {
+    data: automation,
+    isLoading: isLoadingAutomation,
+    isError: automationFailed,
+    refetch: reloadAutomation,
+  } = useQuery({
+    queryKey: automationKey,
     queryFn: () => getWhatsappConversationalAutomation(unwrappedParams.wabaId, phoneNumberId),
     enabled: Boolean(unwrappedParams.wabaId && phoneNumberId),
   })
@@ -157,6 +165,8 @@ function ConfirmationContent({ params }: { params: Promise<{ wabaId: string }> }
         prompts,
         commands,
       })
+      // Coming back to this page must show what was saved, not what was read before it.
+      queryClient.setQueryData(automationKey, { enableWelcomeMessage: welcomeMessageEnabled, prompts, commands })
       toast.success("Automation settings saved")
     } catch (err) {
       toast.error(getErrorMessage(err) || "Failed to save automation settings")
@@ -262,6 +272,12 @@ function ConfirmationContent({ params }: { params: Promise<{ wabaId: string }> }
                 <div className="flex items-center py-4">
                   <Loader2 className="animate-spin h-4 w-4 mr-2" /> Loading automation settings...
                 </div>
+              ) : automationFailed && !automation ? (
+                // No blank form: saving one would wipe what is set on the number.
+                <LoadFailed
+                  message="Couldn't load your chat automation. What is already set keeps working."
+                  onRetry={() => void reloadAutomation()}
+                />
               ) : (
                 <div className="space-y-6">
                   <div className="flex items-center justify-between p-3 border rounded-md">

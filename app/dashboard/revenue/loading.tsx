@@ -1,5 +1,5 @@
-import { PageSkeleton } from "@/components/ui/page-skeleton"
+import { SheetSkeleton } from "@/components/sheet-page"
 
 export default function Loading() {
-  return <PageSkeleton />
+  return <SheetSkeleton />
 }

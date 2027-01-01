@@ -17,8 +17,8 @@ import {
   Sparkles,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
-import { PageHeader } from "@/components/page-header"
+import { DetailSection } from "@/components/detail-pane"
+import { SheetPage } from "@/components/sheet-page"
 import { ConnectWhatsAppButton } from "@/components/connect-whatsapp-button"
 import { cn } from "@/lib/utils"
 
@@ -83,15 +83,13 @@ export function FirstRunWelcome({
   onConnected?: () => void
 }) {
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title={name ? `Welcome, ${name}` : "Welcome aboard"}
-        description="You're a few minutes from your first WhatsApp message. Start by connecting your number."
-      />
-
-      <Card className="overflow-hidden">
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-          <div className="flex flex-col gap-6 p-6 sm:p-8">
+    <SheetPage
+      title={name ? `Welcome, ${name}` : "Welcome aboard"}
+      line="You're a few minutes from your first WhatsApp message. Start by connecting your number."
+    >
+      <DetailSection wide>
+        <div className="grid grid-cols-1 gap-8 py-2 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+          <div className="flex flex-col gap-6">
             <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
               <span className="rounded-full bg-primary-soft px-2.5 py-1 text-primary">Step 1 of 3</span>
               <span className="flex items-center gap-1 text-muted-foreground">
@@ -101,7 +99,7 @@ export function FirstRunWelcome({
             </div>
 
             <div className="space-y-2">
-              <h2 className="font-display text-xl font-semibold tracking-tight sm:text-2xl">
+              <h2 className="text-xl font-medium">
                 Connect your WhatsApp number
               </h2>
               <p className="max-w-lg text-sm leading-relaxed text-muted-foreground">
@@ -136,8 +134,8 @@ export function FirstRunWelcome({
             </ul>
           </div>
 
-          <div className="border-t bg-muted/40 p-6 sm:p-8 lg:border-l lg:border-t-0">
-            <p className="text-xs font-medium uppercase tracking-label text-muted-foreground">Have these ready</p>
+          <div className="border-t border-border-subtle pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+            <p className="text-sm font-medium">Have these ready</p>
             <ul className="mt-4 space-y-4">
               {NEEDS.map(({ icon: Icon, title, detail }) => (
                 <li key={title} className="flex gap-3">
@@ -163,12 +161,9 @@ export function FirstRunWelcome({
             ) : null}
           </div>
         </div>
-      </Card>
+      </DetailSection>
 
-      <section aria-labelledby="first-run-path" className="space-y-3">
-        <h2 id="first-run-path" className="text-sm font-medium">
-          Your path to the first message
-        </h2>
+      <DetailSection wide title="Your path to the first message">
         <ol className="grid gap-3 sm:grid-cols-3">
           {PATH.map(({ icon: Icon, title, detail }, i) => {
             const current = i === 0
@@ -199,35 +194,37 @@ export function FirstRunWelcome({
             )
           })}
         </ol>
-      </section>
+      </DetailSection>
 
-      <Card className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
-            <LifeBuoy className="h-4 w-4" />
-          </span>
-          <div className="min-w-0">
-            <p className="text-sm font-medium">Want a hand?</p>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Our team can walk you through setup, or follow the guide at your own pace.
-            </p>
+      <DetailSection wide>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
+              <LifeBuoy className="h-4 w-4" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-medium">Want a hand?</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Our team can walk you through setup, or follow the guide at your own pace.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link href="/dashboard/support">
+                <LifeBuoy className="mr-1.5 h-3.5 w-3.5" />
+                Contact support
+              </Link>
+            </Button>
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/dashboard/docs">
+                <BookOpen className="mr-1.5 h-3.5 w-3.5" />
+                Read the guide
+              </Link>
+            </Button>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline" size="sm">
-            <Link href="/dashboard/support">
-              <LifeBuoy className="mr-1.5 h-3.5 w-3.5" />
-              Contact support
-            </Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm">
-            <Link href="/dashboard/docs">
-              <BookOpen className="mr-1.5 h-3.5 w-3.5" />
-              Read the guide
-            </Link>
-          </Button>
-        </div>
-      </Card>
-    </div>
+      </DetailSection>
+    </SheetPage>
   )
 }

@@ -7,7 +7,7 @@ import { AlertTriangle, CheckCircle2, Loader2, RefreshCw, Store, Unplug } from "
 import { toast } from "react-hot-toast"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { DetailSection } from "@/components/detail-pane"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -21,7 +21,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import { PageHeader } from "@/components/page-header"
+import { LoadFailed } from "@/components/load-failed"
+import { SettingsPage } from "@/components/settings/settings-page"
 import { RazorpayCard } from "@/components/integrations/razorpay-card"
 import { GoogleSheetsCard } from "@/components/integrations/google-sheets-card"
 import { ConnectResult, PLATFORM_NAME } from "@/components/integrations/connect-result"
@@ -74,7 +75,7 @@ function StoreRow({ store, accountId }: { store: StoreConnection; accountId: str
   const live = store.status !== "disconnected"
 
   return (
-    <div className="space-y-3 rounded-lg border p-4">
+    <div className="space-y-3 border-b border-border-subtle pb-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
@@ -295,14 +296,15 @@ function PlatformCard({
   const active = stores.filter((s) => s.status !== "disconnected")
   const Connect = platform === "shopify" ? ConnectShopify : ConnectWooCommerce
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+    <DetailSection
+      title={
+        <span className="flex items-center gap-2">
           <Store className="h-5 w-5" /> {PLATFORM_NAME[platform]}
-        </CardTitle>
-        <CardDescription>{description}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+        </span>
+      }
+      description={<>{description}</>}
+    >
+      <div className="space-y-4">
         {loading ? (
           <Loader2 className="h-5 w-5 animate-spin text-primary" />
         ) : available === false ? (
@@ -330,8 +332,8 @@ function PlatformCard({
             .
           </p>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </DetailSection>
   )
 }
 
@@ -346,55 +348,66 @@ export default function IntegrationsPage() {
   // platform admins only (see lib/platform-admin.ts). False until the role is
   // known, so a customer never sees those cards flash in.
   const { isPlatformAdmin } = useIsPlatformAdmin()
-  const { data, isLoading } = useStores(isPlatformAdmin ? accountId : null)
+  const { data, isLoading, isError: storesFailed, refetch: refetchStores } = useStores(isPlatformAdmin ? accountId : null)
   const stores = data?.stores ?? []
 
   return (
-    <div className="space-y-6">
+    <SettingsPage
+      needsAccount
+      title="Integrations"
+      intro={
+        isPlatformAdmin
+          ? "Connect your online store so every order shows up in Revenue, Razorpay to take payments inside a chat, and Google Sheets to keep a copy of your contacts."
+          : "Connect Google Sheets to keep an up-to-date copy of your contacts in your own Google Drive."
+      }
+    >
       <Suspense fallback={null}>
         <ConnectResult />
       </Suspense>
-      <PageHeader
-        title="Integrations"
-        description={
-          isPlatformAdmin
-            ? "Connect your online store so every order shows up in Revenue, Razorpay to take payments inside a chat, and Google Sheets to keep a copy of your contacts."
-            : "Connect Google Sheets to keep an up-to-date copy of your contacts in your own Google Drive."
-        }
-      />
 
       {resolved && !accountId ? (
-        <div className="rounded-md border p-8 text-center text-muted-foreground">
-          No connected account yet. Link a Facebook/WhatsApp account first.
-        </div>
+        <DetailSection>
+          <p className="py-6 text-center text-muted-foreground">
+            No connected account yet. Link a Facebook/WhatsApp account first.
+          </p>
+        </DetailSection>
       ) : (
         <>
           {isPlatformAdmin && (
             <>
-              <PlatformCard
-                platform="shopify"
-                description="New, edited, refunded and cancelled orders sync within seconds. Cash-on-delivery orders count when placed and are voided if cancelled or returned."
-                stores={stores.filter((s) => s.platform === "shopify")}
-                available={data ? data.platforms.shopify.available : undefined}
-                loading={isLoading}
-                accountId={accountId}
-              />
-              <PlatformCard
-                platform="woocommerce"
-                description="New, edited, refunded and cancelled orders sync within seconds. Cash-on-delivery and bank-transfer orders count when placed; unpaid online checkouts count once they're paid."
-                stores={stores.filter((s) => s.platform === "woocommerce")}
-                available={data ? (data.platforms.woocommerce?.available ?? false) : undefined}
-                loading={isLoading}
-                accountId={accountId}
-              />
-              <h2 className="pt-2 text-lg font-semibold">Payments</h2>
+              {storesFailed && !data ? (
+                <DetailSection title="Online stores">
+                  <LoadFailed
+                    message="Couldn't load your stores. Any that are connected keep syncing."
+                    onRetry={() => void refetchStores()}
+                  />
+                </DetailSection>
+              ) : (
+                <>
+                  <PlatformCard
+                    platform="shopify"
+                    description="New, edited, refunded and cancelled orders sync within seconds. Cash-on-delivery orders count when placed and are voided if cancelled or returned."
+                    stores={stores.filter((s) => s.platform === "shopify")}
+                    available={data ? data.platforms.shopify.available : undefined}
+                    loading={isLoading}
+                    accountId={accountId}
+                  />
+                  <PlatformCard
+                    platform="woocommerce"
+                    description="New, edited, refunded and cancelled orders sync within seconds. Cash-on-delivery and bank-transfer orders count when placed; unpaid online checkouts count once they're paid."
+                    stores={stores.filter((s) => s.platform === "woocommerce")}
+                    available={data ? (data.platforms.woocommerce?.available ?? false) : undefined}
+                    loading={isLoading}
+                    accountId={accountId}
+                  />
+                </>
+              )}
               <RazorpayCard accountId={accountId} />
             </>
           )}
-          <h2 className="pt-2 text-lg font-semibold">Contacts</h2>
           <GoogleSheetsCard accountId={accountId} />
         </>
       )}
-    </div>
+    </SettingsPage>
   )
 }

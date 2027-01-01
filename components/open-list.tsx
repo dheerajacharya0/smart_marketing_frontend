@@ -1,7 +1,6 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { Loader2, MoreHorizontal } from "lucide-react"
 
 import {
   AlertDialog,
@@ -13,8 +12,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Button } from "@/components/ui/button"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 
@@ -44,24 +41,6 @@ export function OpenListSkeleton({ rows = 3, className }: { rows?: number; class
   )
 }
 
-/** Everything else a row can do, behind one button. */
-export function RowMenu({ label, busy, children }: { label: string; busy?: boolean; children: ReactNode }) {
-  return (
-    // Non-modal: a modal menu that opens a dialog leaves the page ignoring the
-    // next click once that dialog closes (Radix).
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative z-10 h-11 w-11 shrink-0 rounded-full" aria-label={label} disabled={busy}>
-          {busy ? <Loader2 className="animate-spin" /> : <MoreHorizontal />}
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-48">
-        {children}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
-
 /** One question, asked at page level, because a menu closes before a dialog could open inside it. */
 export function ConfirmDelete({
   title,
@@ -88,19 +67,5 @@ export function ConfirmDelete({
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-  )
-}
-
-/** The numbers that belong to a page's title, on its deep surface. */
-export function BandFigures({ figures, className }: { figures: { value: ReactNode; label: ReactNode }[]; className?: string }) {
-  return (
-    <dl className={cn("mt-5 flex flex-wrap gap-x-7 gap-y-3 sm:mt-6 sm:gap-x-12", className)}>
-      {figures.map((f, i) => (
-        <div key={i} className="flex flex-col">
-          <dt className="stage-muted text-xs sm:text-sm">{f.label}</dt>
-          <dd className="order-first font-display text-2xl font-semibold sm:text-4xl">{f.value}</dd>
-        </div>
-      ))}
-    </dl>
   )
 }

@@ -1,12 +1,10 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import Link from "next/link"
-import { ArrowLeft, ExternalLink, Search } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { PageHeader } from "@/components/page-header"
+import { ExternalLink } from "lucide-react"
+import { ListSearch } from "@/components/list-pane"
+import { DetailSection } from "@/components/detail-pane"
+import { SettingsPage } from "@/components/settings/settings-page"
 import { CATEGORY_LABELS, GLOSSARY, type GlossaryEntry } from "@/lib/glossary"
 
 /**
@@ -44,53 +42,33 @@ export default function GlossaryPage() {
   const total = grouped.reduce((sum, group) => sum + group.entries.length, 0)
 
   return (
-    <div className="space-y-6">
-      <div>
-        <Button variant="ghost" size="sm" asChild className="mb-2 -ml-2">
-          <Link href="/dashboard/docs">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to documentation
-          </Link>
-        </Button>
-        <PageHeader
-          title="Glossary"
-          description="What WhatsApp and Meta's terms actually mean, in plain language."
-        />
-      </div>
-
-      <div className="relative max-w-md">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search terms, try 'limit' or 'template'"
-          className="pl-9"
-          aria-label="Search glossary"
-          autoComplete="off"
-        />
-      </div>
+    <SettingsPage
+      title="Glossary"
+      intro="What WhatsApp and Meta's terms actually mean, in plain language."
+      back={{ href: "/dashboard/docs", label: "Back to help and guides" }}
+    >
+      <DetailSection>
+        <ListSearch label="Search glossary" placeholder="Search terms, try 'limit' or 'template'" value={query} onChange={setQuery} />
+      </DetailSection>
 
       {total === 0 ? (
-        <Card>
-          <CardContent className="py-10 text-center text-sm text-muted-foreground">
+        <DetailSection>
+          <p className="py-6 text-center text-sm text-muted-foreground">
             No term matches &ldquo;{query.trim()}&rdquo;.
-          </CardContent>
-        </Card>
+          </p>
+        </DetailSection>
       ) : (
         grouped.map((group) => (
-          <Card key={group.category}>
-            <CardHeader>
-              <CardTitle>{CATEGORY_LABELS[group.category]}</CardTitle>
-              <CardDescription>
-                {group.entries.length} term{group.entries.length === 1 ? "" : "s"}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-6">
+          <DetailSection
+            key={group.category}
+            title={CATEGORY_LABELS[group.category]}
+            description={`${group.entries.length} term${group.entries.length === 1 ? "" : "s"}`}
+          >
+            <div className="divide-y divide-border-subtle">
               {group.entries.map((entry) => (
                 // id doubles as the deep-link anchor; scroll-mt keeps the
-                // heading clear of the sticky dashboard header.
-                <div key={entry.id} id={entry.id} className="scroll-mt-24 border-b pb-6 last:border-0 last:pb-0">
+                // heading off the very top edge.
+                <div key={entry.id} id={entry.id} className="scroll-mt-4 py-4 first:pt-0 last:pb-0">
                   <h3 className="font-medium">{entry.term}</h3>
                   {entry.aliases && entry.aliases.length > 0 && (
                     <p className="mt-0.5 text-xs text-muted-foreground">
@@ -115,10 +93,10 @@ export default function GlossaryPage() {
                   )}
                 </div>
               ))}
-            </CardContent>
-          </Card>
+            </div>
+          </DetailSection>
         ))
       )}
-    </div>
+    </SettingsPage>
   )
 }

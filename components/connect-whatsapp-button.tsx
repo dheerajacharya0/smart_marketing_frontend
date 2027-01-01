@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { toast } from "react-hot-toast"
 import { useQueryClient } from "@tanstack/react-query"
@@ -102,7 +102,7 @@ export function ConnectWhatsAppButton({
   askNumberType = true,
   mode,
 }: {
-  label?: string
+  label?: ReactNode
   variant?: React.ComponentProps<typeof Button>["variant"]
   size?: React.ComponentProps<typeof Button>["size"]
   className?: string

@@ -85,13 +85,13 @@ function TabLink({ tab, active, badge }: { tab: Tab; active: boolean; badge?: nu
       href={tab.href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "relative flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 text-[0.6875rem] font-medium transition-colors",
+        "relative flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[0.6875rem] font-medium transition-colors",
         active ? "text-primary" : "text-muted-foreground active:text-foreground",
       )}
     >
       <span
         className={cn(
-          "relative flex h-7 w-12 items-center justify-center rounded-full transition-colors",
+          "relative flex h-7 w-12 max-w-full items-center justify-center rounded-full transition-colors",
           active && "bg-primary-soft",
         )}
       >
@@ -158,7 +158,7 @@ export function MobileTabBar() {
             />
           ))}
 
-          <div className="flex flex-1 items-center justify-center">
+          <div className="flex min-w-0 flex-1 items-center justify-center">
             <button
               type="button"
               onClick={() => setCreateOpen(true)}

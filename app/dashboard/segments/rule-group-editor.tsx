@@ -33,6 +33,8 @@ export interface RuleEditorOptions {
   campaigns: Campaign[]
   /** Ads that started chats in the last year, for the "Came from an ad" row. */
   ads: AdSummary[]
+  /** False while loading or after a failed load: "no ads yet" would be a guess. */
+  adsKnown?: boolean
 }
 
 /**
@@ -75,7 +77,7 @@ function ConditionRow({
 }) {
   // `attributeKeys` is not read here: the attribute input is backed by a
   // <datalist> the builder renders once, rather than one per condition row.
-  const { knownTags, campaigns, ads } = options
+  const { knownTags, campaigns, ads, adsKnown = true } = options
 
   const term = TYPE_TERMS[draft.type]
 
@@ -306,13 +308,13 @@ function ConditionRow({
         </p>
       )}
 
-      {draft.type === "ad" && ads.length === 0 && (
+      {draft.type === "ad" && adsKnown && ads.length === 0 && (
         <p className="text-xs text-muted-foreground">
           No chats have come from a Click-to-WhatsApp ad yet. This matches nobody until one does.
         </p>
       )}
 
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
     </div>
   )
 }
@@ -455,7 +457,7 @@ export function RuleGroupEditor({
         )}
       </div>
 
-      {serverError && <p className="text-sm text-destructive">{serverError}</p>}
+      {serverError && <p role="alert" className="text-sm text-destructive">{serverError}</p>}
     </div>
   )
 }

@@ -247,7 +247,7 @@ export function ContactFormDialog({
             </div>
           )}
 
-          {formError && <p className="text-sm text-destructive">{formError}</p>}
+          {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
         </div>
 
         <DialogFooter>

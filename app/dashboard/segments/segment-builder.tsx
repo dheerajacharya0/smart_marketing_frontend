@@ -447,7 +447,7 @@ function Builder({ accountId, segment, starter, from, onSaved, onDiscarded }: Bu
           <RuleGroupEditor
             group={rootGroup}
             onChange={updateRootGroup}
-            options={{ attributeKeys, knownTags, campaigns, ads }}
+            options={{ attributeKeys, knownTags, campaigns, ads, adsKnown: !!adsData }}
             serverError={serverRowError?.message ?? null}
           />
 

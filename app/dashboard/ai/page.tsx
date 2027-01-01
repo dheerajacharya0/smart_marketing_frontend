@@ -4,9 +4,10 @@ import Link from "next/link"
 import { Bot } from "lucide-react"
 
 import { AiAutoReplyCard } from "@/components/automation/ai-auto-reply-card"
-import { AiStage } from "@/components/automation/ai-stage"
+import { AiSheet } from "@/components/automation/ai-summary"
 import { AiTagsCard } from "@/components/automation/ai-tags-card"
 import { AiWeeklySummaryCard } from "@/components/automation/ai-weekly-summary-card"
+import { DetailSection } from "@/components/detail-pane"
 import { EmptyState } from "@/components/empty-state"
 import { LoadFailed } from "@/components/load-failed"
 import { Button } from "@/components/ui/button"
@@ -29,14 +30,14 @@ export default function AiAssistantPage() {
   const label = registered.length > 1 ? number?.displayPhoneNumber || number?.verifiedName || undefined : undefined
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      <AiStage accountId={accountId} phoneNumberId={active?.phoneNumberId} />
-
+    <AiSheet accountId={accountId} phoneNumberId={active?.phoneNumberId}>
       {pending ? (
-        <div className="space-y-4" aria-busy aria-label="Loading AI settings">
-          <Skeleton className="h-40 w-full rounded-lg" />
-          <Skeleton className="h-28 w-full rounded-lg" />
-        </div>
+        <DetailSection>
+          <div className="space-y-4" aria-busy aria-label="Loading AI settings">
+            <Skeleton className="h-40 w-full rounded-lg" />
+            <Skeleton className="h-28 w-full rounded-lg" />
+          </div>
+        </DetailSection>
       ) : active ? (
         <>
           <AiAutoReplyCard
@@ -54,19 +55,24 @@ export default function AiAssistantPage() {
           <AiWeeklySummaryCard accountId={active.accountId} />
         </>
       ) : error ? (
-        <LoadFailed message="Couldn't load your WhatsApp number. The AI keeps working as you set it." onRetry={() => void retry()} />
+        <DetailSection>
+          <LoadFailed message="Couldn't load your WhatsApp number. The AI keeps working as you set it." onRetry={() => void retry()} />
+        </DetailSection>
       ) : (
-        <EmptyState
-          icon={Bot}
-          title="Connect a WhatsApp number first"
-          description="The AI answers on a number of yours, so it needs one to work with."
-          action={
-            <Button asChild>
-              <Link href="/dashboard/whatsapp">Go to WhatsApp setup</Link>
-            </Button>
-          }
-        />
+        <DetailSection>
+          <EmptyState
+            plain
+            icon={Bot}
+            title="Connect a WhatsApp number first"
+            description="The AI answers on a number of yours, so it needs one to work with."
+            action={
+              <Button asChild>
+                <Link href="/dashboard/whatsapp">Go to WhatsApp setup</Link>
+              </Button>
+            }
+          />
+        </DetailSection>
       )}
-    </div>
+    </AiSheet>
   )
 }

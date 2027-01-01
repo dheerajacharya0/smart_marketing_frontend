@@ -1,9 +1,7 @@
 import Link from "next/link"
-import { ArrowLeft, ExternalLink, FileText } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { PageHeader } from "@/components/page-header"
+import { ChevronRight, ExternalLink } from "lucide-react"
+import { DetailSection } from "@/components/detail-pane"
+import { SettingsPage } from "@/components/settings/settings-page"
 
 /**
  * Documentation.
@@ -124,121 +122,62 @@ const FAQS = [
   },
 ]
 
-function GuideLink({ guide, children }: { guide: Guide; children: React.ReactNode }) {
-  if (guide.external) {
-    // rel="noopener noreferrer" per the Phase S #5 convention for target="_blank".
-    return (
-      <a href={guide.href} target="_blank" rel="noopener noreferrer">
-        {children}
-      </a>
-    )
-  }
-  return <Link href={guide.href}>{children}</Link>
+function GuideRow({ guide }: { guide: Guide }) {
+  const Icon = guide.external ? ExternalLink : ChevronRight
+  const look = "focus-ring flex min-h-14 items-center gap-3 rounded-sm py-3 hover:bg-accent"
+  const inside = (
+    <>
+      <span className="min-w-0 flex-1">
+        <span className="block">{guide.title}</span>
+        <span className="block text-sm text-foreground-secondary">{guide.description}</span>
+      </span>
+      <Icon aria-hidden className="h-4 w-4 shrink-0 text-foreground-secondary" />
+    </>
+  )
+  return (
+    <li>
+      {guide.external ? (
+        // rel="noopener noreferrer" per the Phase S #5 convention for target="_blank".
+        <a href={guide.href} target="_blank" rel="noopener noreferrer" className={look}>
+          {inside}
+          <span className="sr-only">Opens Meta&apos;s docs in a new tab</span>
+        </a>
+      ) : (
+        <Link href={guide.href} className={look}>
+          {inside}
+        </Link>
+      )}
+    </li>
+  )
 }
 
 export default function DocsPage() {
   return (
-    <div className="space-y-6">
-      <div>
-        <Button variant="ghost" size="sm" asChild className="mb-2 -ml-2">
-          <Link href="/dashboard">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to dashboard
-          </Link>
-        </Button>
-        <PageHeader
-          title="Documentation"
-          description="Guides for setting up and running WhatsApp messaging."
-        />
-      </div>
-
-      <Tabs defaultValue="guides" className="w-full">
-        <TabsList className="mb-6 grid w-full grid-cols-2">
-          <TabsTrigger value="guides">Guides</TabsTrigger>
-          <TabsTrigger value="faq">FAQ</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="guides" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Getting started</CardTitle>
-              <CardDescription>Essential guides to get you up and running</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                {GETTING_STARTED.map((guide) => (
-                  <Card key={guide.title} className="border">
-                    <CardHeader className="p-4">
-                      <CardTitle className="text-base">{guide.title}</CardTitle>
-                      <CardDescription className="text-xs">{guide.description}</CardDescription>
-                    </CardHeader>
-                    <CardContent className="p-4 pt-0">
-                      <Button variant="outline" size="sm" asChild className="w-full">
-                        <GuideLink guide={guide}>
-                          {guide.external ? (
-                            <ExternalLink className="mr-2 h-4 w-4" />
-                          ) : (
-                            <FileText className="mr-2 h-4 w-4" />
-                          )}
-                          {guide.external ? "Read on Meta's docs" : "Open"}
-                        </GuideLink>
-                      </Button>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Going further</CardTitle>
-              <CardDescription>Once you&apos;ve sent your first messages</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                {ADVANCED.map((topic) => (
-                  <div
-                    key={topic.title}
-                    className="flex items-start space-x-4 rounded-lg border p-4"
-                  >
-                    <FileText className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" />
-                    <div className="flex-1">
-                      <h3 className="font-medium">{topic.title}</h3>
-                      <p className="mt-1 text-sm text-muted-foreground">{topic.description}</p>
-                      <Button variant="link" size="sm" className="mt-2 h-auto p-0" asChild>
-                        <GuideLink guide={topic}>
-                          {topic.external ? "Read on Meta's docs" : "Open"}
-                          {topic.external && <ExternalLink className="ml-1 h-3 w-3" />}
-                        </GuideLink>
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="faq" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Frequently asked questions</CardTitle>
-              <CardDescription>Common questions and answers</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-6">
-                {FAQS.map((faq) => (
-                  <div key={faq.question} className="rounded-lg border p-4">
-                    <h3 className="font-medium">{faq.question}</h3>
-                    <p className="mt-2 text-sm text-muted-foreground">{faq.answer}</p>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
-    </div>
+    <SettingsPage title="Help & guides" intro="Guides for setting up and running WhatsApp messaging.">
+      <DetailSection title="Getting started" description="Essential guides to get you up and running">
+        <ul className="divide-y divide-border-subtle">
+          {GETTING_STARTED.map((guide) => (
+            <GuideRow key={guide.title} guide={guide} />
+          ))}
+        </ul>
+      </DetailSection>
+      <DetailSection title="Going further" description={<>Once you&apos;ve sent your first messages</>}>
+        <ul className="divide-y divide-border-subtle">
+          {ADVANCED.map((guide) => (
+            <GuideRow key={guide.title} guide={guide} />
+          ))}
+        </ul>
+      </DetailSection>
+      <DetailSection title="Frequently asked questions">
+        <div className="divide-y divide-border-subtle">
+          {FAQS.map((faq) => (
+            <div key={faq.question} className="py-4 first:pt-0 last:pb-0">
+              <h3>{faq.question}</h3>
+              <p className="mt-1 text-sm text-foreground-secondary">{faq.answer}</p>
+            </div>
+          ))}
+        </div>
+      </DetailSection>
+    </SettingsPage>
   )
 }

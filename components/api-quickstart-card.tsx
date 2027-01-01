@@ -2,8 +2,9 @@
 
 import { useMemo, useState } from "react"
 import { Check, Copy, Terminal } from "lucide-react"
+import { LoadFailed } from "@/components/load-failed"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { DetailSection } from "@/components/detail-pane"
 import { Skeleton } from "@/components/ui/skeleton"
 import { API_BASE_URL } from "@/config/api-config"
 import { copyToClipboard } from "@/lib/copy-to-clipboard"
@@ -88,7 +89,7 @@ function Example({ example }: { example: QuickstartExample }) {
 }
 
 export function ApiQuickstartCard({ accountId }: { accountId: string | null | undefined }) {
-  const { data: numbers, isLoading } = useWhatsappPhoneNumbers(accountId)
+  const { data: numbers, isLoading, isError, refetch } = useWhatsappPhoneNumbers(accountId)
 
   // A registered number is the one with a phoneNumberId you can actually send
   // from. `displayPhoneNumber` may be null on a freshly onboarded account, which
@@ -102,10 +103,10 @@ export function ApiQuickstartCard({ accountId }: { accountId: string | null | un
     () =>
       accountId
         ? buildQuickstart({
-            accountId,
-            phoneNumberId: sender?.phoneNumberId,
-            to: sender?.displayPhoneNumber,
-          })
+          accountId,
+          phoneNumberId: sender?.phoneNumberId,
+          to: sender?.displayPhoneNumber,
+        })
         : [],
     [accountId, sender],
   )
@@ -113,18 +114,16 @@ export function ApiQuickstartCard({ accountId }: { accountId: string | null | un
   if (!accountId) return null
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+    <DetailSection
+      title={
+        <span className="flex items-center gap-2">
           <Terminal className="h-4 w-4" />
           Using your key
-        </CardTitle>
-        <CardDescription>
-          Your first request, with your own account id already filled in. Swap in the key and run
-          it.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-5">
+        </span>
+      }
+      description="Your first request, with your own account id already filled in. Swap in the key and run it."
+    >
+      <div className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Base URL" value={API_BASE_URL} />
           <Field
@@ -142,7 +141,12 @@ export function ApiQuickstartCard({ accountId }: { accountId: string | null | un
           </div>
         ) : (
           <div className="space-y-3">
-            {!sender && (
+            {isError && !numbers ? (
+              <LoadFailed
+                message="Couldn't load your WhatsApp numbers, so the sending examples are missing."
+                onRetry={() => void refetch()}
+              />
+            ) : !sender && (
               <p className="text-sm text-muted-foreground">
                 Register a WhatsApp number to see the sending examples. Until then a key can still
                 report sales.
@@ -190,7 +194,7 @@ export function ApiQuickstartCard({ accountId }: { accountId: string | null | un
             or expired. Check the key list below before assuming which.
           </p>
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </DetailSection>
   )
 }

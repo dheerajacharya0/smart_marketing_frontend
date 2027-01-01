@@ -2,13 +2,11 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { Lock } from "lucide-react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { ChatAvatar } from "@/components/chat/chat-row"
 import { Skeleton } from "@/components/ui/skeleton"
-import { PageHeader } from "@/components/page-header"
-import { EmptyState } from "@/components/empty-state"
+import { DetailSection } from "@/components/detail-pane"
+import { SettingsPage } from "@/components/settings/settings-page"
 import { getUserDataFromCookie, type AuthUser } from "@/services/api"
 
 /**
@@ -43,67 +41,37 @@ export default function ProfilePage() {
     setMounted(true)
   }, [])
 
-  const initials = (user?.name || user?.email || "?")
-    .split(/[\s@.]+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join("")
-
   return (
-    <div className="space-y-6">
-      <PageHeader title="Profile" description="Your account details." />
+    <SettingsPage title="Profile">
+      <DetailSection>
+        <div className="flex flex-col items-center gap-3 py-4 text-center">
+          {!mounted ? (
+            <>
+              <Skeleton className="h-24 w-24 rounded-full" />
+              <Skeleton className="h-6 w-32" />
+              <Skeleton className="h-4 w-40" />
+            </>
+          ) : (
+            <>
+              <ChatAvatar name={user?.name || user?.email || "?"} className="h-24 w-24 [&>*]:text-2xl" />
+              <div>
+                {user?.name && <h2 className="break-words text-xl font-medium">{user.name}</h2>}
+                <p className="break-all text-sm text-foreground-secondary">{user?.email ?? "Not signed in"}</p>
+              </div>
+            </>
+          )}
+        </div>
+      </DetailSection>
 
-      <div className="grid gap-6 md:grid-cols-3">
-        <Card className="md:col-span-1">
-          <CardHeader>
-            <CardTitle>Signed in as</CardTitle>
-            <CardDescription>From your current session</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col items-center space-y-4">
-            {!mounted ? (
-              <>
-                <Skeleton className="h-24 w-24 rounded-full" />
-                <Skeleton className="h-5 w-32" />
-                <Skeleton className="h-4 w-40" />
-              </>
-            ) : (
-              <>
-                <Avatar className="h-24 w-24 border-4 border-primary/10">
-                  <AvatarFallback className="bg-primary/10 text-2xl text-primary">
-                    {initials}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="text-center">
-                  {user?.name && <h3 className="text-xl font-semibold">{user.name}</h3>}
-                  <p className="break-all text-sm text-muted-foreground">
-                    {user?.email ?? "Not signed in"}
-                  </p>
-                </div>
-              </>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="md:col-span-2">
-          <CardHeader>
-            <CardTitle>Account security</CardTitle>
-            <CardDescription>Changing your password</CardDescription>
-          </CardHeader>
-          <CardContent className="p-0">
-            <EmptyState
-              icon={Lock}
-              title="Change your password by email"
-              description="Editing your profile in-app isn't wired up yet. To change your password, use the reset link. It emails you a secure one-time link."
-              action={
-                <Button asChild variant="outline">
-                  <Link href="/forgot-password">Send a reset link</Link>
-                </Button>
-              }
-            />
-          </CardContent>
-        </Card>
-      </div>
-    </div>
+      <DetailSection title="Password">
+        <p className="text-sm text-foreground-secondary">
+          To change it, we email you a secure one-time link. Editing your name or email here, two-factor sign-in and
+          session management aren&apos;t available yet.
+        </p>
+        <Button asChild variant="outline" className="mt-4 h-11 sm:h-10">
+          <Link href="/forgot-password">Send a reset link</Link>
+        </Button>
+      </DetailSection>
+    </SettingsPage>
   )
 }

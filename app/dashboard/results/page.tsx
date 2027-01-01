@@ -1,7 +1,7 @@
 "use client"
 
 import { reportSilent, swallow } from "@/lib/observability"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { getErrorMessage } from "@/lib/errors"
 import Link from "next/link"
 import {
@@ -11,7 +11,8 @@ import {
   RefreshCw,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { DetailSection } from "@/components/detail-pane"
+import { SheetPage } from "@/components/sheet-page"
 import { Skeleton } from "@/components/ui/skeleton"
 import { StatusPill } from "@/components/status-pill"
 import { LoadFailed } from "@/components/load-failed"
@@ -32,7 +33,7 @@ import {
   type MessagingAnalytics,
 } from "@/services/api"
 import { DateRangePicker, DEFAULT_RANGE, type AnalyticsRange } from "../date-range-picker"
-import { ResultsStage } from "./results-stage"
+import { ResultsFlow } from "./results-flow"
 import { MessagingVolumeChart } from "../messaging-volume-chart"
 import { intervalForRange } from "../analytics-utils"
 import { formatMoney, FALLBACK_CURRENCY } from "@/lib/money"
@@ -116,32 +117,41 @@ export default function ResultsPage() {
   const fromIso = range.from.toISOString()
   const toIso = range.to.toISOString()
 
+  // Changing the range during a load starts a second one; only the latest may
+  // write, or a slow answer for the old dates lands over the new ones.
+  const latestOverview = useRef(0)
+  const latestMessaging = useRef(0)
+
   const fetchOverview = useCallback(async () => {
     if (!accountId) return
+    const request = ++latestOverview.current
+    const isLatest = () => request === latestOverview.current
     setOverviewLoading(true)
     setOverviewError(null)
     try {
       const res = await getAnalyticsOverview(accountId, fromIso, toIso, phoneNumberId)
-      setOverview(res)
+      if (isLatest()) setOverview(res)
     } catch (err) {
-      setOverviewError(getErrorMessage(err) || "Failed to load overview")
+      if (isLatest()) setOverviewError(getErrorMessage(err) || "Failed to load overview")
     } finally {
-      setOverviewLoading(false)
+      if (isLatest()) setOverviewLoading(false)
     }
   }, [accountId, fromIso, toIso, phoneNumberId])
 
   const fetchMessaging = useCallback(async () => {
     if (!accountId) return
+    const request = ++latestMessaging.current
+    const isLatest = () => request === latestMessaging.current
     setMessagingLoading(true)
     setMessagingError(null)
     try {
       const interval = intervalForRange(range.from, range.to)
       const res = await getMessagingAnalytics(accountId, fromIso, toIso, interval, phoneNumberId)
-      setMessaging(res)
+      if (isLatest()) setMessaging(res)
     } catch (err) {
-      setMessagingError(getErrorMessage(err) || "Failed to load messaging volume")
+      if (isLatest()) setMessagingError(getErrorMessage(err) || "Failed to load messaging volume")
     } finally {
-      setMessagingLoading(false)
+      if (isLatest()) setMessagingLoading(false)
     }
   }, [accountId, fromIso, toIso, range.from, range.to, phoneNumberId])
 
@@ -207,152 +217,136 @@ export default function ResultsPage() {
 
   if (accountResolved && !accountId && accountLookupFailed) {
     return (
-      <LoadFailed
-        className="py-16"
-        message="Couldn't load your account. Your campaigns, drips and automations keep running."
-        // Back to "resolving" first: resolveAccount clears the failure flag
-        // straight away, and with resolved still true and no accountId the
-        // first-run welcome would flash for the length of the retry.
-        onRetry={() => {
-          setAccountResolved(false)
-          void resolveAccount()
-        }}
-      />
+      <SheetPage title="Results">
+        <DetailSection wide>
+          <LoadFailed
+            className="py-16"
+            message="Couldn't load your account. Your campaigns, drips and automations keep running."
+            // Back to "resolving" first: resolveAccount clears the failure flag
+            // straight away, and with resolved still true and no accountId the
+            // first-run welcome would flash for the length of the retry.
+            onRetry={() => {
+              setAccountResolved(false)
+              void resolveAccount()
+            }}
+          />
+        </DetailSection>
+      </SheetPage>
     )
   }
 
   if (accountResolved && !accountId) {
     return (
-      <EmptyState
-        icon={Megaphone}
-        title="No results yet"
-        description="Connect a WhatsApp number and send your first campaign. What happens to it shows here."
-        action={
-          <Button asChild>
-            <Link href="/dashboard/whatsapp">Go to WhatsApp setup</Link>
-          </Button>
-        }
-      />
+      <SheetPage title="Results">
+        <DetailSection wide>
+          <EmptyState
+            plain
+            icon={Megaphone}
+            title="No results yet"
+            description="Connect a WhatsApp number and send your first campaign. What happens to it shows here."
+            action={
+              <Button asChild>
+                <Link href="/dashboard/whatsapp">Go to WhatsApp setup</Link>
+              </Button>
+            }
+          />
+        </DetailSection>
+      </SheetPage>
     )
   }
 
   return (
-    <div className="space-y-6">
-      {/* Scope stated on purpose: every number in this block is a sum of campaign
-          counters ranged on when the campaign was created, while the volume
-          chart below counts every message. */}
-      <ResultsStage
-        overview={overview}
-        loading={overviewLoading}
-        error={overviewError}
-        onRetry={fetchOverview}
-        picker={<DateRangePicker range={range} onChange={setRange} onStage />}
-      />
+    <SheetPage title="Results" actions={<DateRangePicker range={range} onChange={setRange} />}>
+      <ResultsFlow overview={overview} loading={overviewLoading} error={overviewError} onRetry={fetchOverview} />
 
       {/* ---------------- Insight ---------------- */}
-      <InsightBanner insight={insight} />
+      <div className="bg-card px-4 py-3 empty:hidden sm:px-6">
+        <InsightBanner insight={insight} className="mx-auto max-w-6xl" />
+      </div>
 
       {/* Meta's own charges for the same range. Managers only, like the
           revenue page it sits beside. */}
       {accountId && can("manager") && <MetaSpendCard accountId={accountId} from={range.from} to={range.to} />}
       {accountId && can("manager") && <TemplateSpendCard accountId={accountId} from={range.from} to={range.to} />}
 
-      <div className="grid gap-5 xl:grid-cols-3">
-        <Card variant="analytics" className="xl:col-span-2">
-          <CardHeader>
-            <CardTitle>Messaging volume</CardTitle>
-            {/* Wider than the tiles above on purpose, and said so: this counts
-                every message on the account's numbers, campaign or not. */}
-            <CardDescription>
-              Every message on your numbers: campaigns, inbox replies, drips and flows alike
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {messagingError ? (
-              <CardError message={messagingError} onRetry={fetchMessaging} />
-            ) : messagingLoading || !messaging ? (
-              <Skeleton className="h-64 w-full rounded-lg" />
-            ) : (
-              <MessagingVolumeChart data={messaging} />
-            )}
-          </CardContent>
-        </Card>
+      {/* Wider than the picture above on purpose, and said so: this counts
+          every message on the account's numbers, campaign or not. */}
+      <DetailSection
+        wide
+        title="Messaging volume"
+        description="Every message on your numbers: campaigns, inbox replies, drips and flows alike"
+      >
+        {messagingError ? (
+          <CardError message={messagingError} onRetry={fetchMessaging} />
+        ) : messagingLoading || !messaging ? (
+          <Skeleton className="h-64 w-full rounded-lg" />
+        ) : (
+          <MessagingVolumeChart data={messaging} />
+        )}
+      </DetailSection>
 
-        <Card>
-          <CardHeader>
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <CardTitle>Campaigns</CardTitle>
-                <CardDescription>In the selected range</CardDescription>
-              </div>
-              <Button asChild variant="ghost" size="sm" className="-mr-2 shrink-0">
-                <Link href="/dashboard/campaigns">
-                  All <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent>
-            {overviewError ? (
-              <CardError message={overviewError} onRetry={fetchOverview} />
-            ) : overviewLoading || !overview ? (
-              <div className="space-y-3">
-                <Skeleton className="h-10 w-20" />
-                {Array.from({ length: 4 }).map((_, i) => (
-                  <Skeleton key={i} className="h-6 w-full" />
-                ))}
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-md bg-primary-soft text-primary">
-                    <Megaphone className="h-5 w-5" />
+      <DetailSection
+        wide
+        title="Campaigns"
+        description="In the selected range"
+        aside={
+          <Button asChild variant="ghost" size="sm" className="-mr-2 h-11 shrink-0 sm:h-9">
+            <Link href="/dashboard/campaigns">
+              All <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </Button>
+        }
+      >
+        {overviewError ? (
+          <CardError message={overviewError} onRetry={fetchOverview} />
+        ) : overviewLoading || !overview ? (
+          <div className="space-y-3">
+            <Skeleton className="h-10 w-20" />
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Skeleton key={i} className="h-6 w-full" />
+            ))}
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <p>
+              <AnimatedNumber value={overview.campaigns.total} className="font-sans text-2xl font-semibold text-foreground" />
+              <span className="ml-2 text-sm text-foreground-secondary">
+                {overview.campaigns.total === 1 ? "campaign" : "campaigns"}
+              </span>
+            </p>
+
+            <div className="-mx-2 grid gap-x-6 sm:grid-cols-2 lg:grid-cols-5">
+              {/* Status reads in the tick language, same as everywhere else. */}
+              {CAMPAIGN_STATUSES.map((s) => (
+                <Link
+                  key={s.key}
+                  href={`/dashboard/campaigns?status=${s.key}`}
+                  className="focus-ring flex min-h-[44px] items-center justify-between gap-3 rounded-md px-2 py-1.5 text-sm transition-colors duration-fast ease-out-soft hover:bg-accent/60 sm:min-h-0"
+                >
+                  <StatusPill status={s.key} label={s.label} live={s.key === "running"} />
+                  <span className="font-medium tabular-nums text-foreground-secondary">
+                    {overview.campaigns.byStatus[s.key] ?? 0}
                   </span>
-                  <div>
-                    <AnimatedNumber
-                      value={overview.campaigns.total}
-                      className="font-display text-2xl font-semibold text-foreground"
-                    />
-                    <p className="text-xs text-muted-foreground">total campaigns</p>
-                  </div>
-                </div>
-
-                <div className="space-y-0.5">
-                  {/* Status reads in the tick language, same as everywhere else. */}
-                  {CAMPAIGN_STATUSES.map((s) => (
-                    <Link
-                      key={s.key}
-                      href={`/dashboard/campaigns?status=${s.key}`}
-                      className="focus-ring flex min-h-[44px] items-center justify-between gap-3 rounded-md px-2 py-1.5 text-sm transition-colors duration-fast ease-out-soft hover:bg-accent/60 sm:min-h-0"
-                    >
-                      <StatusPill status={s.key} label={s.label} live={s.key === "running"} />
-                      <span className="font-mono font-medium tabular-nums text-foreground-secondary">
-                        {overview.campaigns.byStatus[s.key] ?? 0}
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+      </DetailSection>
 
       {/* ---------------- Revenue ---------------- */}
       {hasRevenue && revenue && isPlatformAdmin && (
-        <Card variant="soft">
-          <CardHeader>
-            <CardTitle>Revenue</CardTitle>
-            <CardDescription>
-              Sales your store or CRM reported in this period, by when the sale happened.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-5 lg:grid-cols-3">
+        <DetailSection
+          wide
+          title="Revenue"
+          description="Sales your store or CRM reported in this period, by when the sale happened."
+        >
+          <div className="grid gap-5 sm:grid-cols-3">
             <div>
-              <p className="text-[11px] font-medium uppercase tracking-label text-muted-foreground">
+              <p className="text-sm text-foreground-secondary">
                 Total reported
               </p>
-              <p className="mt-1 font-mono text-2xl font-semibold tabular-nums">
+              <p className="mt-1 text-2xl font-semibold tabular-nums">
                 {formatMoney(revenue.revenue, currency)}
               </p>
               <p className="mt-0.5 text-xs text-muted-foreground">
@@ -360,10 +354,10 @@ export default function ResultsPage() {
               </p>
             </div>
             <div>
-              <p className="text-[11px] font-medium uppercase tracking-label text-muted-foreground">
+              <p className="text-sm text-foreground-secondary">
                 Touched by messaging
               </p>
-              <p className="mt-1 font-mono text-2xl font-semibold tabular-nums">
+              <p className="mt-1 text-2xl font-semibold tabular-nums">
                 {formatMoney(revenue.attributedRevenue, currency)}
               </p>
               <p className="mt-0.5 text-xs text-muted-foreground">
@@ -371,10 +365,10 @@ export default function ResultsPage() {
               </p>
             </div>
             <div>
-              <p className="text-[11px] font-medium uppercase tracking-label text-muted-foreground">
+              <p className="text-sm text-foreground-secondary">
                 Share attributed
               </p>
-              <p className="mt-1 font-mono text-2xl font-semibold tabular-nums">{attributedShare}%</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums">{attributedShare}%</p>
               {/* The gap isn't a failure to measure: a sale outside the
                   attribution window, or from someone we never messaged, is a
                   sale that happened anyway. */}
@@ -382,10 +376,9 @@ export default function ResultsPage() {
                 the rest happened outside the attribution window
               </p>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </DetailSection>
       )}
-
-    </div>
+    </SheetPage>
   )
 }

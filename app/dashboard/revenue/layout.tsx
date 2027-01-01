@@ -1,7 +1,9 @@
 "use client"
 
 import { Lock } from "lucide-react"
+import { DetailSection } from "@/components/detail-pane"
 import { EmptyState } from "@/components/empty-state"
+import { SheetPage } from "@/components/sheet-page"
 import { useIsPlatformAdmin } from "@/hooks/use-queries"
 
 /**
@@ -17,11 +19,16 @@ export default function RevenueLayout({ children }: { children: React.ReactNode 
   if (!resolved) return null
   if (!isPlatformAdmin) {
     return (
-      <EmptyState
-        icon={Lock}
-        title="Coming soon"
-        description="Revenue ledger is still in development and isn't available yet."
-      />
+      <SheetPage title="Revenue">
+        <DetailSection wide>
+          <EmptyState
+            plain
+            icon={Lock}
+            title="Coming soon"
+            description="Revenue ledger is still in development and isn't available yet."
+          />
+        </DetailSection>
+      </SheetPage>
     )
   }
 

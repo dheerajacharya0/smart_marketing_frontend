@@ -8,6 +8,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { AlertCircle, ArrowDown, ArrowUp, Clock, Loader2, Plus, Trash2 } from "lucide-react"
 import { DetailHeader, DetailPane } from "@/components/detail-pane"
 import { DraftNote } from "@/components/draft-note"
+import { LoadFailed } from "@/components/load-failed"
 import { NoApprovedTemplates } from "@/components/no-approved-templates"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -133,10 +134,11 @@ function Builder({ context, drip, onDiscarded }: Props & { onDiscarded: () => vo
   // The four vocabulary reads behind the pickers. Every builder in the product
   // asks for the same four, so going through the shared hooks means one fetch
   // per account rather than one per builder opened.
-  const { data: templatesData, isLoading: templatesLoading } = useWhatsappTemplates(
+  const { data: templatesData, isLoading: templatesLoading, isError, refetch: reloadTemplates } = useWhatsappTemplates(
     context.accountId,
     context.wabaId,
   )
+  const templatesFailed = isError && !templatesData
   const templates: WhatsappTemplate[] = useMemo(
     () => (Array.isArray(templatesData) ? templatesData.filter((t) => t.status === "APPROVED") : []),
     [templatesData],
@@ -392,7 +394,8 @@ function Builder({ context, drip, onDiscarded }: Props & { onDiscarded: () => vo
           <div className="space-y-4">
           {/* Every step sends a template, so with none approved the sequence
               can't be built — say how to fix that once, above the steps. */}
-          {!templatesLoading && templates.length === 0 && (
+          {templatesFailed && <LoadFailed message="Couldn't load your templates." onRetry={() => void reloadTemplates()} />}
+          {!templatesLoading && !templatesFailed && templates.length === 0 && (
             <NoApprovedTemplates
               templates={Array.isArray(templatesData) ? templatesData : []}
               returnTo={isEdit && drip ? `/dashboard/drips/${drip.id}/edit` : "/dashboard/drips/new"}
@@ -500,7 +503,7 @@ function Builder({ context, drip, onDiscarded }: Props & { onDiscarded: () => vo
                         <SelectContent>
                           {templates.length === 0 && !templatesLoading ? (
                             <div className="px-2 py-1.5 text-xs text-muted-foreground">
-                              No approved templates yet, create one first.
+                              {templatesFailed ? "Couldn't load your templates." : "No approved templates yet, create one first."}
                             </div>
                           ) : (
                             templates.map((t) => (

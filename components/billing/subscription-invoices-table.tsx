@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { FileText, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { DetailSection } from "@/components/detail-pane"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import {
   Dialog,
@@ -134,46 +134,43 @@ export function SubscriptionInvoicesTable({
 
   return (
     <>
-      <Card>
-        <CardHeader>
-          <CardTitle>Subscription invoices</CardTitle>
-          <CardDescription>One per billed cycle. Nothing here until the first charge settles.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <DataTable
-            columns={invoiceColumns}
-            rows={invoices}
-            getRowKey={(invoice) => invoice.id}
-            isLoading={isLoading}
-            skeletonRows={3}
-            defaultSortKey="date"
-            defaultSortDirection="desc"
-            error={
-              loadError ? (
-                <EmptyState
-                  plain
-                  icon={FileText}
-                  title="Couldn't load your invoices"
-                  description={loadError}
-                  action={
-                    <Button variant="outline" onClick={() => refetch()}>
-                      Try again
-                    </Button>
-                  }
-                />
-              ) : undefined
-            }
-            empty={
+      <DetailSection
+        title="Subscription invoices"
+        description="One per billed cycle. Nothing here until the first charge settles."
+      >
+        <DataTable
+          columns={invoiceColumns}
+          rows={invoices}
+          getRowKey={(invoice) => invoice.id}
+          isLoading={isLoading || !accountId}
+          skeletonRows={3}
+          defaultSortKey="date"
+          defaultSortDirection="desc"
+          error={
+            loadError ? (
               <EmptyState
                 plain
                 icon={FileText}
-                title="No invoices yet"
-                description="Your first settled charge produces one."
+                title="Couldn't load your invoices"
+                description={loadError}
+                action={
+                  <Button variant="outline" onClick={() => refetch()}>
+                    Try again
+                  </Button>
+                }
               />
-            }
-          />
-        </CardContent>
-      </Card>
+            ) : undefined
+          }
+          empty={
+            <EmptyState
+              plain
+              icon={FileText}
+              title="No invoices yet"
+              description="Your first settled charge produces one."
+            />
+          }
+        />
+      </DetailSection>
 
       <Dialog open={!!open} onOpenChange={(next) => !next && setOpen(null)}>
         <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">

@@ -23,7 +23,7 @@ describe("automation guide page", () => {
 
   it("links back to the docs and to API usage, where keys and endpoints are made", () => {
     render(<AutomationGuidePage />)
-    expect(screen.getByRole("link", { name: /back to documentation/i }).getAttribute("href")).toBe("/dashboard/docs")
+    expect(screen.getByRole("link", { name: /back to help and guides/i }).getAttribute("href")).toBe("/dashboard/docs")
     const apiLinks = screen.getAllByRole("link", { name: "API usage" })
     expect(apiLinks.length).toBeGreaterThan(0)
     for (const link of apiLinks) expect(link.getAttribute("href")).toBe("/dashboard/api-usage")

@@ -17,6 +17,7 @@ import { OPT_IN_SOURCE_LABELS, consentState, formatOptTimestamp, optedOutViaStop
 import { contactLabel, realName } from "@/lib/contact-name"
 import { isGone } from "@/lib/errors"
 import type { Contact } from "@/services/api"
+import { LoadFailed } from "@/components/load-failed"
 import { useContactActions } from "../use-contact-actions"
 import { ReachabilityCard } from "./reachability-card"
 
@@ -133,6 +134,13 @@ export default function ContactProfilePage({ params }: { params: Promise<{ conta
       </DetailSection>
 
       <DetailSection title="So far" description="Messages, campaigns, payments and notes, newest first.">
+        {conversations.isError && !conversations.data && (
+          <LoadFailed
+            className="py-3"
+            message="Couldn't load their messages and notes."
+            onRetry={() => void conversations.refetch()}
+          />
+        )}
         {accountId && !conversations.isLoading && (
           <CustomerThread
             key={person.id}

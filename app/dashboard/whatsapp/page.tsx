@@ -12,12 +12,12 @@ import { TokenHealthBanners } from "@/components/token-health-banner"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/empty-state"
 import { LoadFailed } from "@/components/load-failed"
-import { BandFigures, OpenList, OpenListSkeleton, RowMenu } from "@/components/open-list"
-import { PageHeader } from "@/components/page-header"
-import { Input } from "@/components/ui/input"
+import { DetailSection } from "@/components/detail-pane"
+import { ListIcon, ListRowMenu, ListSearch, ListSkeleton } from "@/components/list-pane"
+import { SettingsPage } from "@/components/settings/settings-page"
 import { Badge } from "@/components/ui/badge"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
-import { Search, MessageSquare } from "lucide-react"
+import { MessageSquare, Phone } from "lucide-react"
 import { QualityBadge, messagingTierLabel } from "@/components/quality-badge"
 import { Explain } from "@/components/explain"
 import { disconnectedNumbers, pickAccountNumbers } from "@/lib/account-numbers"
@@ -62,6 +62,8 @@ interface NumberRow {
   coexistenceSync: CoexistenceSyncState
   /** False for a login that has no registered number yet. */
   hasNumber: boolean
+  /** The lookup failed, so whether it has a number isn't known. */
+  failed?: boolean
   /** Taken out of this workspace; shown so it can be reconnected. */
   disconnected?: boolean
 }
@@ -171,7 +173,7 @@ export default function WhatsAppBusinessPage() {
           return [...liveRows, ...disconnectedRows]
         } catch (err) {
           console.log("phone numbers fetch err", account.id, err)
-          return [bare]
+          return [{ ...bare, failed: true }]
         }
       }),
     )
@@ -213,7 +215,7 @@ export default function WhatsAppBusinessPage() {
     } catch (err) {
       toast.error(
         getErrorMessage(err, "Couldn't reconnect this number.") +
-          " If Meta no longer has it registered, connect it again with Connect WhatsApp.",
+        " If Meta no longer has it registered, connect it again with Connect WhatsApp.",
         { duration: 8000 }
       )
     } finally {
@@ -224,10 +226,10 @@ export default function WhatsAppBusinessPage() {
   const needle = searchTerm.trim().toLowerCase()
   const filteredRows = needle
     ? rows.filter((row) =>
-        [row.name, row.phoneNumber, row.account.name, row.addedBy?.name, row.addedBy?.email].some((v) =>
-          v?.toLowerCase().includes(needle)
-        )
+      [row.name, row.phoneNumber, row.account.name, row.addedBy?.name, row.addedBy?.email].some((v) =>
+        v?.toLowerCase().includes(needle)
       )
+    )
     : rows
 
   const getStatusBadge = (row: NumberRow) => {
@@ -267,187 +269,192 @@ export default function WhatsAppBusinessPage() {
     const canManage = account.role !== "agent"
     if (row.disconnected) {
       return (
-        <RowMenu label={`Actions for ${row.name}`} busy={reconnecting === row.key}>
-            <DropdownMenuItem disabled={!canManage || reconnecting === row.key} onSelect={() => reconnect(row)}>
-              Reconnect number
-            </DropdownMenuItem>
-        </RowMenu>
+        <ListRowMenu label={`Actions for ${row.name}`} busy={reconnecting === row.key}>
+          <DropdownMenuItem disabled={!canManage || reconnecting === row.key} onSelect={() => reconnect(row)}>
+            Reconnect number
+          </DropdownMenuItem>
+        </ListRowMenu>
       )
     }
     return (
-      <RowMenu label={`Actions for ${row.name}`}>
-          <DropdownMenuItem
-            onClick={() => {
-              if (account.status === "verified") {
-                const query = new URLSearchParams({
-                  wabaId: row.wabaId || "",
-                  phoneNumberId: row.phoneNumberId || "",
-                })
-                router.push(`/dashboard/whatsapp/${account.id}/step-4?${query.toString()}`)
-              } else if (account.facebookBusinessDetails?.businessId) {
-                // The Business is already on file — step 1 would only repeat
-                // the Facebook login and business pick for nothing. Step 2
-                // reads the business straight from the account, independent
-                // of step 1 having just run.
-                router.push(`/dashboard/whatsapp/${account.id}/step-2`)
-              } else {
-                router.push(`/dashboard/whatsapp/${account.id}/step-1`)
-              }
-            }}
-          >
-            {account.status === "verified" ? "View setup" : "Continue setup"}
+      <ListRowMenu label={`Actions for ${row.name}`}>
+        <DropdownMenuItem
+          onClick={() => {
+            if (account.status === "verified") {
+              const query = new URLSearchParams({
+                wabaId: row.wabaId || "",
+                phoneNumberId: row.phoneNumberId || "",
+              })
+              router.push(`/dashboard/whatsapp/${account.id}/step-4?${query.toString()}`)
+            } else if (account.facebookBusinessDetails?.businessId) {
+              // The Business is already on file — step 1 would only repeat
+              // the Facebook login and business pick for nothing. Step 2
+              // reads the business straight from the account, independent
+              // of step 1 having just run.
+              router.push(`/dashboard/whatsapp/${account.id}/step-2`)
+            } else {
+              router.push(`/dashboard/whatsapp/${account.id}/step-1`)
+            }
+          }}
+        >
+          {account.status === "verified" ? "View setup" : "Continue setup"}
+        </DropdownMenuItem>
+        {account.facebookBusinessDetails?.businessId && (
+          <DropdownMenuItem onClick={() => router.push(`/dashboard/whatsapp/${account.id}/step-2`)}>
+            Sync from Facebook
           </DropdownMenuItem>
-          {account.facebookBusinessDetails?.businessId && (
-            <DropdownMenuItem onClick={() => router.push(`/dashboard/whatsapp/${account.id}/step-2`)}>
-              Sync from Facebook
-            </DropdownMenuItem>
-          )}
-          {/* The no-number case gets its own visible button below, not
+        )}
+        {/* The no-number case gets its own visible button below, not
               buried here — this is only the secondary path, for recovering
               an *additional* number on an account that already has one. */}
-          {row.hasNumber && canManage ? (
-            <DropdownMenuItem onClick={() => setRecoverRow(row)}>Check for another number</DropdownMenuItem>
-          ) : null}
-          {row.hasNumber ? (
-            <>
-              <DropdownMenuItem
-                onClick={() => {
-                  const query = new URLSearchParams({ wabaId: row.wabaId || "" })
-                  router.push(`/dashboard/whatsapp/${account.id}/templates?${query.toString()}`)
-                }}
-              >
-                Manage templates
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => router.push(numberPage(row))}>Health and settings</DropdownMenuItem>
-            </>
-          ) : null}
-          {/* Replaces a "Delete Account" item that did nothing. */}
-          {row.hasNumber && row.phoneNumberId && canManage ? (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                className="text-destructive focus:text-destructive"
-                onSelect={() => setDisconnectRow(row)}
-              >
-                Disconnect number
-              </DropdownMenuItem>
-            </>
-          ) : null}
-      </RowMenu>
+        {row.hasNumber && canManage ? (
+          <DropdownMenuItem onClick={() => setRecoverRow(row)}>Check for another number</DropdownMenuItem>
+        ) : null}
+        {row.hasNumber ? (
+          <>
+            <DropdownMenuItem
+              onClick={() => {
+                const query = new URLSearchParams({ wabaId: row.wabaId || "" })
+                router.push(`/dashboard/whatsapp/${account.id}/templates?${query.toString()}`)
+              }}
+            >
+              Manage templates
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => router.push(numberPage(row))}>Health and settings</DropdownMenuItem>
+          </>
+        ) : null}
+        {/* Replaces a "Delete Account" item that did nothing. */}
+        {row.hasNumber && row.phoneNumberId && canManage ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              className="text-destructive focus:text-destructive"
+              onSelect={() => setDisconnectRow(row)}
+            >
+              Disconnect number
+            </DropdownMenuItem>
+          </>
+        ) : null}
+      </ListRowMenu>
     )
   }
 
   const connected = rows.filter((row) => row.hasNumber && !row.disconnected).length
 
   return (
-    <div className="space-y-8">
-      <PageHeader
-        title="WhatsApp numbers"
-        description="The numbers your customers write to, and how Meta rates each one."
-        // The one way in. Its dialog links the step-by-step setup.
-        actions={!isEmpty && <ConnectWhatsAppButton label="Connect a number" className="h-11" onSuccess={() => refetch()} />}
-      >
-        {connected > 1 && <BandFigures figures={[{ value: connected, label: "numbers connected" }]} />}
-      </PageHeader>
-
+    <SettingsPage
+      title="WhatsApp numbers"
+      intro="The numbers your customers write to, and how Meta rates each one."
+      // The one way in. Its dialog links the step-by-step setup.
+      actions={!isEmpty && <ConnectWhatsAppButton label={<>Connect<span className="max-sm:sr-only"> a number</span></>} className="h-11 sm:h-10" onSuccess={() => refetch()} />}
+    >
       {/* Feature 2 — token-health re-link prompts */}
-      <TokenHealthBanners accounts={accounts} onReconnected={() => refetch()} />
+      <div className="space-y-2 bg-card px-4 pt-4 empty:hidden sm:px-6 [&>*]:mx-auto [&>*]:max-w-3xl">
+        <TokenHealthBanners accounts={accounts} onReconnected={() => refetch()} />
 
-      <CoexistenceSyncBanners
-        items={rows
-          .filter((row) => row.phoneNumberId)
-          .map((row) => ({
-            key: row.key,
-            accountId: row.account.id,
-            phoneNumberId: row.phoneNumberId as string,
-            label: row.phoneNumber ? `${row.name} (${row.phoneNumber})` : row.name,
-            state: row.coexistenceSync,
-          }))}
-        onRetried={() => refetch()}
-      />
-
-      {isLoading ? (
-        <OpenListSkeleton rows={2} />
-      ) : loadError ? (
-        // Never an empty list here: a connected number reading as "none" is
-        // the one wrong answer this page must not give.
-        <LoadFailed message={`${loadError}. Any connected number is unaffected.`} onRetry={() => void refetch()} />
-      ) : isEmpty ? (
-        <EmptyState
-          icon={MessageSquare}
-          title="No WhatsApp number connected yet"
-          description="Connect a number to start messaging your customers. It takes about 3 minutes."
-          action={<ConnectWhatsAppButton label="Connect WhatsApp" onSuccess={() => refetch()} />}
+        <CoexistenceSyncBanners
+          items={rows
+            .filter((row) => row.phoneNumberId)
+            .map((row) => ({
+              key: row.key,
+              accountId: row.account.id,
+              phoneNumberId: row.phoneNumberId as string,
+              label: row.phoneNumber ? `${row.name} (${row.phoneNumber})` : row.name,
+              state: row.coexistenceSync,
+            }))}
+          onRetried={() => refetch()}
         />
-      ) : (
-        <section aria-label="Your numbers" className="space-y-4">
-          {(rows.length > 3 || searchTerm) && (
-            <div className="relative w-full md:max-w-md">
-              <Search aria-hidden className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground-secondary" />
-              <Input
-                type="search"
-                placeholder="Search name, number or person"
-                aria-label="Search numbers"
-                className="h-11 pl-10"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                autoComplete="off"
-              />
-            </div>
-          )}
-          {filteredRows.length === 0 ? (
-            <p className="py-12 text-center text-sm text-foreground-secondary">No numbers match “{searchTerm.trim()}”.</p>
-          ) : (
-            <OpenList label="Your numbers">
-              {filteredRows.map((row) => (
-                <li key={row.key} className="py-7">
-                  <div className="flex items-start gap-3">
+      </div>
+
+      <DetailSection
+        title={connected > 1 ? `${connected} numbers connected` : isEmpty ? undefined : "Your numbers"}
+      >
+        {isLoading ? (
+          <ListSkeleton label="Loading your numbers" />
+        ) : loadError ? (
+          // Never an empty list here: a connected number reading as "none" is
+          // the one wrong answer this page must not give.
+          <LoadFailed message={`${loadError}. Any connected number is unaffected.`} onRetry={() => void refetch()} />
+        ) : isEmpty ? (
+          <EmptyState
+            plain
+            icon={MessageSquare}
+            title="No WhatsApp number connected yet"
+            description="Connect a number to start messaging your customers. It takes about 3 minutes."
+            action={<ConnectWhatsAppButton label="Connect WhatsApp" onSuccess={() => refetch()} />}
+          />
+        ) : (
+          <>
+            {(rows.length > 3 || searchTerm) && (
+              <div className="mb-3">
+                <ListSearch
+                  label="Search numbers"
+                  placeholder="Search name, number or person"
+                  value={searchTerm}
+                  onChange={setSearchTerm}
+                />
+              </div>
+            )}
+            {filteredRows.length === 0 ? (
+              <p className="py-10 text-center text-sm text-foreground-secondary">No numbers match “{searchTerm.trim()}”.</p>
+            ) : (
+              <ul aria-label="Your numbers" className="divide-y divide-border-subtle">
+                {filteredRows.map((row) => (
+                  <li key={row.key} className="flex items-start gap-3 py-4 first:pt-0 last:pb-0">
+                    <ListIcon icon={Phone} />
                     <div className={cn("min-w-0 flex-1", row.disconnected && "text-foreground-secondary")}>
-                      <h2 className="font-display text-2xl leading-tight tracking-display sm:text-4xl">
+                      <h3 className="break-words text-base font-medium">
                         {row.phoneNumberId ? (
-                          <Link href={numberPage(row)} className="focus-ring rounded-sm underline-offset-8 hover:underline">
+                          <Link href={numberPage(row)} className="focus-ring rounded-sm underline-offset-4 hover:underline">
                             {row.phoneNumber || "Number not available"}
                           </Link>
                         ) : (
-                          "No number yet"
+                          row.failed ? row.name : "No number yet"
                         )}
-                      </h2>
-                      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                        <span className="text-lg">{row.name}</span>
+                      </h3>
+                      {!row.failed && <p className="break-words text-sm text-foreground-secondary">{row.name}</p>}
+                      <div className="mt-1.5 flex flex-wrap gap-1.5 empty:hidden">
                         {getStatusBadge(row)}
                         {row.coexistence && <Badge variant="outline">Also on the Business app</Badge>}
                       </div>
-                      {!row.hasNumber && !row.disconnected && row.account.role !== "agent" ? (
-                        <Button variant="link" className="mt-1 h-11 whitespace-normal p-0 text-left" onClick={() => setRecoverRow(row)}>
+                      {row.failed && (
+                        <div role="alert" className="mt-1 text-sm">
+                          <p>Couldn&apos;t load this account&apos;s numbers. Any connected number is unaffected.</p>
+                          <Button variant="outline" className="mt-2 h-11 sm:h-9" onClick={() => void refetch()}>
+                            Try again
+                          </Button>
+                        </div>
+                      )}
+                      {!row.hasNumber && !row.failed && !row.disconnected && row.account.role !== "agent" ? (
+                        <Button variant="link" className="mt-1 h-auto min-h-11 whitespace-normal p-0 text-left" onClick={() => setRecoverRow(row)}>
                           Already set up on WhatsApp? Check your number
                         </Button>
                       ) : null}
-                    </div>
-                    {actionsMenu(row)}
-                  </div>
-
-                  {row.hasNumber && (
-                    <dl className="mt-5 flex flex-wrap gap-x-12 gap-y-4 text-sm">
-                      {!row.disconnected && (
-                        <>
-                          <Fact label={<>Quality <Explain term="quality-rating" /></>}>
-                            <QualityBadge rating={row.qualityRating} updatedAt={row.qualityUpdatedAt} />
-                          </Fact>
-                          <Fact label={<>Daily limit <Explain term="messaging-tier" /></>}>
-                            {messagingTierLabel(row.messagingTier) ?? "Not known yet"}
-                          </Fact>
-                        </>
+                      {row.hasNumber && (
+                        <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-3 text-sm">
+                          {!row.disconnected && (
+                            <>
+                              <Fact label={<>Quality <Explain term="quality-rating" /></>}>
+                                <QualityBadge rating={row.qualityRating} updatedAt={row.qualityUpdatedAt} />
+                              </Fact>
+                              <Fact label={<>Daily limit <Explain term="messaging-tier" /></>}>
+                                {messagingTierLabel(row.messagingTier) ?? "Not known yet"}
+                              </Fact>
+                            </>
+                          )}
+                          <Fact label="Added by">{addedBy(row)}</Fact>
+                          <Fact label="Added on">{addedOn(row)}</Fact>
+                        </dl>
                       )}
-                      <Fact label="Added by">{addedBy(row)}</Fact>
-                      <Fact label="Added on">{addedOn(row)}</Fact>
-                    </dl>
-                  )}
-                </li>
-              ))}
-            </OpenList>
-          )}
-        </section>
-      )}
+                    </div>
+                    {!row.failed && actionsMenu(row)}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      </DetailSection>
 
       {disconnectRow?.phoneNumberId ? (
         <DisconnectNumberDialog
@@ -476,15 +483,15 @@ export default function WhatsAppBusinessPage() {
           }}
         />
       ) : null}
-    </div>
+    </SettingsPage>
   )
 }
 
 function Fact({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
-    <div>
-      <dt className="text-foreground-secondary">{label}</dt>
-      <dd className="mt-1 text-base font-medium">{children}</dd>
+    <div className="min-w-0">
+      <dt className="text-xs text-foreground-secondary">{label}</dt>
+      <dd className="mt-0.5 break-words">{children}</dd>
     </div>
   )
 }

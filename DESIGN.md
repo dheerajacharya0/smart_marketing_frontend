@@ -207,15 +207,15 @@ A quiet pairing: headings have a voice, body copy stays neutral. The landing pag
 
 **The Restraint Rule.** Headings earn attention through weight and spacing, not size.
 
-**The Aligned Number Rule.** Counts, money and metrics use `font-mono tabular-nums`.
+**The Aligned Number Rule.** Counts, money and metrics use `tabular-nums`. `font-mono` is for codes, keys and addresses.
 
 **The 16px Field Rule.** Inputs are exactly 16px below the `md` breakpoint, so iOS Safari does not zoom the page on focus.
 
 ## Layout
 
-**The frame.** The sidebar, top bar and page title are one deep surface (`--frame`, taken from the palette). Content sits on a light sheet that rises from it with rounded corners. `PageHeader` draws the title band (`.page-band`); figures or a picture that belong to the title go in its `children`. Anything placed on the deep surface goes inside `.on-stage`, which remaps the ordinary tokens to light on deep.
+**The frame.** The sidebar, top bar and section tabs are one deep surface (`--frame`, taken from the palette). Content sits on a light sheet in front of it with rounded top corners. Anything placed on the deep surface goes inside `.on-stage`, which remaps the ordinary tokens to light on deep.
 
-The sidebar becomes a drawer on phones. `/dashboard/chat` is full-bleed with its own scroll regions.
+The sidebar becomes a drawer on phones. Two-pane pages fill the sheet with their own scroll regions.
 
 Page padding steps from 16px to 24px to 32px at `md` and `lg` (`responsive-container`). Sections sit 20 to 24px apart. Card grids fill with a 300px minimum (`card-grid`) or 240px (`card-grid-sm`).
 
@@ -238,7 +238,7 @@ Depth is tone plus a hairline plus a soft shadow, never a heavier fill. Shadows 
 
 **The Glow Means State Rule.** `--glow-primary` marks something live, active or selected. It is never decoration.
 
-**The One Stage Rule.** Every screen opens with one title band, and it is the only `.stage` on the screen: a deep surface in the palette's own main hue with white text and nothing drawn behind it. It holds the page title, the main action and the one thing that matters now, never tables or forms. On screens with wide color (P3) the hue gets richer by itself.
+**The Flat Page Rule.** A page in the app is a plain header and white sections with a gap between them. No dark title band, no cards around sections.
 
 **The Blur Is Extra Rule.** Only the glass and float tiers blur, and they fall back to an opaque fill under reduced transparency. No layout may depend on blur.
 
@@ -289,14 +289,6 @@ Read and Done are different on purpose: an approved template has not been read b
 
 Outgoing bubbles are a 16% green tint, not solid green, so long threads stay readable and ticks keep their own color. Incoming bubbles are neutral. A pending bubble fades to 70%; a failed one turns red as a whole.
 
-### Stage
-
-Used by Home, Campaigns, AI assistant and Results. Lightness is fixed, so white text reads well in every palette. Buttons on it use the `stage` (solid) and `stage-outline` variants. High Contrast drops the gradient.
-
-The campaigns page draws its lead campaign as threads running from sent to replied. Each thread is an equal share of the people sent to and falls away at the step they did not reach, so it is a chart, not decoration. Rows below repeat the same shape as a small solid ribbon (`.stream` colors).
-
-Its ask box is the front door to the AI audience builder. An ask box is only for a place where AI really answers.
-
 ### Threads
 
 The product's own signature: a line per customer, or per equal share of customers, drawn from real numbers.
@@ -306,11 +298,13 @@ The product's own signature: a line per customer, or per equal share of customer
 - **`components/chat/reply-ring.tsx`**: the same reply time as a ring around a customer's initials.
 - **`components/thread-list.tsx`**: a vertical thread with knots, for a customer's history, a follow-up series and a chatbot.
 
-**The Real Thread Rule.** One thread picture per screen. It always has the same numbers beside it as text, is `aria-hidden`, and is never drawn from a figure the backend doesn't send. Strands take their width and light from `strand()` and their shadow from `.stream-fibre`.
+**The Real Thread Rule.** One thread picture per screen. It always has the same numbers beside it as text, is `aria-hidden`, and is never drawn from a figure the backend doesn't send. Strands take their width and light from `strand()`; colors come from `.stream`.
 
-### Open Lists
+### Lists
 
-Lists are open rows split by hairlines, with no card and no table (`components/open-list.tsx`: `OpenList`, `RowMenu`, `ConfirmDelete`, `BandFigures`). A row shows what the thing does, not its columns:
+An ask box is only for a place where AI really answers.
+
+Lists are rows split by hairlines, with no card and no table. A row shows what the thing does, not its columns:
 
 - **Ads, segments, links, revenue**: `components/bundle.tsx`, a bundle of threads as thick as the number beside it. **Calls**: a line as long as the talk.
 
@@ -318,19 +312,24 @@ Lists are open rows split by hairlines, with no card and no table (`components/o
 
 ### Two-Pane Pages
 
-The inbox's layout, a WhatsApp clone, is the pattern list pages are moving to. Campaigns, Customers, Segments, Templates, Links, Calls, Rules, Chatbots, Drip follow-ups and Forms use it; the rest still use Stage and Open Lists until they are converted. Build new list pages this way.
+The inbox's layout, a WhatsApp clone, is the pattern for every page that has a list: Campaigns, Customers, Segments, Templates, Links, Calls, Rules, Chatbots, Drip follow-ups, Forms and Settings. Build new list pages this way.
 
 - **Shell:** `TwoPane` (sets `.wa-look`: device font, WhatsApp sizes, our theme's colors). The list lives in the section's `layout.tsx`, so its scroll, search and filters survive opening an item. Below `lg` one pane shows at a time; an open item covers the phone, without the tab bar.
 - **List:** `ListPane` with `ListSearch`, a round add button, `FilterChips`, then `ListRow` (picture, name, time, one plain line, a quieter note). `ListShortcut` leads to things kept apart from the rows, like "Archived".
 - **Filters:** the two or three people use most, then one "More" menu. What is picked there appears as a chip with a cross. A filter row never scrolls sideways and never cuts a chip off.
 - **Rows:** other things to do with a row sit in `ListRowMenu`; picking several turns rows into checkboxes (`tick`); one button may stand at the row's end (`action`), as WhatsApp has to call back. Long lists bring more with `ListMore`.
 - **Nothing open:** `RestPane` says what the place is for and offers a way to begin.
+- **Settings** is one list of everything you set up (`SettingsShell`), with the open page beside it (`SettingsPage`). A page opened from another one passes `back`. Which addresses belong to it is decided in `lib/two-pane-routes.ts`.
 - **A person** opens as WhatsApp's contact info: large picture, name, number, one main button. People inside something else are `PersonRow`s.
 - **Open item:** `DetailPane`, `DetailHeader` and flat full-width `DetailSection`s with a gap between them. No cards.
 - **A message is a bubble:** what customers receive is drawn as `.chat-bubble-out` on `.chat-thread-ground`, with its time and ticks. Ticks follow a WhatsApp group: two when it reached everyone, blue when everyone read it.
 - **An automation is a chat:** `ChatScene` plays what a rule, chatbot or series does. The customer is on the left, we are on the right, and what happens without a message is a centred `SceneNote`.
 - **Builders** that need room (chatbot canvas, drip messages) take the whole width: `isWideItem` hides the list, and `DetailHeader alone` keeps the way back on screen.
 - **Loading, failed, gone:** `listGate` and `openGate`. A deleted item says so and never offers "Try again".
+
+### Pages of Figures
+
+Home, Results, Ads, Revenue, AI assistant and More have no list beside them: `SheetPage` (title, one line, actions) over `DetailSection wide`. Numbers go in `Figures`, in the page's own font. Charts sit in an ordinary white section.
 
 ### Empty States
 
@@ -342,7 +341,7 @@ A soft icon tile, a plain explanation, one clear action and an optional hint. Th
 
 - **Do** use tokens for every color, radius, shadow and duration.
 - **Do** show every status through `StatusPill`, with its shape and label as well as its color.
-- **Do** use `PageHeader`, `DataTable` and `EmptyState` on list screens.
+- **Do** use `TwoPane` or `SheetPage` with `DetailSection`, and `EmptyState plain` inside a section.
 - **Do** check new work at 360, 768 and 1280px, in light and dark, in Vivid and Calm, and with reduced motion.
 - **Do** measure text contrast on the real background and reach at least 4.5:1.
 - **Do** keep motion between 140ms and 300ms for interface changes, and stagger no more than 8 items at 30ms each.

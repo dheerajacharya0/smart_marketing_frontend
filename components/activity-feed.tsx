@@ -159,7 +159,7 @@ export function ActivityFeed({
       <div className={cn("space-y-4", className)}>
         {Array.from({ length: 4 }).map((_, i) => (
           <div key={i} className="flex gap-3">
-            <Skeleton className="h-8 w-8 shrink-0 rounded-md" />
+            <Skeleton className="h-8 w-8 shrink-0 rounded-full" />
             <div className="min-w-0 flex-1 space-y-1.5 py-1">
               <Skeleton className="h-3 w-2/3" />
               <Skeleton className="h-3 w-1/3" />
@@ -188,7 +188,7 @@ export function ActivityFeed({
     <ol className={cn("relative space-y-1", className)}>
       {/* The rail. Stops short of the last marker so the timeline doesn't
           dangle past the final event. */}
-      <span
+      <li
         aria-hidden
         className="absolute bottom-8 left-4 top-4 w-px bg-gradient-to-b from-border via-border to-transparent"
       />
@@ -203,13 +203,13 @@ export function ActivityFeed({
             <ActivityRow href={entry.href} className={rowClass}>
               <span
                 className={cn(
-                  "relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-md border",
+                  "relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border",
                   TONE_CLASS[entry.tone],
                 )}
               >
                 <entry.icon className="h-3.5 w-3.5" />
                 {entry.tone === "live" && (
-                  <span className="signal-ping absolute inset-0 rounded-md bg-primary/25" />
+                  <span className="signal-ping absolute inset-0 rounded-full bg-primary/25" />
                 )}
               </span>
 

@@ -6,7 +6,9 @@ import { useQueryClient } from "@tanstack/react-query"
 import { Bot, CalendarClock, CheckCheck, Radio } from "lucide-react"
 
 import { WaitingDesk } from "@/components/home/waiting-desk"
+import { DetailSection } from "@/components/detail-pane"
 import { LoadFailed } from "@/components/load-failed"
+import { SheetPage } from "@/components/sheet-page"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useChatSocket } from "@/hooks/use-chat-socket"
@@ -57,6 +59,10 @@ export function DailyBriefing({
   campaignsFailed: boolean
   onRetryCampaigns: () => void
   footer?: ReactNode
+  /** Before everything else: what stops messages going out. */
+  banner?: ReactNode
+  /** The rest of Home. */
+  children?: ReactNode
 }) {
   const queryClient = useQueryClient()
   const chats = useConversations(accountId)
@@ -115,6 +121,8 @@ export function BriefingView({
   ai,
   now,
   footer,
+  banner,
+  children,
   accountId = null,
   onReplied,
 }: {
@@ -130,6 +138,10 @@ export function BriefingView({
   ai: AiAutoReplySettings | null
   now: number
   footer?: ReactNode
+  /** Before everything else: what stops messages going out. */
+  banner?: ReactNode
+  /** The rest of Home. */
+  children?: ReactNode
   /** Lets people reply right here; without it they are sent to the chat. */
   accountId?: string | null
   onReplied?: () => void
@@ -163,88 +175,88 @@ export function BriefingView({
       : briefingHeadline(waiting, conversations.length)
 
   return (
-    <section
-      aria-label="Today"
-      className="page-band stage"
+    <SheetPage
+      title={
+        <>
+          <span className="block text-sm font-normal text-foreground-secondary">{greeting}.</span>{" "}
+          {headline?.title ?? (conversationsFailed ? "We couldn't check your inbox." : "Checking your inbox…")}
+        </>
+      }
+      line={headline?.detail}
     >
-      <div className="grid gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-        <div className="min-w-0">
-          <h1 className="max-w-[22ch] text-balance text-3xl sm:text-4xl">
-            <span className="stage-muted block">{greeting}.</span>
-            {headline?.title ??
-              (conversationsFailed ? "We couldn't check your inbox." : <span className="stage-muted">Checking your inbox…</span>)}
-          </h1>
+      {banner}
+      <DetailSection wide>
+        <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+          <div className="min-w-0">
+            {conversationsFailed && (
+              <div role="alert" className="space-y-4">
+                <p className="text-sm">Customers may be waiting. Try again, or open the inbox.</p>
+                <Button className="h-11 sm:h-10" onClick={onRetryConversations}>
+                  Try again
+                </Button>
+              </div>
+            )}
 
-          {headline && (
-            <p className="stage-muted mt-3 max-w-[60ch] text-base">{headline.detail}</p>
-          )}
-          {conversationsFailed && (
-            <div role="alert" className="mt-3 space-y-4">
-              <p className="stage-muted text-base">Customers may be waiting. Try again, or open the inbox.</p>
-              <Button variant="stage" className="h-11 sm:h-10" onClick={onRetryConversations}>
-                Try again
-              </Button>
-            </div>
-          )}
+            {!conversations && !conversationsFailed && (
+              <div className="space-y-3" aria-hidden>
+                <Skeleton className="h-16 w-full max-w-lg rounded-bubble" />
+                <Skeleton className="h-16 w-full max-w-md rounded-bubble" />
+              </div>
+            )}
 
-          {!conversations && !conversationsFailed && (
-            <div className="mt-6 space-y-3" aria-hidden>
-              <Skeleton className="h-16 w-full max-w-lg rounded-bubble" />
-              <Skeleton className="h-16 w-full max-w-md rounded-bubble" />
-            </div>
-          )}
-
-          <WaitingDesk
-            chats={waiting}
-            accountId={accountId}
-            onSkip={skip}
-            onReplied={(chat) => {
-              setSent((was) => ({ ...was, [chat.id]: chat.lastAt }))
-              setReplied((n) => n + 1)
-              onReplied?.()
-            }}
-          />
-          {hidden > 0 && (
-            <Button
-              variant="link"
-              className="mt-2 h-11 px-0 text-stage-paper hover:text-stage-paper"
-              onClick={() => {
-                setCleared({})
-                saveCleared({})
+            <WaitingDesk
+              chats={waiting}
+              accountId={accountId}
+              onSkip={skip}
+              onReplied={(chat) => {
+                setSent((was) => ({ ...was, [chat.id]: chat.lastAt }))
+                setReplied((n) => n + 1)
+                onReplied?.()
               }}
-            >
-              Show {hidden === 1 ? "the one" : `the ${hidden}`} you skipped
-            </Button>
-          )}
-        </div>
+            />
+            {hidden > 0 && (
+              <Button
+                variant="link"
+                className="mt-2 h-11 px-0"
+                onClick={() => {
+                  setCleared({})
+                  saveCleared({})
+                }}
+              >
+                Show {hidden === 1 ? "the one" : `the ${hidden}`} you skipped
+              </Button>
+            )}
+          </div>
 
-        <div className="on-stage min-w-0 lg:border-l lg:border-stage-paper/15 lg:pl-10">
-          <h2 className="text-lg">Also going on</h2>
-          {campaignsFailed && (
-            <LoadFailed className={FAILED} message="Couldn't load your campaigns." onRetry={onRetryCampaigns} />
-          )}
-          {campaignsLoading ? (
-            <div className="mt-4 space-y-3" aria-hidden>
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-4/5" />
-            </div>
-          ) : notes.length > 0 ? (
-            <ul className="mt-2 divide-y divide-border-subtle">
-              {notes.map((note) => (
-                <NoteRow key={note.id} note={note} />
-              ))}
-            </ul>
-          ) : (
-            !campaignsFailed && (
-              <p className="mt-3 text-sm text-foreground-secondary">
-                No campaign is sending or scheduled, and none finished this week.
-              </p>
-            )
-          )}
-          {footer && <div className="mt-5">{footer}</div>}
+          <div className="min-w-0 border-t border-border-subtle pt-4 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+            <h2 className="text-base font-medium">Also going on</h2>
+            {campaignsFailed && (
+              <LoadFailed className={FAILED} message="Couldn't load your campaigns." onRetry={onRetryCampaigns} />
+            )}
+            {campaignsLoading ? (
+              <div className="mt-4 space-y-3" aria-hidden>
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-4/5" />
+              </div>
+            ) : notes.length > 0 ? (
+              <ul className="mt-2 divide-y divide-border-subtle">
+                {notes.map((note) => (
+                  <NoteRow key={note.id} note={note} />
+                ))}
+              </ul>
+            ) : (
+              !campaignsFailed && (
+                <p className="mt-3 text-sm text-foreground-secondary">
+                  No campaign is sending or scheduled, and none finished this week.
+                </p>
+              )
+            )}
+            {footer && <div className="mt-4">{footer}</div>}
+          </div>
         </div>
-      </div>
-    </section>
+      </DetailSection>
+      {children}
+    </SheetPage>
   )
 }
 

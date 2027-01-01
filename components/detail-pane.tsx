@@ -11,7 +11,8 @@ export function DetailPane({ header, children }: { header: ReactNode; children: 
   return (
     <div className="flex h-full flex-col bg-muted">
       {header}
-      <div data-detail-scroll className="min-h-0 flex-1 space-y-2 overflow-y-auto pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+      {/* `relative`: screen-reader text is positioned, and must scroll with its row instead of stretching the page. */}
+      <div data-detail-scroll className="relative min-h-0 flex-1 space-y-2 overflow-y-auto pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         {children}
       </div>
     </div>
@@ -65,18 +66,21 @@ export function DetailSection({
   aside,
   id,
   className,
+  wide,
   children,
 }: {
-  title?: string
+  title?: ReactNode
   description?: ReactNode
   aside?: ReactNode
   id?: string
   className?: string
+  /** On a page with no list beside it: room for charts. */
+  wide?: boolean
   children: ReactNode
 }) {
   return (
     <section id={id} className={cn("bg-card px-4 py-4 sm:px-6", className)}>
-      <div className="mx-auto max-w-3xl">
+      <div className={cn("mx-auto", wide ? "max-w-6xl" : "max-w-3xl")}>
         {title && (
           <div className="mb-3 flex items-start justify-between gap-3">
             <div className="min-w-0">
