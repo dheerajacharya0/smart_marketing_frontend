@@ -6,10 +6,12 @@ import {
   NO_REPLY_HOURS_MAX,
   PRIORITY_MAX,
   attributeOperatorTakesValue,
+  tidyRule,
   defaultAction,
   defaultCondition,
   defaultTrigger,
   describeAction,
+  describeRuleCondition,
   describeTrigger,
   isCatchAll,
   normalizeConditions,
@@ -233,7 +235,7 @@ describe("describeTrigger / describeAction", () => {
   it("resolves ids to names so a rule never reads as a uuid", () => {
     expect(
       describeAction({ type: "start_flow", flowId: UUID }, { flows: { [UUID]: "Welcome bot" } })
-    ).toBe("Start flow Welcome bot")
+    ).toBe("Start chatbot Welcome bot")
     expect(
       describeAction(
         { type: "assign_agent", agentUserId: UUID },
@@ -458,5 +460,56 @@ describe("send_text with a template for a closed window", () => {
     expect(describeAction({ type: "send_text", text: "Thanks", fallbackTemplate: fallback })).toBe(
       "Reply: Thanks (or template order_thanks outside 24h)"
     )
+  })
+})
+
+describe("describeRuleCondition", () => {
+  it("reads as a sentence, without a value where there is none", () => {
+    expect(describeRuleCondition({ type: "tag", operator: "not_has", value: "vip" })).toBe('They don\'t have the label "vip"')
+    expect(describeRuleCondition({ type: "attribute", key: "city", operator: "equals", value: "Mumbai" })).toBe("city is Mumbai")
+    expect(describeRuleCondition({ type: "attribute", key: "city", operator: "exists", value: "old" })).toBe("city is set")
+    expect(describeRuleCondition({ type: "opted_in", value: false })).toBe("They are opted out")
+    expect(describeRuleCondition({ type: "text", operator: "contains", value: "refund" })).toBe('Their message contains "refund"')
+  })
+})
+
+describe("tidyRule", () => {
+  it("drops the space a phone keyboard leaves behind a word", () => {
+    expect(
+      tidyRule({
+        trigger: { type: "tag_added", tag: "vip " },
+        conditions: {
+          combinator: "and",
+          conditions: [
+            { type: "tag", operator: "has", value: "lead " },
+            { type: "attribute", key: "city ", operator: "equals", value: " Mumbai" },
+            { type: "attribute", key: "city", operator: "exists" },
+            { type: "opted_in", value: true },
+          ],
+        },
+        actions: [
+          { type: "add_tag", tag: "new " },
+          { type: "set_attribute", key: "stage ", value: "won " },
+          { type: "send_text", text: "Hi \n" },
+        ],
+      }),
+    ).toEqual({
+      trigger: { type: "tag_added", tag: "vip" },
+      conditions: {
+        combinator: "and",
+        conditions: [
+          { type: "tag", operator: "has", value: "lead" },
+          { type: "attribute", key: "city", operator: "equals", value: "Mumbai" },
+          { type: "attribute", key: "city", operator: "exists" },
+          { type: "opted_in", value: true },
+        ],
+      },
+      actions: [
+        { type: "add_tag", tag: "new" },
+        { type: "set_attribute", key: "stage", value: "won" },
+        { type: "send_text", text: "Hi \n" },
+      ],
+    })
+    expect(tidyRule({ trigger: { type: "new_contact" }, conditions: null, actions: [] }).conditions).toBeNull()
   })
 })

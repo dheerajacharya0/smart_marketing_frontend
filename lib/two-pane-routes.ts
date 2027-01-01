@@ -1,8 +1,13 @@
 /** Pages laid out as the inbox is: a list, and what is open beside it. */
-const SECTION = /^\/dashboard\/(chat|campaigns|contacts|segments|calls|links|templates|whatsapp\/[^/]+\/templates)(?=\/|$)/
+const SECTION = /^\/dashboard\/(chat|campaigns|contacts|segments|calls|links|templates|automation|flows|drips|whatsapp-flows|whatsapp\/[^/]+\/templates)(?=\/|$)/
 
 export function isTwoPane(pathname: string | null | undefined): boolean {
   return SECTION.test(pathname ?? "")
+}
+
+/** The chatbot and follow-up builders: they need the list's room too, so it steps aside on a computer as well. */
+export function isWideItem(pathname: string | null | undefined): boolean {
+  return /^\/dashboard\/(flows|drips)\/(new|[^/]+\/edit)\/?$/.test(pathname ?? "")
 }
 
 /** Something is open in it. On a phone that takes the whole screen, over the list and the tab bar. */

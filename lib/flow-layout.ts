@@ -19,8 +19,8 @@ const ORIGIN_X = 40
 const ORIGIN_Y = 40
 
 /**
- * Positions every node by walking the graph breadth-first from the entry node:
- * column = distance from the entry, row = order of discovery within that
+ * Positions every node by walking the graph from the entry node:
+ * column = the longest way there from the entry, row = order of discovery within that
  * column. Nodes the entry can't reach are laid out in columns of their own to
  * the right, so an orphan is visible as a detached island rather than being
  * dropped from the canvas.
@@ -36,17 +36,35 @@ export function autoLayout(definition: FlowDefinition): FlowLayout {
   const order: string[] = []
 
   const walk = (startId: string, startDepth: number) => {
-    const queue: [string, number][] = [[startId, startDepth]]
-    while (queue.length) {
-      const [id, d] = queue.shift()!
-      const node = byId.get(id)
-      if (!node) continue
-      // A node reached by two paths sits in the deeper column, so an edge
-      // always points forward and the graph reads left to right.
-      if (depth.has(id) && depth.get(id)! >= d) continue
-      if (!depth.has(id)) order.push(id)
-      depth.set(id, d)
-      for (const target of nodeTargets(node)) queue.push([target, d + 1])
+    // Rows follow the order a customer reaches the steps in.
+    const found = new Set([startId])
+    for (const id of found) {
+      order.push(id)
+      for (const target of nodeTargets(byId.get(id)!)) if (byId.has(target) && !depth.has(target)) found.add(target)
+    }
+
+    // A chat may go round ("Back to the menu"). The way back is left out here:
+    // followed, it would push its own steps deeper for ever.
+    const open = new Set<string>()
+    const done = new Set<string>()
+    const lastFirst: string[] = []
+    const onward = new Map<string, string[]>()
+    const visit = (id: string) => {
+      open.add(id)
+      const targets = [...new Set(nodeTargets(byId.get(id)!))].filter((t) => found.has(t) && !open.has(t))
+      onward.set(id, targets)
+      for (const target of targets) if (!done.has(target)) visit(target)
+      open.delete(id)
+      done.add(id)
+      lastFirst.push(id)
+    }
+    visit(startId)
+
+    // A node reached by two paths sits in the deeper column, so an edge
+    // points forward and the graph reads left to right.
+    depth.set(startId, startDepth)
+    for (const id of lastFirst.reverse()) {
+      for (const target of onward.get(id)!) depth.set(target, Math.max(depth.get(target) ?? 0, depth.get(id)! + 1))
     }
   }
 

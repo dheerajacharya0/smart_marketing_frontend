@@ -312,16 +312,13 @@ The product's own signature: a line per customer, or per equal share of customer
 
 Lists are open rows split by hairlines, with no card and no table (`components/open-list.tsx`: `OpenList`, `RowMenu`, `ConfirmDelete`, `BandFigures`). A row shows what the thing does, not its columns:
 
-- **Rules**: a numbered thread in checking order; each rule is what comes in and what goes out, as chat bubbles.
-- **Chatbots**: the start of the real conversation. **Forms**: the sheet as it opens on a phone. **Templates**: the bubble that will arrive.
-- **Drip follow-ups**: a line across days with the people waiting at each message.
 - **Ads, segments, links, revenue**: `components/bundle.tsx`, a bundle of threads as thick as the number beside it. **Calls**: a line as long as the talk.
 
 `DataTable` is for lists that need selection and paging; pass `listEverywhere` to keep its list look at every width.
 
 ### Two-Pane Pages
 
-The inbox's layout, a WhatsApp clone, is the pattern list pages are moving to. Campaigns, Customers, Segments, Templates, Links and Calls use it; the rest still use Stage and Open Lists until they are converted. Build new list pages this way.
+The inbox's layout, a WhatsApp clone, is the pattern list pages are moving to. Campaigns, Customers, Segments, Templates, Links, Calls, Rules, Chatbots, Drip follow-ups and Forms use it; the rest still use Stage and Open Lists until they are converted. Build new list pages this way.
 
 - **Shell:** `TwoPane` (sets `.wa-look`: device font, WhatsApp sizes, our theme's colors). The list lives in the section's `layout.tsx`, so its scroll, search and filters survive opening an item. Below `lg` one pane shows at a time; an open item covers the phone, without the tab bar.
 - **List:** `ListPane` with `ListSearch`, a round add button, `FilterChips`, then `ListRow` (picture, name, time, one plain line, a quieter note). `ListShortcut` leads to things kept apart from the rows, like "Archived".
@@ -331,6 +328,9 @@ The inbox's layout, a WhatsApp clone, is the pattern list pages are moving to. C
 - **A person** opens as WhatsApp's contact info: large picture, name, number, one main button. People inside something else are `PersonRow`s.
 - **Open item:** `DetailPane`, `DetailHeader` and flat full-width `DetailSection`s with a gap between them. No cards.
 - **A message is a bubble:** what customers receive is drawn as `.chat-bubble-out` on `.chat-thread-ground`, with its time and ticks. Ticks follow a WhatsApp group: two when it reached everyone, blue when everyone read it.
+- **An automation is a chat:** `ChatScene` plays what a rule, chatbot or series does. The customer is on the left, we are on the right, and what happens without a message is a centred `SceneNote`.
+- **Builders** that need room (chatbot canvas, drip messages) take the whole width: `isWideItem` hides the list, and `DetailHeader alone` keeps the way back on screen.
+- **Loading, failed, gone:** `listGate` and `openGate`. A deleted item says so and never offers "Try again".
 
 ### Empty States
 

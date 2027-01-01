@@ -85,6 +85,15 @@ function audienceOf(c: Campaign, followedName = ""): PrefillAudience {
   return { mode: "all" }
 }
 
+/** Meta deletes an uploaded file after 30 days. A day less, for a campaign that goes out tomorrow. */
+const UPLOAD_LASTS_MS = 29 * 24 * 60 * 60 * 1000
+
+/** Its photo, video or document, unless that was uploaded too long ago: then the form asks for it again. */
+function headerMediaOf(c: Campaign, now: Date) {
+  const gone = !!c.headerMedia?.mediaId && now.getTime() - new Date(c.createdAt).getTime() > UPLOAD_LASTS_MS
+  return gone ? undefined : (c.headerMedia ?? undefined)
+}
+
 /**
  * The same campaign again: same message and audience, labels moved to today.
  * `followedName` names the original campaign when `c` is itself a follow-up.
@@ -96,7 +105,7 @@ export function duplicatePrefill(c: Campaign, now: Date = new Date(), followedNa
     templateName: c.templateName,
     templateLanguage: c.templateLanguage,
     templateParameters: c.templateParameters ?? [],
-    headerMedia: c.headerMedia ?? undefined,
+    headerMedia: headerMediaOf(c, now),
     headerText: c.headerText ?? undefined,
     buttonParameters: c.buttonParameters ?? undefined,
     trackLinks: !!c.trackLinks,

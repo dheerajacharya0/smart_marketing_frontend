@@ -15,7 +15,7 @@ import { useAccountId } from "@/hooks/use-account-id"
 import { useContact, useConversations } from "@/hooks/use-queries"
 import { OPT_IN_SOURCE_LABELS, consentState, formatOptTimestamp, optedOutViaStop } from "@/lib/contact-consent"
 import { contactLabel, realName } from "@/lib/contact-name"
-import { getErrorStatus } from "@/lib/errors"
+import { isGone } from "@/lib/errors"
 import type { Contact } from "@/services/api"
 import { useContactActions } from "../use-contact-actions"
 import { ReachabilityCard } from "./reachability-card"
@@ -41,9 +41,9 @@ export default function ContactProfilePage({ params }: { params: Promise<{ conta
 
   if (contact.isLoading || !resolved) return <DetailSkeleton label="Loading customer…" />
 
-  if (!contact.data) {
+  if (!contact.data || isGone(contact.error)) {
     // A 404 is an id that isn't on this account. Anything else says nothing about whether they exist.
-    const failed = accountError || (contact.isError && getErrorStatus(contact.error) !== 404)
+    const failed = accountError || (contact.isError && !isGone(contact.error))
     return (
       <DetailMissing
         {...BACK}

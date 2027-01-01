@@ -26,6 +26,7 @@ export function DetailHeader({
   line,
   actions,
   titleBelow,
+  alone,
 }: {
   back: string
   backLabel: string
@@ -35,12 +36,14 @@ export function DetailHeader({
   actions?: ReactNode
   /** The page names itself further down, so this is no heading. */
   titleBelow?: boolean
+  /** The way back isn't on screen at any width: no list beside it, or it is a page of the open item. */
+  alone?: boolean
 }) {
   const Title = titleBelow ? "p" : "h1"
   return (
     <header className="flex min-h-[3.75rem] items-center gap-2 border-b border-border-subtle bg-card px-2 sm:px-3">
-      {/* The list is off screen at this width. */}
-      <Button variant="ghost" size="icon" className="-mr-1 h-11 w-11 shrink-0 lg:hidden" aria-label={backLabel} asChild>
+      {/* Below `lg` the list is off screen. */}
+      <Button variant="ghost" size="icon" className={cn("-mr-1 h-11 w-11 shrink-0", !alone && "lg:hidden")} aria-label={backLabel} asChild>
         <Link href={back}>
           <ArrowLeft className="h-5 w-5" />
         </Link>
@@ -111,6 +114,7 @@ export function DetailMissing({
   title,
   failed,
   onRetry,
+  alone,
   children,
 }: {
   back: string
@@ -119,11 +123,13 @@ export function DetailMissing({
   /** What couldn't be loaded. Without it, the item is gone. */
   failed?: string | null
   onRetry?: () => void
+  /** As for `DetailHeader`. */
+  alone?: boolean
   /** Said when it is gone. */
   children: ReactNode
 }) {
   return (
-    <DetailPane header={<DetailHeader back={back} backLabel={backLabel} title={title} />}>
+    <DetailPane header={<DetailHeader back={back} backLabel={backLabel} title={title} alone={alone} />}>
       <DetailSection>
         {failed ? (
           <LoadFailed message={failed} onRetry={onRetry} />

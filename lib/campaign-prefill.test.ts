@@ -106,3 +106,15 @@ describe("followUpCounts", () => {
     expect(followUpCounts(campaign)).toEqual({ reached: 10, replied: 2, not_replied: 8, not_read: 4, not_received: 0 })
   })
 })
+
+describe("an uploaded photo", () => {
+  const withPhoto = (createdAt: Date, headerMedia: Campaign["headerMedia"]) => duplicatePrefill({ ...campaign, createdAt: createdAt.toISOString(), headerMedia } as Campaign, oct1).headerMedia
+  const upload = { type: "image", mediaId: "m1" } as const
+  const link = { type: "image", link: "https://files.example.com/a.png" } as const
+
+  it("isn't reused once Meta has deleted it", () => {
+    expect(withPhoto(new Date(2026, 8, 20), upload)).toEqual(upload)
+    expect(withPhoto(new Date(2026, 7, 20), upload)).toBeUndefined()
+    expect(withPhoto(new Date(2026, 7, 20), link)).toEqual(link)
+  })
+})

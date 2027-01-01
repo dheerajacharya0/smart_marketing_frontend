@@ -63,6 +63,7 @@ import {
   FOLLOW_UP_FILTER_ORDER,
   type CampaignPrefill,
 } from "@/lib/campaign-prefill"
+import { findTemplate, templateKey, templateOfKey } from "@/lib/template-choice"
 import { CostEstimate, useCostEstimate } from "@/components/cost-estimate"
 import { NoApprovedTemplates } from "@/components/no-approved-templates"
 import { addFallback, attributesWithoutFallback, coverageLabel, resolveTokens } from "@/lib/message-tokens"
@@ -156,6 +157,7 @@ export function NewCampaignDialog({
   const [allTemplates, setAllTemplates] = useState<WhatsappTemplate[]>([])
   const [templatesLoading, setTemplatesLoading] = useState(false)
   const [templateName, setTemplateName] = useState("")
+  const [templateLanguage, setTemplateLanguage] = useState("")
   // Every value the template takes: header variable, body variables, the
   // endings of variable URL buttons. See lib/template-spec.ts.
   const [inputs, setInputs] = useState<TemplateInputValues>(EMPTY_TEMPLATE_INPUTS)
@@ -216,7 +218,7 @@ export function NewCampaignDialog({
   const [isCreating, setIsCreating] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
 
-  const selectedTemplate = templates.find((t) => t.name === templateName) || null
+  const selectedTemplate = findTemplate(templates, templateName, templateLanguage) || null
   const bodyText = selectedTemplate ? templateBody(selectedTemplate) : ""
   // What the template needs filled in. Replaces a count of {{1}}..{{N}} in the
   // body, which missed header variables, named variables and URL buttons, so
@@ -255,6 +257,7 @@ export function NewCampaignDialog({
     setStep(0)
     setName("")
     setTemplateName("")
+    setTemplateLanguage("")
     setInputs(EMPTY_TEMPLATE_INPUTS)
     pendingParams.current = null
     setHeaderMedia(undefined)
@@ -293,6 +296,7 @@ export function NewCampaignDialog({
     if (!open || !prefill) return
     setName(prefill.name)
     setTemplateName(prefill.templateName)
+    setTemplateLanguage(prefill.templateLanguage ?? "")
     pendingParams.current = {
       bodyParameters: prefill.templateParameters,
       headerText: prefill.headerText,
@@ -726,9 +730,12 @@ export function NewCampaignDialog({
             <div className="grid gap-2">
               <Label>Template</Label>
               <Select
-                value={templateName}
-                onValueChange={(v) => {
-                  setTemplateName(v)
+                value={selectedTemplate ? templateKey(selectedTemplate) : ""}
+                onValueChange={(key) => {
+                  const picked = templateOfKey(templates, key)
+                  if (!picked) return
+                  setTemplateName(picked.name)
+                  setTemplateLanguage(picked.language ?? "")
                   setSkipPick(null)
                 }}
               >
@@ -745,7 +752,7 @@ export function NewCampaignDialog({
                 </SelectTrigger>
                 <SelectContent>
                   {templates.map((t) => (
-                    <SelectItem key={t.name} value={t.name}>
+                    <SelectItem key={templateKey(t)} value={templateKey(t)}>
                       {t.name} ({t.language})
                     </SelectItem>
                   ))}
@@ -777,8 +784,9 @@ export function NewCampaignDialog({
               )}
             </div>
 
-            {headerFormat && (
+            {selectedTemplate && headerFormat && (
               <TemplateHeaderMediaField
+                key={templateKey(selectedTemplate)}
                 format={headerFormat}
                 value={headerMedia}
                 onChange={setHeaderMedia}
@@ -820,6 +828,7 @@ export function NewCampaignDialog({
               </Label>
               <Input
                 id="campaign-name"
+                maxLength={200}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder={defaultCampaignName(templateName) || "Named after the template and today's date"}

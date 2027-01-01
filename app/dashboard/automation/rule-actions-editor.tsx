@@ -24,7 +24,22 @@ import {
   type AutomationActionType,
   type RuleIssue,
 } from "@/lib/automation-rules"
+import { StrayBlanks } from "@/components/stray-blanks"
 import { TemplateActionFields } from "./template-action-fields"
+
+/** A rule that can't start its chatbot does nothing, and says so nowhere else. */
+function StartFlowProblem({ flowId, flows }: { flowId: string; flows: Flow[] }) {
+  const flow = flows.find((f) => f.id === flowId)
+  // None at all may also mean they aren't read yet.
+  if (!flowId || flows.length === 0 || flow?.isActive) return null
+  return (
+    <p className="text-xs text-warning">
+      {flow
+        ? "This chatbot is off, so nothing starts until you turn it on."
+        : "The chatbot picked before was deleted, or belongs to another number. Pick one, or nothing starts."}
+    </p>
+  )
+}
 
 /**
  * "Then do this" — an ordered list, run top to bottom.
@@ -87,7 +102,7 @@ export function RuleActionsEditor({
   }
 
   return (
-    <div className="space-y-3 rounded-md border p-3">
+    <div className="space-y-3">
       <div className="flex items-center justify-between">
         <Label>Then do this</Label>
         <span className="text-xs text-muted-foreground">
@@ -103,7 +118,7 @@ export function RuleActionsEditor({
               value={action.type}
               onValueChange={(v) => update(index, defaultAction(v as AutomationActionType))}
             >
-              <SelectTrigger className="flex-1">
+              <SelectTrigger className="min-w-0 flex-1" aria-label={`Action ${index + 1}`}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -120,7 +135,9 @@ export function RuleActionsEditor({
             <Button
               type="button"
               variant="ghost"
-              size="sm"
+              size="icon"
+              className="h-11 w-9 shrink-0 sm:h-9"
+              aria-label={`Move action ${index + 1} up`}
               disabled={index === 0}
               onClick={() => move(index, -1)}
             >
@@ -129,13 +146,22 @@ export function RuleActionsEditor({
             <Button
               type="button"
               variant="ghost"
-              size="sm"
+              size="icon"
+              className="h-11 w-9 shrink-0 sm:h-9"
+              aria-label={`Move action ${index + 1} down`}
               disabled={index === actions.length - 1}
               onClick={() => move(index, 1)}
             >
               <ArrowDown className="h-3.5 w-3.5" />
             </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={() => remove(index)}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-11 w-9 shrink-0 sm:h-9"
+              aria-label={`Remove action ${index + 1}`}
+              onClick={() => remove(index)}
+            >
               <X className="h-3.5 w-3.5" />
             </Button>
           </div>
@@ -148,6 +174,7 @@ export function RuleActionsEditor({
                 onChange={(e) => update(index, { ...action, text: e.target.value })}
                 placeholder="Thanks for reaching out! We're open 9am–8pm, Mon–Sat."
               />
+              <StrayBlanks text={action.text} />
               <p className="text-xs text-muted-foreground">
                 Use {"{{name}}"}, {"{{waId}}"} or {"{{attributes.city}}"} to personalise. Only works
                 inside the 24-hour window.
@@ -234,7 +261,7 @@ export function RuleActionsEditor({
                 update(index, { ...action, agentUserId: userId, agentName: agent?.name })
               }}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label="Teammate">
                 <SelectValue placeholder={agents.length ? "Pick a teammate" : "No teammates yet"} />
               </SelectTrigger>
               <SelectContent>
@@ -253,8 +280,8 @@ export function RuleActionsEditor({
                 value={action.flowId}
                 onValueChange={(flowId) => update(index, { ...action, flowId })}
               >
-                <SelectTrigger>
-                  <SelectValue placeholder={flows.length ? "Pick a flow" : "No flows built yet"} />
+                <SelectTrigger aria-label="Chatbot">
+                  <SelectValue placeholder={flows.length ? "Pick a chatbot" : "No chatbots built yet"} />
                 </SelectTrigger>
                 <SelectContent>
                   {flows.map((f) => (
@@ -264,9 +291,10 @@ export function RuleActionsEditor({
                   ))}
                 </SelectContent>
               </Select>
+              <StartFlowProblem flowId={action.flowId} flows={flows} />
               <p className="text-xs text-muted-foreground">
                 Use this when the rule needs to ask a question and branch on the answer. That lives
-                in the flow builder, not here.
+                in the chatbot builder, not here.
               </p>
             </>
           )}
@@ -364,6 +392,7 @@ export function RuleActionsEditor({
             </>
           )}
 
+          {action.type === "send_payment_link" && <StrayBlanks text={`${action.amount} ${action.description} ${action.message ?? ""}`} />}
           {rowIssue(index) && <p className="text-xs text-destructive">{rowIssue(index)}</p>}
         </div>
       ))}

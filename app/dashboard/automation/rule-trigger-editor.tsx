@@ -138,7 +138,7 @@ function StoreOrderFields({
           value={trigger.event}
           onValueChange={(v) => onChange({ ...trigger, event: v as StoreOrderEvent })}
         >
-          <SelectTrigger>
+          <SelectTrigger aria-label="Order event">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -232,8 +232,7 @@ export function RuleTriggerEditor({
         : ""
   )
 
-  // Re-seed when the dialog switches to a different rule; the parent remounts
-  // this on open, so this only fires for a trigger-type change.
+  // The form mounts anew for each rule, so this only fires for a trigger-type change.
   useEffect(() => {
     if (trigger.type === "keyword") setListText(trigger.keywords.join(", "))
     else if (trigger.type === "button") setListText(trigger.buttonIds.join(", "))
@@ -242,14 +241,14 @@ export function RuleTriggerEditor({
   }, [trigger.type])
 
   return (
-    <div className="space-y-3 rounded-md border p-3">
+    <div className="space-y-3">
       <div className="grid gap-2">
         <Label>When this happens</Label>
         <Select
           value={trigger.type}
           onValueChange={(v) => onChange(defaultTrigger(v as AutomationTriggerType))}
         >
-          <SelectTrigger>
+          <SelectTrigger aria-label="When this happens">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -273,7 +272,7 @@ export function RuleTriggerEditor({
                 onChange({ ...trigger, matchType: v as typeof trigger.matchType })
               }
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label="Match">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

@@ -30,6 +30,7 @@ import {
   MAX_DELAY_MINUTES,
 } from "@/lib/flow-validation"
 import { appendButton } from "@/lib/flow-graph"
+import { StrayBlanks } from "@/components/stray-blanks"
 import { NODE_TYPE_META } from "./flow-node-meta"
 
 const END_SENTINEL = "__end__"
@@ -61,7 +62,8 @@ export function FlowNodeEditor({
   issues: string[]
   tokens: string[]
   onPatch: (id: string, patch: Partial<FlowNode>) => void
-  onRename: (oldId: string, newId: string) => void
+  /** False when that name is taken, or none. */
+  onRename: (oldId: string, newId: string) => boolean
   onRemove: (id: string) => void
   onSetEntry: (id: string) => void
   /** Adds a node of `type` and returns its id, so "+ create node" can wire straight to it. */
@@ -76,10 +78,16 @@ export function FlowNodeEditor({
     value,
     onChange,
     excludeId,
+    label = "Then go to",
+    required = false,
   }: {
     value?: string
     onChange: (target: string | undefined) => void
     excludeId?: string
+    /** What leads there. */
+    label?: string
+    /** Can't be left open: the server refuses it. */
+    required?: boolean
   }) => (
     <Select
       value={value ?? END_SENTINEL}
@@ -91,11 +99,13 @@ export function FlowNodeEditor({
         }
       }}
     >
-      <SelectTrigger className="h-8 w-44">
+      <SelectTrigger className="h-8 w-44" aria-label={label}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value={END_SENTINEL}>(end flow)</SelectItem>
+        <SelectItem value={END_SENTINEL} disabled={required}>
+          {required ? "Pick a step" : "(end flow)"}
+        </SelectItem>
         {definition.nodes
           .filter((n) => n.id !== excludeId)
           .map((n) => (
@@ -152,7 +162,8 @@ export function FlowNodeEditor({
           </DropdownMenu>
         </div>
       </div>
-      <Textarea value={value} onChange={(e) => onChange(e.target.value)} rows={2} />
+      <Textarea aria-label={required ? "Text" : "Text (optional)"} value={value} onChange={(e) => onChange(e.target.value)} rows={2} />
+      <StrayBlanks text={value} known={tokens} />
     </div>
   )
 
@@ -165,8 +176,11 @@ export function FlowNodeEditor({
         <Input
           defaultValue={node.id}
           key={node.id}
-          onBlur={(e) => onRename(node.id, e.target.value)}
+          onBlur={(e) => {
+            if (!onRename(node.id, e.target.value)) e.target.value = node.id
+          }}
           className="h-8 w-44 font-mono md:text-xs"
+          aria-label="Step name"
           title="Node id, renaming updates everything that points here"
         />
         {isEntry ? (
@@ -182,6 +196,7 @@ export function FlowNodeEditor({
           variant="ghost"
           size="sm"
           className="ml-auto text-destructive hover:text-destructive"
+          aria-label="Delete this step"
           onClick={() => onRemove(node.id)}
         >
           <Trash2 className="h-3.5 w-3.5" />
@@ -208,6 +223,8 @@ export function FlowNodeEditor({
             <Input
               value={node.variable}
               onChange={(e) => patchNode({ variable: e.target.value })}
+              aria-label="Save reply as"
+              autoCapitalize="none"
               placeholder="lead_name"
               className="h-8 w-40 font-mono md:text-xs"
             />
@@ -248,7 +265,11 @@ export function FlowNodeEditor({
                 <span className="text-xs text-muted-foreground">If</span>
                 <Input
                   value={branch.variable}
+                  maxLength={64}
                   onChange={(e) => patchBranch({ variable: e.target.value })}
+                  onBlur={() => branch.variable !== branch.variable.trim() && patchBranch({ variable: branch.variable.trim() })}
+                  autoCapitalize="none"
+                  aria-label={`Branch ${bi + 1}: answer name`}
                   placeholder="answer name"
                   className="h-8 w-36 font-mono md:text-xs"
                 />
@@ -265,7 +286,7 @@ export function FlowNodeEditor({
                     })
                   }}
                 >
-                  <SelectTrigger className="h-8 w-40 text-xs">
+                  <SelectTrigger className="h-8 w-40 text-xs" aria-label="Compared how">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -280,18 +301,22 @@ export function FlowNodeEditor({
                   <Input
                     value={branch.value ?? ""}
                     onChange={(e) => patchBranch({ value: e.target.value })}
+                    aria-label={`Branch ${bi + 1}: value`}
                     placeholder="value or {{token}}"
                     className="h-8 w-40 md:text-xs"
                   />
                 )}
                 <span className="text-xs text-muted-foreground">goes to</span>
                 {renderTargetSelect({
+                  label: `Branch ${bi + 1} goes to`,
+                  required: true,
                   value: branch.next || undefined,
                   onChange: (next) => patchBranch({ next: next || "" }),
                 })}
                 <Button
                   variant="ghost"
                   size="sm"
+                  aria-label={`Remove branch ${bi + 1}`}
                   disabled={node.branches.length === 1}
                   onClick={() =>
                     patchNode({ branches: node.branches.filter((_, idx) => idx !== bi) })
@@ -299,6 +324,11 @@ export function FlowNodeEditor({
                 >
                   <Trash2 className="h-3 w-3" />
                 </Button>
+                {branch.variable.trim() && !tokens.includes(branch.variable.trim()) && (
+                  <p className="w-full break-words text-xs text-warning">
+                    No question here saves an answer as &quot;{branch.variable.trim()}&quot;. Capitals count too.
+                  </p>
+                )}
               </div>
             )
           })}
@@ -323,6 +353,7 @@ export function FlowNodeEditor({
             <div className="flex items-center gap-2">
               <Label className="text-xs">Anything else goes to</Label>
               {renderTargetSelect({
+                label: "Anything else goes to",
                 value: node.defaultNext,
                 onChange: (defaultNext) => patchNode({ defaultNext }),
               })}
@@ -338,6 +369,7 @@ export function FlowNodeEditor({
               <Label className="text-xs">Wait</Label>
               <Input
                 type="number"
+                aria-label="Minutes to wait"
                 min={1}
                 max={MAX_DELAY_MINUTES}
                 value={node.minutes}
@@ -352,6 +384,7 @@ export function FlowNodeEditor({
               <Label className="text-xs">Then go to</Label>
               {renderTargetSelect({
                 value: node.next || undefined,
+                required: true,
                 onChange: (next) => patchNode({ next: next || "" }),
               })}
             </div>
@@ -378,6 +411,7 @@ export function FlowNodeEditor({
                     ),
                   })
                 }
+                aria-label={`Button ${bi + 1}`}
                 placeholder={`Button ${bi + 1}`}
                 className="h-8 w-40"
               />
@@ -388,7 +422,9 @@ export function FlowNodeEditor({
               </span>
               <span className="text-xs text-muted-foreground">goes to</span>
               {renderTargetSelect({
-                value: button.next,
+                label: `Button ${bi + 1} goes to`,
+                required: true,
+                value: button.next || undefined,
                 onChange: (next) =>
                   patchNode({
                     buttons: node.buttons.map((b, idx) => (idx === bi ? { ...b, next } : b)),
@@ -397,6 +433,7 @@ export function FlowNodeEditor({
               <Button
                 variant="ghost"
                 size="sm"
+                aria-label={`Remove button ${bi + 1}`}
                 disabled={node.buttons.length === 1}
                 onClick={() => patchNode({ buttons: node.buttons.filter((_, idx) => idx !== bi) })}
               >
@@ -418,6 +455,7 @@ export function FlowNodeEditor({
             <div className="flex items-center gap-2">
               <Label className="text-xs">Non-button reply goes to</Label>
               {renderTargetSelect({
+                label: "Non-button reply goes to",
                 value: node.fallbackNext,
                 onChange: (fallbackNext) => patchNode({ fallbackNext }),
               })}

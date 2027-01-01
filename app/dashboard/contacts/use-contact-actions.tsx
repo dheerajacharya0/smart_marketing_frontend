@@ -85,6 +85,8 @@ export function useContactActions(accountId: string | null, { onDeleted }: { onD
     onDeleted?.(contact)
     // Where they are now: another customer may have been opened meanwhile.
     if (window.location.pathname === `/dashboard/contacts/${contact.id}`) router.push("/dashboard/contacts")
+    // Going back to them asks again, rather than showing them as they were.
+    void queryClient.invalidateQueries({ queryKey: queryKeys.contact(accountId, contact.id), refetchType: "none" })
     void queryClient.invalidateQueries({ queryKey: ["contacts", accountId] })
     void queryClient.invalidateQueries({ queryKey: queryKeys.contactTags(accountId) })
   }

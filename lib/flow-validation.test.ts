@@ -75,7 +75,7 @@ describe("condition nodes", () => {
         end("e"),
       ])
     )
-    expect(issues.some((i) => i.message.includes("needs somewhere to go"))).toBe(true)
+    expect(issues.some((i) => i.message.includes("needs a step to go to"))).toBe(true)
     expect(issues.some((i) => i.message.includes('unknown node "nope"'))).toBe(true)
   })
 })
@@ -170,4 +170,16 @@ describe("formatDelayMinutes", () => {
     expect(formatDelayMinutes(150)).toBe("2h 30m")
     expect(formatDelayMinutes(0)).toBe("-")
   })
+})
+
+it("asks for a step behind every button, which the server refuses to go without", () => {
+  const menu = (next?: string) => ({
+    entryNodeId: "menu",
+    nodes: [
+      { id: "menu", type: "buttons" as const, text: "Pick", buttons: [{ title: "Hours", next }], fallbackNext: "bye" },
+      { id: "bye", type: "end" as const },
+    ],
+  })
+  expect(validateFlow(menu()).map((i) => i.message)).toEqual([expect.stringContaining("Every button needs a step")])
+  expect(validateFlow(menu("bye"))).toEqual([])
 })

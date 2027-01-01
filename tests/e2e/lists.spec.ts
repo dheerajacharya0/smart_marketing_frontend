@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Route } from "@playwright/test"
 import { useSampleApi } from "./support/sample-api"
 
-/** Customers, Segments, Templates, Links and Calls: a list like the inbox's, with what is open beside it. */
+/** Every section made of a list like the inbox's, with what is open beside it. */
 
 const PHONE = { width: 390, height: 844 }
 const T = "/dashboard/whatsapp/a1/templates"
@@ -29,6 +29,10 @@ const sections: [path: string, list: string, row: string | RegExp, heading: stri
   [`${T}?wabaId=w1`, "Templates", "sample_offer", "sample_offer"],
   ["/dashboard/links", "Your links", "Opt-in link, START", "Opt-in link, START"],
   ["/dashboard/calls", "Calls", "Sample Kabir", "Sample Kabir"],
+  ["/dashboard/automation", "Your rules, in the order they are tried", "Sample opening hours", "Sample opening hours"],
+  ["/dashboard/flows", "Your chatbots", "Sample visit booking", "Sample visit booking"],
+  ["/dashboard/drips", "Your follow-ups", "Sample come back offer", "Sample come back offer"],
+  ["/dashboard/whatsapp-flows", "Your forms", "Sample feedback", "Sample feedback"],
 ]
 for (const [path, name, row, heading] of sections) {
   test(`${name}: a row opens beside the list`, async ({ page }) => {
@@ -56,6 +60,10 @@ for (const [path, more, rest, asked] of [
   ["/dashboard/contacts/k1", "More for this customer", /contacts$/, /contacts\/k1/],
   ["/dashboard/segments/sg1", "More for this segment", /segments$/, /segments\/sg1/],
   [`${T}/t1?wabaId=w1`, "More for this template", /templates\?wabaId=w1$/, /whatsapp\/templates/],
+  ["/dashboard/automation/r1", "More for this rule", /automation$/, /rules\/r1/],
+  ["/dashboard/flows/f1", "More for this chatbot", /flows$/, /flows\/f1/],
+  ["/dashboard/drips/d1", "More for this follow-up", /drips$/, /drips\/d1/],
+  ["/dashboard/whatsapp-flows/wf2", "More for this form", /whatsapp-flows$/, /whatsapp-flows\/wf2/],
 ] as const) {
   test(`deleting what is open at ${path} returns to a working list`, async ({ page }) => {
     await page.goto(path)
@@ -76,6 +84,10 @@ for (const [path, more, name, other, asked] of [
   ["/dashboard/contacts/k1", "More for this customer", "Customers", "Sample Zoya", /contacts\/k1/],
   ["/dashboard/segments/sg1", "More for this segment", "Your segments", null, /segments\/sg1/],
   [`${T}/t1?wabaId=w1`, "More for this template", "Templates", "sample_reminder", /whatsapp\/templates/],
+  ["/dashboard/automation/r1", "More for this rule", "Your rules, in the order they are tried", "Sample welcome", /rules\/r1/],
+  ["/dashboard/flows/f1", "More for this chatbot", "Your chatbots", "Sample visit booking", /flows\/f1/],
+  ["/dashboard/drips/d1", "More for this follow-up", "Your follow-ups", "Sample come back offer", /drips\/d1/],
+  ["/dashboard/whatsapp-flows/wf2", "More for this form", "Your forms", "Sample visit form", /whatsapp-flows\/wf2/],
 ] as const) {
   test(`a slow delete at ${path} leaves alone someone who moved on`, async ({ page }) => {
     let release = () => {}

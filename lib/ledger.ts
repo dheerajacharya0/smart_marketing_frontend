@@ -39,8 +39,7 @@ export function senderKind(type: CreditedSource): string {
 }
 
 /**
- * Where a sender lives in the dashboard. Automation rules have no page of
- * their own, and the inbox has no id: it is the chat page.
+ * Where a sender lives in the dashboard. The inbox has no id: it is the chat page.
  */
 export function senderHref(type: CreditedSource, id: string | null): string {
   switch (type) {
@@ -51,7 +50,7 @@ export function senderHref(type: CreditedSource, id: string | null): string {
     case "flow":
       return `/dashboard/flows/${id}`
     case "automation":
-      return "/dashboard/automation"
+      return id ? `/dashboard/automation/${id}` : "/dashboard/automation"
     case "manual":
       return "/dashboard/chat"
   }

@@ -64,7 +64,7 @@ describe("senderHref", () => {
     expect(senderHref("campaign", "c1")).toBe("/dashboard/campaigns/c1")
     expect(senderHref("drip", "d1")).toBe("/dashboard/drips/d1")
     expect(senderHref("flow", "f1")).toBe("/dashboard/flows/f1")
-    expect(senderHref("automation", "r1")).toBe("/dashboard/automation")
+    expect(senderHref("automation", "r1")).toBe("/dashboard/automation/r1")
     expect(senderHref("manual", null)).toBe("/dashboard/chat")
   })
 })

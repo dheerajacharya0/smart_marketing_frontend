@@ -31,16 +31,12 @@ vi.mock("@/services/api", async () => {
   }
   return { ApiError, getDrip: state.getDrip }
 })
-vi.mock("@/lib/errors", async () => {
-  const { ApiError } = await import("@/services/api")
-  return { getErrorStatus: (e: unknown) => (e instanceof ApiError ? (e as { status: number }).status : undefined) }
-})
 vi.mock("../../drip-builder", () => ({ DripBuilder: () => <p>builder</p> }))
-vi.mock("@/components/broadcast-loader", () => ({ BroadcastLoader: () => <p>loading</p> }))
 
 import { ApiError } from "@/services/api"
 import EditDripPage from "./page"
 
+const GONE = "This series isn't here any more."
 const NUMBER = { accountId: "acc-1", wabaId: "w1", phoneNumberId: "p1" }
 
 beforeEach(() => {
@@ -59,29 +55,29 @@ describe("EditDripPage", () => {
   it("says not found only on a 404", async () => {
     state.getDrip.mockRejectedValue(new (ApiError as unknown as new (m: string, s: number) => Error)("gone", 404))
     render(<EditDripPage />)
-    expect(await screen.findByText("Sequence not found.")).toBeTruthy()
+    expect(await screen.findByText(GONE)).toBeTruthy()
   })
 
   it("says it couldn't load on any other failure, with a retry", async () => {
     state.getDrip.mockRejectedValue(new Error("network down"))
     render(<EditDripPage />)
-    expect(await screen.findByText(/Couldn't load this sequence/)).toBeTruthy()
+    expect(await screen.findByText(/Couldn't load this series/)).toBeTruthy()
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy()
-    expect(screen.queryByText("Sequence not found.")).toBeNull()
+    expect(screen.queryByText(GONE)).toBeNull()
   })
 
   it("says the number couldn't load when the lookup failed", () => {
     state.number = { active: null, error: new Error("network down"), hasNoNumber: false, retry: () => Promise.resolve() }
     render(<EditDripPage />)
     expect(screen.getByText("Couldn't load your WhatsApp number.")).toBeTruthy()
-    expect(screen.queryByText("Sequence not found.")).toBeNull()
+    expect(screen.queryByText(GONE)).toBeNull()
     expect(state.getDrip).not.toHaveBeenCalled()
   })
 
-  it("shows a spinner, not 'not found', while the number is still loading", () => {
+  it("shows it loading, not 'not found', while the number is still loading", () => {
     state.number = { active: null, error: null, hasNoNumber: false, retry: () => Promise.resolve() }
     render(<EditDripPage />)
-    expect(screen.getByText("loading")).toBeTruthy()
-    expect(screen.queryByText("Sequence not found.")).toBeNull()
+    expect(screen.getByText(/^Loading the series/)).toBeTruthy()
+    expect(screen.queryByText(GONE)).toBeNull()
   })
 })

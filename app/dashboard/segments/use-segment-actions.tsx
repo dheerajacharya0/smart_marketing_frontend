@@ -25,6 +25,8 @@ export function useSegmentActions(accountId: string | null) {
       toast.success("Segment deleted")
       // Where they are now: another segment may have been opened meanwhile.
       if (window.location.pathname.startsWith(`/dashboard/segments/${segment.id}`)) router.push("/dashboard/segments")
+      // Going back to it asks again, rather than showing it as it was.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.segment(accountId ?? "", segment.id), refetchType: "none" })
       void queryClient.invalidateQueries({ queryKey: queryKeys.segments(accountId ?? "") })
     },
     onError: (err) => toast.error(getErrorMessage(err) || "Failed to delete segment"),

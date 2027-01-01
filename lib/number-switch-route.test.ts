@@ -15,9 +15,10 @@ describe("routeAfterNumberSwitch", () => {
     expect(routeAfterNumberSwitch("/dashboard/whatsapp-flows/flow-1")).toBe("/dashboard/whatsapp-flows")
   })
 
-  it("sends an open campaign, drip or chatbot flow back to its list", () => {
+  it("sends an open campaign, rule, drip or chatbot back to its list", () => {
     expect(routeAfterNumberSwitch("/dashboard/campaigns/c-1")).toBe("/dashboard/campaigns")
     expect(routeAfterNumberSwitch("/dashboard/calls/call-1")).toBe("/dashboard/calls")
+    expect(routeAfterNumberSwitch("/dashboard/automation/r-1")).toBe("/dashboard/automation")
     expect(routeAfterNumberSwitch("/dashboard/drips/d-1/edit")).toBe("/dashboard/drips")
     expect(routeAfterNumberSwitch("/dashboard/flows/f-1/sessions")).toBe("/dashboard/flows")
   })

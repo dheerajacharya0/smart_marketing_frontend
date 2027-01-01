@@ -4,6 +4,7 @@ import * as React from "react"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { X } from "lucide-react"
 
+import { useFocusReturn } from "@/hooks/use-focus-return"
 import { cn } from "@/lib/utils"
 
 const Dialog = DialogPrimitive.Root
@@ -67,7 +68,8 @@ const DialogContent = React.forwardRef<
      */
     mobileSheet?: boolean
   }
->(({ className, children, onPointerDownOutside, mobileSheet = true, ...props }, ref) => {
+>(({ className, children, onPointerDownOutside, mobileSheet = true, onOpenAutoFocus, onCloseAutoFocus, ...props }, ref) => {
+  const focusReturn = useFocusReturn({ onOpenAutoFocus, onCloseAutoFocus })
   const nestedLayerOpenAtDown = useNestedLayerOpenAtPointerDown()
   return (
     <DialogPortal>
@@ -106,6 +108,7 @@ const DialogContent = React.forwardRef<
           if (nestedLayerOpenAtDown.current) event.preventDefault()
         }}
         {...props}
+        {...focusReturn}
       >
         {/* The sheet's grab handle. Decorative: the sheet closes by the X, the
             overlay or Escape, same as the dialog it is on a wider screen. */}

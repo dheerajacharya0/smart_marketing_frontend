@@ -10,7 +10,7 @@ import { DetailHeader, DetailMissing, DetailPane, DetailSection, DetailSkeleton 
 import { Button } from "@/components/ui/button"
 import { useAccountId } from "@/hooks/use-account-id"
 import { callerLabel, callOutcome } from "@/lib/calls"
-import { getErrorStatus } from "@/lib/errors"
+import { isGone } from "@/lib/errors"
 import { cn } from "@/lib/utils"
 import { getCall, listCalls } from "@/services/api"
 import { CallLine } from "../call-line"
@@ -46,8 +46,8 @@ export default function CallInfoPage() {
   })
 
   if (!resolved || call.isLoading) return <DetailSkeleton label="Loading call…" />
-  if (!call.data) {
-    const failed = accountError || (call.error && getErrorStatus(call.error) !== 404)
+  if (!call.data || isGone(call.error)) {
+    const failed = accountError || (call.error && !isGone(call.error))
     return (
       <DetailMissing
         {...BACK}

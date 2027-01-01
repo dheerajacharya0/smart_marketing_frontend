@@ -1,4 +1,9 @@
-import type { DripEnrollment } from "@/services/api"
+import type { DripEnrollment, DripSequence } from "@/services/api"
+
+/** 'Gets the label "vip"': how someone joins. */
+export function joinsWhen(drip: Pick<DripSequence, "triggerType" | "triggerTag">): string {
+  return drip.triggerType === "tag" ? `Someone gets the label "${drip.triggerTag}"` : "You add people"
+}
 
 /** How many people wait for each message. A step index past the last message is left out. */
 export function waitingAtSteps(enrollments: readonly Pick<DripEnrollment, "currentStepIndex" | "status">[], steps: number): number[] {

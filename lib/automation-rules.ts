@@ -598,7 +598,7 @@ export function describeAction(
     case "assign_agent":
       return `Assign to ${names?.agents?.[action.agentUserId] ?? action.agentName ?? "a teammate"}`
     case "start_flow":
-      return `Start flow ${names?.flows?.[action.flowId] ?? action.flowId}`
+      return `Start chatbot ${names?.flows?.[action.flowId] ?? "that was deleted"}`
     case "call_webhook":
       return `Call ${action.url}`
     case "send_payment_link": {
@@ -608,6 +608,24 @@ export function describeAction(
           ? action.amount
           : new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(paise / 100)
       return `Payment link ${amount}: ${action.description}`
+    }
+  }
+}
+
+/** One "only if" of a rule: `city is Mumbai`. */
+export function describeRuleCondition(condition: AutomationCondition): string {
+  switch (condition.type) {
+    case "tag":
+      return `${condition.operator === "has" ? "They have" : "They don't have"} the label "${condition.value}"`
+    case "attribute": {
+      const is = { equals: "is", not_equals: "is not", contains: "contains", exists: "is set", not_exists: "is not set" }[condition.operator]
+      return [condition.key, is, attributeOperatorTakesValue(condition.operator) && condition.value].filter(Boolean).join(" ")
+    }
+    case "opted_in":
+      return condition.value ? "They are opted in" : "They are opted out"
+    case "text": {
+      const does = { contains: "contains", equals: "is exactly", not_contains: "doesn't contain" }[condition.operator]
+      return `Their message ${does} "${condition.value}"`
     }
   }
 }
@@ -653,6 +671,31 @@ export function shadowedBy<T extends ShadowCandidate>(rule: T, all: readonly T[]
       !other.conditions &&
       other.priority <= rule.priority
   )
+}
+
+/**
+ * The rule without spaces around what was typed: phone keyboards add one after a word, and then
+ * a label, a field name or a compared value matches nothing.
+ */
+export function tidyRule<T extends Pick<AutomationRuleDetails, "trigger" | "actions"> & { conditions?: AutomationConditions | null }>(
+  rule: T,
+): T {
+  return {
+    ...rule,
+    trigger: rule.trigger.type === "tag_added" ? { ...rule.trigger, tag: rule.trigger.tag.trim() } : rule.trigger,
+    conditions: rule.conditions && {
+      ...rule.conditions,
+      conditions: rule.conditions.conditions.map((c): AutomationCondition => {
+        if (c.type === "attribute") return { ...c, key: c.key.trim(), ...(c.value === undefined ? {} : { value: c.value.trim() }) }
+        return c.type === "opted_in" ? c : { ...c, value: c.value.trim() }
+      }),
+    },
+    actions: rule.actions.map((a): AutomationAction => {
+      if (a.type === "add_tag" || a.type === "remove_tag") return { ...a, tag: a.tag.trim() }
+      if (a.type === "set_attribute") return { ...a, key: a.key.trim(), value: a.value.trim() }
+      return a.type === "call_webhook" ? { ...a, url: a.url.trim() } : a
+    }),
+  }
 }
 
 /** `{ combinator, conditions: [] }` is invalid server-side — send null. */

@@ -2,60 +2,32 @@
 
 import { Suspense } from "react"
 import { useSearchParams } from "next/navigation"
+import { DetailSkeleton } from "@/components/detail-pane"
+import { openGate } from "@/components/number-gates"
 import { useActiveNumber } from "@/hooks/use-active-number"
-import { LoadFailed } from "@/components/load-failed"
 import { getFlowStarter } from "@/lib/flow-starters"
 import { FlowBuilder } from "../flow-builder"
-import { BroadcastLoader } from "@/components/broadcast-loader"
 
-function Spinner() {
-  return (
-    <div className="flex h-64 items-center justify-center">
-      <BroadcastLoader />
-    </div>
-  )
-}
-
-function NewFlowContent() {
-  const { active: context, error, hasNoNumber, retry } = useActiveNumber()
-  // `?starter=<id>` pre-fills from the starter library. An unknown id resolves
-  // to undefined and falls through to a blank builder rather than erroring.
+function NewFlow() {
+  const number = useActiveNumber()
+  // `?starter=<id>` begins from a ready-made one. An unknown id gives a blank builder.
   const starter = getFlowStarter(useSearchParams().get("starter"))
-
-  if (context) return <FlowBuilder context={context} starter={starter} />
-
-  // Before "no number": a failed lookup says nothing about whether one is
-  // connected, and the no-number copy sends people back through onboarding.
-  if (error) {
-    return (
-      <LoadFailed
-        className="py-12"
-        message="Couldn't load your WhatsApp number."
-        onRetry={() => void retry()}
-      />
-    )
-  }
-
-  if (hasNoNumber) {
-    return (
-      <p className="text-muted-foreground py-12 text-center">
-        No registered WhatsApp number yet. Finish the WhatsApp setup flow first.
-      </p>
-    )
-  }
-
-  return <Spinner />
+  const gate = openGate({
+    number,
+    thing: "chatbot",
+    back: "/dashboard/flows",
+    backLabel: "Back to chatbots",
+    title: "New chatbot",
+    alone: true,
+  })
+  return gate ?? (number.active && <FlowBuilder key={`${number.active.phoneNumberId}:${starter?.id}`} context={number.active} starter={starter} />)
 }
 
-/**
- * useSearchParams needs a Suspense boundary or the production build fails
- * during static generation — see the `/_document` worker-crash note in the
- * repo's build troubleshooting.
- */
+/** `useSearchParams` needs a Suspense boundary, or the production build fails. */
 export default function NewFlowPage() {
   return (
-    <Suspense fallback={<Spinner />}>
-      <NewFlowContent />
+    <Suspense fallback={<DetailSkeleton label="Loading the builder…" />}>
+      <NewFlow />
     </Suspense>
   )
 }

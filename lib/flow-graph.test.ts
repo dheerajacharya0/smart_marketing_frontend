@@ -191,3 +191,29 @@ describe("autoLayout", () => {
     expect(Object.keys(layout).sort()).toEqual(["menu", "orphan", "sales", "start"])
   })
 })
+
+describe("autoLayout with a way back", () => {
+  const say = (id: string, next?: string) => ({ id, type: "question" as const, text: id, variable: "v", next })
+
+  it("places a chat that goes round, with every step once", () => {
+    const layout = autoLayout({ entryNodeId: "a", nodes: [say("a", "b"), say("b", "c"), say("c", "a")] })
+    expect([layout.a.x, layout.b.x, layout.c.x]).toEqual([layout.a.x, layout.a.x + 340, layout.a.x + 680])
+    expect(Object.keys(autoLayout({ entryNodeId: "a", nodes: [say("a", "a")] }))).toEqual(["a"])
+  })
+
+  it("places steps nobody can reach that go round too", () => {
+    const layout = autoLayout({ entryNodeId: "a", nodes: [say("a"), say("x", "y"), say("y", "x")] })
+    expect(new Set(Object.values(layout).map((p) => `${p.x},${p.y}`)).size).toBe(3)
+  })
+
+  it("is quick when many ways meet again", () => {
+    const nodes = Array.from({ length: 60 }, (_, i) => ({
+      id: `n${i}`,
+      type: "buttons" as const,
+      text: "?",
+      buttons: [{ title: "a", next: `n${i + 1}` }, { title: "b", next: `n${i + 2}` }],
+    }))
+    const layout = autoLayout({ entryNodeId: "n0", nodes })
+    expect(layout.n59.x).toBe(layout.n0.x + 59 * 340)
+  })
+})

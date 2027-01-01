@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { TemplateInputsFields } from "@/components/whatsapp/template-inputs"
+import { templateKey, templateOfKey } from "@/lib/template-choice"
 import { getErrorMessage } from "@/lib/errors"
 import {
   EMPTY_TEMPLATE_INPUTS,
@@ -43,18 +44,18 @@ export function TemplateDialog({
   to: string
   onSent: () => void
 }) {
-  const [name, setName] = useState("")
+  const [key, setKey] = useState("")
   const [inputs, setInputs] = useState<TemplateInputValues>(EMPTY_TEMPLATE_INPUTS)
   const [media, setMedia] = useState<TemplateHeaderMedia | undefined>(undefined)
   const [sending, setSending] = useState(false)
 
-  const template = templates.find((t) => t.name === name)
+  const template = templateOfKey(templates, key)
   const spec = useMemo(() => templateSpec(template), [template])
   const problem = template ? (templateInputProblems(spec, inputs, media)[0] ?? null) : null
 
   const pick = (next: string) => {
-    setName(next)
-    setInputs(fitTemplateInputs(templateSpec(templates.find((t) => t.name === next)), {}))
+    setKey(next)
+    setInputs(fitTemplateInputs(templateSpec(templateOfKey(templates, next)), {}))
     setMedia(undefined)
   }
 
@@ -93,13 +94,13 @@ export function TemplateDialog({
           <DialogDescription>Approved by Meta, so it can be sent at any time.</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
-          <Select value={name} onValueChange={pick}>
+          <Select value={key} onValueChange={pick}>
             <SelectTrigger className="h-11" aria-label="Template">
               <SelectValue placeholder="Choose a template" />
             </SelectTrigger>
             <SelectContent>
               {templates.map((t) => (
-                <SelectItem key={`${t.name}-${t.language}`} value={t.name}>
+                <SelectItem key={templateKey(t)} value={templateKey(t)}>
                   {t.name} ({t.language})
                 </SelectItem>
               ))}
@@ -110,6 +111,7 @@ export function TemplateDialog({
               <TemplateMessagePreview template={template} values={previewValues(spec, inputs)} />
               {spec.header.kind === "media" && (
                 <TemplateHeaderMediaField
+                  key={key}
                   format={spec.header.format}
                   value={media}
                   onChange={setMedia}

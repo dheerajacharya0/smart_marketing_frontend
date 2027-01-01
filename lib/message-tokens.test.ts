@@ -1,7 +1,21 @@
 import { describe, expect, it } from "vitest"
-import { addFallback, attributesWithoutFallback, NAME_KEY, resolveTokens } from "./message-tokens"
+import { addFallback, attributesWithoutFallback, NAME_KEY, resolveTokens, strayBlanks } from "./message-tokens"
 
 const contact = { name: "Asha", waId: "919876543210", attributes: { "Order ID": "A-17", city: "Pune", blank: " " } }
+
+describe("strayBlanks", () => {
+  it("finds what nothing fills in", () => {
+    expect(strayBlanks("Hi {{Name}}, {{city}} {{city}}")).toEqual(["{{Name}}", "{{city}}"])
+  })
+
+  it("leaves the ones that work", () => {
+    expect(strayBlanks("{{name}} {{ waId }} {{attributes.Order ID|none}} {{order.total}} {{payment.amount|0}} {plain}")).toEqual([])
+  })
+
+  it("goes by the chatbot's own answers in a chatbot", () => {
+    expect(strayBlanks("{{name}} {{ size }} {{Size}} {{attributes.city}}", ["name", "waId", "size"])).toEqual(["{{Size}}", "{{attributes.city}}"])
+  })
+})
 
 describe("resolveTokens", () => {
   // Spreadsheet headers keep their spaces as attribute keys.
