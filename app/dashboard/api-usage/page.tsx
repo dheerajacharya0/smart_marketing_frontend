@@ -310,8 +310,8 @@ export default function ApiUsagePage() {
                 <EmptyState
                   plain
                   icon={Activity}
-                  title="No API calls yet"
-                  description="Once something calls the API with one of your keys, its requests, errors and response times show up here."
+                  title="No API calls in these dates"
+                  description="Once something calls the API with one of your keys, its requests, errors and response times show up here. Try a longer range for older ones."
                 />
               }
             />

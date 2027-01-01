@@ -67,7 +67,7 @@ export function TemplateSpendCard({ accountId, from, to }: { accountId: string; 
             </Button>
           </div>
         ) : wabas.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No templates sent yet.</p>
+          <p className="text-sm text-muted-foreground">No templates were sent in these dates.</p>
         ) : (
           wabas.map((w) => (
             <WabaTemplates key={w.wabaId} spend={w} label={wabas.length > 1 ? accountLabel(w.wabaId) : null} />

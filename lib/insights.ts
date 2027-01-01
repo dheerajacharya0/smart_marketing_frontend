@@ -100,8 +100,8 @@ export function dashboardInsight(input: DashboardInsightInput): Insight | null {
     return {
       id: "no-campaigns-yet",
       tone: "info",
-      message: `You have ${(contactCount ?? 0).toLocaleString()} contacts and haven't sent a broadcast yet.`,
-      action: { label: "Send your first broadcast", href: "/dashboard/campaigns?new=1" },
+      message: `You have ${(contactCount ?? 0).toLocaleString()} contacts, and no broadcast was made in these dates.`,
+      action: { label: "Send a broadcast", href: "/dashboard/campaigns?new=1" },
     }
   }
 

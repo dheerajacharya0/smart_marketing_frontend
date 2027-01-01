@@ -41,11 +41,13 @@ describe("dashboardInsight", () => {
     expect(insight?.message).toContain("400")
   })
 
-  it("nudges a first broadcast only once there are contacts to send to", () => {
+  it("nudges a broadcast only once there are contacts to send to", () => {
     const noCampaigns = { ...healthy, campaigns: { total: 0, byStatus: { paused: 0 } } }
 
     expect(dashboardInsight({ ...noCampaigns, contactCount: 3 })).toBeNull()
     expect(dashboardInsight({ ...noCampaigns, contactCount: 900 })?.id).toBe("no-campaigns-yet")
+    // The count covers the chosen dates only, so it can never say "never".
+    expect(dashboardInsight({ ...noCampaigns, contactCount: 900 })?.message).toContain("in these dates")
   })
 
   it("reports paused campaigns with agreeing verbs", () => {

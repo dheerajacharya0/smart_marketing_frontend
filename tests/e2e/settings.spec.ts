@@ -338,3 +338,19 @@ test("an agent sees the plan without the money they may not touch", async ({ pag
   await expect(page.getByRole("button", { name: /Subscribe|Switch to|Try again|^Save/ })).toHaveCount(0)
   await expect(page.getByText(/Couldn't load/)).toHaveCount(0)
 })
+
+test("an empty date range is never told as never", async ({ page }) => {
+  await useSampleApi(page)
+  const nothing = { totalRecipients: 0, sentCount: 0, deliveredCount: 0, readCount: 0, failedCount: 0, skippedCount: 0, repliedCount: 0, clickedCount: 0, optedOutCount: 0 }
+  const json = (body: unknown) => (r: Route) => r.fulfill({ json: body, headers: cors(r) })
+  await page.route(/localhost:3000\/analytics\/overview/, json({ campaigns: { total: 0, byStatus: { paused: 0 } }, recipients: nothing, rates: { deliveryRate: 0, readRate: 0, replyRate: 0, clickRate: 0, failureRate: 0 } }))
+  await page.route(/localhost:3000\/analytics\/messaging/, json({ range: {}, interval: "day", points: [] }))
+  await page.route(/localhost:3000\/contacts\?/, json({ items: [], total: 505, limit: 1, offset: 0 }))
+  await page.route(/localhost:3000\/ads\b/, json([]))
+  await page.goto("/dashboard/results")
+  await expect(page.getByText("You have 505 contacts, and no broadcast was made in these dates.")).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText("No messages in these dates")).toBeVisible()
+  await expect(page.locator("main").getByText(/\byet\b|first broadcast/i)).toHaveCount(0)
+  await page.goto("/dashboard/ads")
+  await expect(page.getByText("No chats from ads in these dates")).toBeVisible({ timeout: 20_000 })
+})
