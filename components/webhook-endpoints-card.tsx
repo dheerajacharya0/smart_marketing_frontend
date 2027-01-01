@@ -1,10 +1,11 @@
 "use client"
 
-import { Fragment, useState } from "react"
+import { useState } from "react"
 import { Loader2, Plus, Radio, RefreshCw } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { cn } from "@/lib/utils"
+import { DetailSection } from "@/components/detail-pane"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -281,160 +282,132 @@ export function WebhookEndpointsCard({ accountId }: { accountId: string | null |
 
   return (
     <>
-      <Card>
-        <CardHeader>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <CardTitle>Webhook endpoints</CardTitle>
-              <CardDescription>
-                We POST to your URL when a message is sent, delivered, read, fails or comes in,
-                and when a contact, payment or store order arrives, so your systems can react
-                without asking us repeatedly. Zaps you turn on in Zapier appear here too.
-              </CardDescription>
-            </div>
-            <Button onClick={() => setShowCreate(true)} disabled={!accountId}>
-              <Plus className="mr-2 h-4 w-4" /> New endpoint
-            </Button>
+      <DetailSection
+        title="Webhook endpoints"
+        description="We POST to your URL when a message is sent, delivered, read, fails or comes in, and when a contact, payment or store order arrives, so your systems can react without asking us repeatedly. Zaps you turn on in Zapier appear here too."
+        aside={
+          <Button onClick={() => setShowCreate(true)} disabled={!accountId}>
+            <Plus className="mr-2 h-4 w-4" /> New endpoint
+          </Button>
+        }
+      >
+        {isLoading || !accountId ? (
+          <div className="space-y-2">
+            {Array.from({ length: 2 }).map((_, i) => (
+              <Skeleton key={i} className="h-12 w-full rounded-md" />
+            ))}
           </div>
-        </CardHeader>
-        <CardContent>
-          {isLoading ? (
-            <div className="space-y-2">
-              {Array.from({ length: 2 }).map((_, i) => (
-                <Skeleton key={i} className="h-12 w-full rounded-md" />
-              ))}
-            </div>
-          ) : loadError ? (
-            <EmptyState
-              icon={Radio}
-              title="Couldn't load your webhook endpoints"
-              description={`${loadError}. Any endpoints you already have are still receiving events. Don't register a replacement until this list loads.`}
-              action={
-                <Button variant="outline" onClick={() => refetch()}>
-                  Try again
-                </Button>
-              }
-            />
-          ) : endpoints.length === 0 ? (
-            <EmptyState
-              icon={Radio}
-              title="No webhook endpoints yet"
-              description="Register a URL to be told when your messages are delivered, read or fail, when customers write in, or when payments and orders arrive."
-              hint="It has to be an https:// URL that answers 2xx. We retry a few times, then mark the delivery failed and keep the reason in its history."
-            />
-          ) : (
-            <div className="overflow-x-auto rounded-md border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>URL</TableHead>
-                    <TableHead>Events</TableHead>
-                    <TableHead>Health</TableHead>
-                    <TableHead>Active</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {endpoints.map((endpoint) => {
-                    const state = health(endpoint)
-                    const isExpanded = expandedId === endpoint.id
-                    return (
-                      <Fragment key={endpoint.id}>
-                        <TableRow className={endpoint.active ? undefined : "opacity-60"}>
-                          <TableCell className="font-medium">
-                            {endpoint.name}
-                            {endpoint.source === "zapier" && (
-                              <Badge
-                                variant="outline"
-                                className="ml-2 align-middle"
-                                title="Added by Zapier when a Zap was turned on. Turning the Zap off removes it; removing it here stops that Zap's trigger."
-                              >
-                                Zapier
-                              </Badge>
-                            )}
-                          </TableCell>
-                          <TableCell className="max-w-[18rem] truncate font-mono text-xs text-muted-foreground">
-                            {endpoint.url}
-                          </TableCell>
-                          <TableCell className="max-w-[16rem] text-xs text-muted-foreground">
-                            {describeWebhookEvents(endpoint.events ?? [])}
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant={state.tone}>{state.label}</Badge>
-                            {state.label === "Failing" && endpoint.lastError && (
-                              <p className="mt-1 max-w-[16rem] truncate text-xs text-muted-foreground">
-                                {endpoint.lastError}
-                              </p>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            <Switch
-                              checked={endpoint.active}
-                              disabled={busyId === endpoint.id}
-                              onCheckedChange={(checked) => handleToggleActive(endpoint, checked)}
-                              aria-label={endpoint.active ? "Pause endpoint" : "Resume endpoint"}
-                            />
-                          </TableCell>
-                          <TableCell className="whitespace-nowrap text-right">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => setExpandedId(isExpanded ? null : endpoint.id)}
-                            >
-                              {isExpanded ? "Hide history" : "History"}
-                            </Button>
-                            <AlertDialog>
-                              <AlertDialogTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  disabled={busyId === endpoint.id}
-                                  className="text-destructive hover:text-destructive"
-                                >
-                                  {busyId === endpoint.id ? (
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                  ) : (
-                                    "Remove"
-                                  )}
-                                </Button>
-                              </AlertDialogTrigger>
-                              <AlertDialogContent>
-                                <AlertDialogHeader>
-                                  <AlertDialogTitle>Remove “{endpoint.name}”?</AlertDialogTitle>
-                                  <AlertDialogDescription>
-                                    Events stop reaching this URL immediately and its signing secret
-                                    stops being valid. The delivery history is kept, so you can still
-                                    show what was sent. Registering the same URL again issues a new
-                                    secret. Pause it instead if you only want a break.
-                                  </AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                  <AlertDialogCancel>Keep it</AlertDialogCancel>
-                                  <AlertDialogAction onClick={() => handleDelete(endpoint)}>
-                                    Remove endpoint
-                                  </AlertDialogAction>
-                                </AlertDialogFooter>
-                              </AlertDialogContent>
-                            </AlertDialog>
-                          </TableCell>
-                        </TableRow>
-                        {isExpanded && accountId && (
-                          <TableRow>
-                            <TableCell colSpan={6} className="bg-muted/40 p-0">
-                              <DeliveriesPanel accountId={accountId} endpointId={endpoint.id} />
-                            </TableCell>
-                          </TableRow>
+        ) : loadError ? (
+          <EmptyState
+            plain
+            icon={Radio}
+            title="Couldn't load your webhook endpoints"
+            description={`${loadError}. Any endpoints you already have are still receiving events. Don't register a replacement until this list loads.`}
+            action={
+              <Button variant="outline" onClick={() => refetch()}>
+                Try again
+              </Button>
+            }
+          />
+        ) : endpoints.length === 0 ? (
+          <EmptyState
+            plain
+            icon={Radio}
+            title="No webhook endpoints yet"
+            description="Register a URL to be told when your messages are delivered, read or fail, when customers write in, or when payments and orders arrive."
+            hint="It has to be an https:// URL that answers 2xx. We retry a few times, then mark the delivery failed and keep the reason in its history."
+          />
+        ) : (
+          <ul aria-label="Webhook endpoints" className="divide-y divide-border-subtle">
+            {endpoints.map((endpoint) => {
+              const state = health(endpoint)
+              const isExpanded = expandedId === endpoint.id
+              return (
+                <li key={endpoint.id} className="py-4 first:pt-0 last:pb-0">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className={cn("min-w-0 flex-1", !endpoint.active && "text-foreground-secondary")}>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <p className="min-w-0 break-words">{endpoint.name}</p>
+                        {endpoint.source === "zapier" && (
+                          <Badge
+                            variant="outline"
+                            title="Added by Zapier when a Zap was turned on. Turning the Zap off removes it; removing it here stops that Zap's trigger."
+                          >
+                            Zapier
+                          </Badge>
                         )}
-                      </Fragment>
-                    )
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                        <Badge variant={state.tone}>{state.label}</Badge>
+                      </div>
+                      <p className="mt-0.5 break-all font-mono text-xs text-muted-foreground">{endpoint.url}</p>
+                      <p className="mt-1 text-sm text-foreground-secondary">
+                        {describeWebhookEvents(endpoint.events ?? [])}
+                      </p>
+                      {state.label === "Failing" && endpoint.lastError && (
+                        <p className="mt-1 break-words text-sm text-destructive">{endpoint.lastError}</p>
+                      )}
+                    </div>
+                    <Switch
+                      checked={endpoint.active}
+                      disabled={busyId === endpoint.id}
+                      onCheckedChange={(checked) => handleToggleActive(endpoint, checked)}
+                      aria-label={endpoint.active ? "Pause endpoint" : "Resume endpoint"}
+                    />
+                  </div>
+                  <div className="-ml-3 mt-1 flex flex-wrap">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-11 sm:h-9"
+                      aria-expanded={isExpanded}
+                      onClick={() => setExpandedId(isExpanded ? null : endpoint.id)}
+                    >
+                      {isExpanded ? "Hide history" : "History"}
+                    </Button>
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={busyId === endpoint.id}
+                          className="h-11 text-destructive hover:text-destructive sm:h-9"
+                        >
+                          {busyId === endpoint.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            "Remove"
+                          )}
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Remove “{endpoint.name}”?</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            Events stop reaching this URL immediately and its signing secret
+                            stops being valid. The delivery history is kept, so you can still
+                            show what was sent. Registering the same URL again issues a new
+                            secret. Pause it instead if you only want a break.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Keep it</AlertDialogCancel>
+                          <AlertDialogAction onClick={() => handleDelete(endpoint)}>
+                            Remove endpoint
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                  </div>
+                  {isExpanded && accountId && (
+                    <div className="mt-2 rounded-md bg-muted/40">
+                      <DeliveriesPanel accountId={accountId} endpointId={endpoint.id} />
+                    </div>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </DetailSection>
 
       <Dialog
         open={showCreate}
@@ -510,7 +483,7 @@ export function WebhookEndpointsCard({ accountId }: { accountId: string | null |
                 ))}
               </div>
             </div>
-            {createError && <p className="text-sm text-destructive">{createError}</p>}
+            {createError && <p role="alert" className="text-sm text-destructive">{createError}</p>}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowCreate(false)} disabled={isCreating}>

@@ -1,7 +1,7 @@
 "use client"
 
 import { swallow } from "@/lib/observability"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { getErrorMessage, getErrorStatus } from "@/lib/errors"
 import { toastActionError } from "@/lib/plan-limit-toast"
 import { FileUp, Loader2, Plus, Reply, Users } from "lucide-react"
@@ -65,6 +65,7 @@ import {
 } from "@/lib/campaign-prefill"
 import { findTemplate, templateKey, templateOfKey } from "@/lib/template-choice"
 import { CostEstimate, useCostEstimate } from "@/components/cost-estimate"
+import { LoadFailed } from "@/components/load-failed"
 import { NoApprovedTemplates } from "@/components/no-approved-templates"
 import { addFallback, attributesWithoutFallback, coverageLabel, resolveTokens } from "@/lib/message-tokens"
 import { toast } from "react-hot-toast"
@@ -156,6 +157,9 @@ export function NewCampaignDialog({
   // Every status, for the "in review / rejected" counts when none is approved.
   const [allTemplates, setAllTemplates] = useState<WhatsappTemplate[]>([])
   const [templatesLoading, setTemplatesLoading] = useState(false)
+  const [templatesFailed, setTemplatesFailed] = useState(false)
+  const [segmentsFailed, setSegmentsFailed] = useState(false)
+  const [tagsFailed, setTagsFailed] = useState(false)
   const [templateName, setTemplateName] = useState("")
   const [templateLanguage, setTemplateLanguage] = useState("")
   // Every value the template takes: header variable, body variables, the
@@ -335,27 +339,49 @@ export function NewCampaignDialog({
       })
       .catch(swallow("app/dashboard/campaigns/new-campaign-dialog.tsx"))
 
-  const loadTags = () =>
-    listContactTags(context.accountId)
-      .then((tags) => {
-        if (Array.isArray(tags)) setKnownTags(tags)
+  const reloadSegments = useCallback(() => {
+    listSegments(context.accountId)
+      .then((res) => {
+        setSegments(Array.isArray(res) ? res : [])
+        setSegmentsFailed(false)
       })
       .catch(swallow("app/dashboard/campaigns/new-campaign-dialog.tsx"))
+  }, [context.accountId])
 
-  // Load approved templates + a sample of contacts (for tokens, known tags,
-  // and the live preview) when the wizard opens.
-  useEffect(() => {
-    if (!open) return
+  const loadTemplates = () => {
     setTemplatesLoading(true)
+    setTemplatesFailed(false)
     listWhatsappTemplates(context.accountId, context.wabaId)
       .then((res) => {
         const all = Array.isArray(res) ? res : []
         setAllTemplates(all)
         setTemplates(all.filter((t) => t.status === "APPROVED"))
       })
-      .catch((err) => toast.error(getErrorMessage(err) || "Failed to load templates"))
+      .catch((err) => {
+        setTemplatesFailed(true)
+        toast.error(getErrorMessage(err) || "Failed to load templates")
+      })
       .finally(() => setTemplatesLoading(false))
+  }
 
+  const loadTags = () =>
+    listContactTags(context.accountId)
+      .then((tags) => {
+        if (Array.isArray(tags)) setKnownTags(tags)
+        setTagsFailed(false)
+      })
+      .catch((err) => {
+        setTagsFailed(true)
+        swallow("app/dashboard/campaigns/new-campaign-dialog.tsx")(err)
+      })
+
+  // Load approved templates + a sample of contacts (for tokens, known tags,
+  // and the live preview) when the wizard opens.
+  useEffect(() => {
+    if (!open) return
+    loadTemplates()
+
+    setSegmentsFailed(false)
     listSegments(context.accountId)
       .then((res) => {
         const loaded = Array.isArray(res) ? res : []
@@ -373,9 +399,10 @@ export function NewCampaignDialog({
           }
         }
       })
-      // A swallowed failure here is indistinguishable from an empty list —
-      // the picker just says "No segments yet".
-      .catch((err) => toast.error(getErrorMessage(err) || "Failed to load segments"))
+      .catch((err) => {
+        setSegmentsFailed(true)
+        toast.error(getErrorMessage(err) || "Failed to load segments")
+      })
     if (starter) setName(starter.name)
     if (initialSegmentId) {
       setAudienceMode("segment")
@@ -406,14 +433,9 @@ export function NewCampaignDialog({
   // user comes back to this one.
   useEffect(() => {
     if (!open) return
-    const onFocus = () => {
-      listSegments(context.accountId)
-        .then((res) => setSegments(Array.isArray(res) ? res : []))
-        .catch(swallow("app/dashboard/campaigns/new-campaign-dialog.tsx"))
-    }
-    window.addEventListener("focus", onFocus)
-    return () => window.removeEventListener("focus", onFocus)
-  }, [open, context.accountId])
+    window.addEventListener("focus", reloadSegments)
+    return () => window.removeEventListener("focus", reloadSegments)
+  }, [open, reloadSegments])
 
   // Resize parameter inputs when the template changes. Prefilled values are
   // applied here, once the template (and so its variable count) is known.
@@ -746,7 +768,9 @@ export function NewCampaignDialog({
                         ? "Loading templates..."
                         : templates.length
                           ? "Select an approved template"
-                          : "No approved templates yet"
+                          : templatesFailed
+                            ? "Templates not loaded"
+                            : "No approved templates yet"
                     }
                   />
                 </SelectTrigger>
@@ -758,7 +782,9 @@ export function NewCampaignDialog({
                   ))}
                 </SelectContent>
               </Select>
-              {!templatesLoading && templates.length === 0 ? (
+              {templatesFailed ? (
+                <LoadFailed message="Couldn't load your templates." onRetry={loadTemplates} />
+              ) : !templatesLoading && templates.length === 0 ? (
                 <NoApprovedTemplates templates={allTemplates} returnTo="/dashboard/campaigns?new=1" />
               ) : templateMissing ? (
                 <p className="text-xs text-destructive">
@@ -795,6 +821,7 @@ export function NewCampaignDialog({
                 // A campaign resolves tokens once, at creation, against each
                 // recipient — so a per-contact header URL genuinely works here.
                 allowTokens
+                clearWhenGone
               />
             )}
 
@@ -914,6 +941,7 @@ export function NewCampaignDialog({
                       value={tagAudience}
                       onChange={setTagAudience}
                       knownTags={knownTags}
+                      onRetry={tagsFailed ? () => void loadTags() : undefined}
                       breakdown={breakdown}
                       breakdownTotal={breakdownTotal}
                       breakdownLoading={breakdownLoading}
@@ -946,6 +974,13 @@ export function NewCampaignDialog({
                         ))}
                       </SelectContent>
                     </Select>
+                  ) : segmentsFailed ? (
+                    <div className="flex h-9 items-center justify-between gap-2 text-sm text-muted-foreground">
+                      <span>Couldn&apos;t load your segments</span>
+                      <Button type="button" variant="link" size="sm" className="h-9 px-0" onClick={reloadSegments}>
+                        Try again
+                      </Button>
+                    </div>
                   ) : (
                     // New tab so the wizard's progress survives; the focus
                     // listener above refetches segments on return.
@@ -1085,6 +1120,7 @@ export function NewCampaignDialog({
                 its progress; the focus listener above reloads segments. */}
             {starter &&
               starterSegmentName(starter) &&
+              !segmentsFailed &&
               !segments.some((s) => s.name === starterSegmentName(starter)) && (
                 <p className="text-xs text-muted-foreground">
                   This goal usually sends to{" "}
@@ -1375,7 +1411,7 @@ export function NewCampaignDialog({
               </dl>
             </div>
 
-            {createError && <p className="text-sm text-destructive">{createError}</p>}
+            {createError && <p role="alert" className="text-sm text-destructive">{createError}</p>}
           </div>
         )}
 

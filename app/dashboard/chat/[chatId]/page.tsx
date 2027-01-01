@@ -175,6 +175,7 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
   // sent, so the picker uses `approvedTemplates`.
   const [templates, setTemplates] = useState<WhatsappTemplate[]>([])
   const [templatesLoaded, setTemplatesLoaded] = useState(false)
+  const [templatesFailed, setTemplatesFailed] = useState(false)
   const approvedTemplates = useMemo(() => templates.filter((t) => t.status === "APPROVED"), [templates])
   const [templateOpen, setTemplateOpen] = useState(false)
 
@@ -367,15 +368,20 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
     refetch()
   }
 
-  useEffect(() => {
+  const loadTemplates = useCallback(() => {
     if (!context) return
+    setTemplatesFailed(false)
     listWhatsappTemplates(context.accountId, context.wabaId)
       .then((response) => {
         setTemplates(Array.isArray(response) ? response : [])
         setTemplatesLoaded(true)
       })
-      .catch((err) => console.error("Failed to load templates:", err))
+      .catch((err) => {
+        console.error("Failed to load templates:", err)
+        setTemplatesFailed(true)
+      })
   }, [context])
+  useEffect(loadTemplates, [loadTemplates])
 
   // Outbound template events only carry the template name + raw parameters,
   // not the resolved text — look up the fetched template definition and
@@ -929,7 +935,9 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
             The <Explain term="service-window">24-hour reply time</Explain> is over, so WhatsApp only takes an approved
             template.
           </p>
-          {templatesLoaded && approvedTemplates.length === 0 ? (
+          {templatesFailed ? (
+            <LoadFailed className="py-2" message="Couldn't load your templates." onRetry={loadTemplates} />
+          ) : templatesLoaded && approvedTemplates.length === 0 ? (
             <NoApprovedTemplates templates={templates} returnTo={`/dashboard/chat/${chatId}`} />
           ) : (
             <Button className="h-12 w-full" disabled={!templatesLoaded} onClick={() => setTemplateOpen(true)}>

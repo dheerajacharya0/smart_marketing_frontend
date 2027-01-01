@@ -1,5 +1,5 @@
-import { FormSkeleton } from "@/components/ui/page-skeleton"
+import { PageSkeleton } from "@/components/ui/page-skeleton"
 
 export default function Loading() {
-  return <FormSkeleton />
+  return <PageSkeleton stats={false} rows={4} />
 }

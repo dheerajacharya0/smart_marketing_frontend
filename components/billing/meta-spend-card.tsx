@@ -4,7 +4,7 @@ import { useMemo, useState } from "react"
 import Link from "next/link"
 import { AlertTriangle, ChevronDown, ExternalLink, TrendingDown, TrendingUp } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { DetailSection } from "@/components/detail-pane"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useMetaSpend } from "@/hooks/use-queries"
@@ -70,15 +70,17 @@ export function MetaSpendCard({ accountId, from, to }: { accountId: string; from
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Meta charges</CardTitle>
-        <CardDescription>
+    <DetailSection
+      wide
+      title="Meta charges"
+      description={
+        <>
           What Meta billed for messages in this range, from Meta&apos;s own figures. Converszio adds
           nothing on top.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
+        </>
+      }
+    >
+      <div className="space-y-6">
         {isLoading ? (
           <div className="space-y-3">
             <Skeleton className="h-8 w-32" />
@@ -169,8 +171,8 @@ export function MetaSpendCard({ accountId, from, to }: { accountId: string; from
             </a>
           </p>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </DetailSection>
   )
 }
 

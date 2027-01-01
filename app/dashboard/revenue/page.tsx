@@ -8,7 +8,7 @@ import { toast } from "react-hot-toast"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/empty-state"
 import { LoadFailed } from "@/components/load-failed"
-import { BandFigures } from "@/components/open-list"
+import { DetailSection } from "@/components/detail-pane"
 import { StreamPicture } from "@/components/stream-picture"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -18,7 +18,7 @@ import { RecordSaleDialog } from "@/components/revenue/record-sale-dialog"
 import { LedgerChart } from "@/components/revenue/ledger-chart"
 import { CustomerLines, SenderLines, SourceLines } from "@/components/revenue/ledger-breakdown"
 import { ReportedSales } from "@/components/revenue/reported-sales"
-import { PageHeader } from "@/components/page-header"
+import { Figures, SheetPage } from "@/components/sheet-page"
 import { Explain } from "@/components/explain"
 import { describeRevenueSplit } from "@/lib/metric-reads"
 import { describeChange, explainNoAttribution, formatReturn } from "@/lib/ledger"
@@ -58,7 +58,7 @@ function viewerTimeZone(): string {
  * and the empty states say that rather than looking broken.
  */
 export default function RevenuePage() {
-  const { accountId, resolved } = useAccountId()
+  const { accountId, resolved, error: accountError, retry: retryAccount } = useAccountId()
   const queryClient = useQueryClient()
   const [range, setRange] = useState<AnalyticsRange>(DEFAULT_RANGE)
   const [tab, setTab] = useState<Tab>("sources")
@@ -109,23 +109,23 @@ export default function RevenuePage() {
 
   const noCredit = cur
     ? explainNoAttribution({
-        orders: cur.orders,
-        attributedOrders: cur.attributedOrders,
-        messages: cur.messages,
-        windowDays,
-      })
+      orders: cur.orders,
+      attributedOrders: cur.attributedOrders,
+      messages: cur.messages,
+      windowDays,
+    })
     : null
   const splitRead =
     cur && cur.attributedOrders > 0
       ? describeRevenueSplit(
-          {
-            conversions: cur.orders,
-            attributedConversions: cur.attributedOrders,
-            revenue: cur.revenue.units,
-            attributedRevenue: cur.attributedRevenue.units,
-          },
-          windowDays
-        )
+        {
+          conversions: cur.orders,
+          attributedConversions: cur.attributedOrders,
+          revenue: cur.revenue.units,
+          attributedRevenue: cur.attributedRevenue.units,
+        },
+        windowDays
+      )
       : null
 
   const refreshAfterSale = () => {
@@ -135,22 +135,22 @@ export default function RevenuePage() {
   }
 
   return (
-    <div className="space-y-10">
-      <PageHeader
+    <>
+      <SheetPage
         title="Revenue"
-        description="What WhatsApp cost you, and what it brought back."
+        line="What WhatsApp cost you, and what it brought back."
         actions={
           <>
             <DateRangePicker range={range} onChange={setRange} />
-            <Button className="h-11" onClick={() => setShowRecordSale(true)} disabled={!accountId}>
+            <Button className="h-11 sm:h-9" onClick={() => setShowRecordSale(true)} disabled={!accountId}>
               <Plus /> Record a sale
             </Button>
           </>
         }
       >
         {cur && prev && (
-          <>
-            <BandFigures
+          <DetailSection wide>
+            <Figures
               figures={[
                 {
                   value: formatMoney(cur.attributedRevenue.units, currency),
@@ -176,7 +176,7 @@ export default function RevenuePage() {
                     { label: "All sales", value: cur.revenue.units, share: 100 },
                     { label: "From WhatsApp", value: cur.attributedRevenue.units, share: (cur.attributedRevenue.units / cur.revenue.units) * 100 },
                   ]}
-                  className="mt-5 h-20 sm:h-28"
+                  className="stream mt-5 h-20 sm:h-24"
                 />
                 <dl className="mt-2 grid grid-cols-2 gap-4">
                   {[
@@ -184,169 +184,184 @@ export default function RevenuePage() {
                     ["From WhatsApp", cur.attributedRevenue.units],
                   ].map(([label, units]) => (
                     <div key={label}>
-                      <dt className="stage-muted text-sm">{label}</dt>
+                      <dt className="text-foreground-secondary text-sm">{label}</dt>
                       <dd className="font-semibold tabular-nums">{formatMoney(Number(units), currency)}</dd>
                     </div>
                   ))}
                 </dl>
               </>
             )}
-          </>
-        )}
-      </PageHeader>
-
-      {resolved && !accountId ? (
-        <EmptyState
-          plain
-          icon={IndianRupee}
-          title="No connected account yet"
-          description="Link a WhatsApp Business account and what it earns shows up here."
-        />
-      ) : (
-        <>
-          {summary.error && !cur ? (
-            <LoadFailed message={getErrorMessage(summary.error, "Couldn't load these totals.")} onRetry={() => void summary.refetch()} />
-          ) : null}
-          {cur && (
-            <p className="max-w-[80ch] text-foreground-secondary">
+            <p className="mt-4 max-w-[80ch] text-sm text-foreground-secondary">
               {[
                 splitRead ?? noCredit,
                 cur.orders > cur.attributedOrders &&
-                  `${formatMoney(cur.unattributedRevenue.units, currency)} came from ${(cur.orders - cur.attributedOrders).toLocaleString()} sale${cur.orders - cur.attributedOrders === 1 ? "" : "s"} no message can take credit for.`,
+                `${formatMoney(cur.unattributedRevenue.units, currency)} came from ${(cur.orders - cur.attributedOrders).toLocaleString()} sale${cur.orders - cur.attributedOrders === 1 ? "" : "s"} no message can take credit for.`,
               ]
                 .filter(Boolean)
                 .join(" ")}
             </p>
-          )}
+          </DetailSection>
+        )}
 
-          <section aria-labelledby="daily-title">
-            <h2 id="daily-title" className="text-xl">
-              Day by day
-            </h2>
-            <p className="mb-4 mt-1 text-sm text-foreground-secondary">
-              Spend lands on the day a message is charged. Revenue lands on the day of the sale.
-            </p>
-            {series.data ? (
-              <LedgerChart data={series.data} currency={currency} />
-            ) : series.error ? (
-              <LoadFailed message={getErrorMessage(series.error, "Couldn't load the daily figures.")} onRetry={() => void series.refetch()} />
-            ) : (
-              <Skeleton className="h-72 w-full rounded-xl" />
-            )}
-          </section>
+        {resolved && !accountId && accountError ? (
+          <DetailSection wide>
+            <LoadFailed message="Couldn't load your account. Sales are still being recorded." onRetry={() => void retryAccount()} />
+          </DetailSection>
+        ) : resolved && !accountId ? (
+          <DetailSection wide>
+            <EmptyState
+              plain
+              icon={IndianRupee}
+              title="No connected account yet"
+              description="Link a WhatsApp Business account and what it earns shows up here."
+            />
+          </DetailSection>
+        ) : (
+          <>
+            {summary.error && !cur ? (
+              <DetailSection wide>
+                <LoadFailed message={getErrorMessage(summary.error, "Couldn't load these totals.")} onRetry={() => void summary.refetch()} />
+              </DetailSection>
+            ) : null}
+            <DetailSection
+              wide
+              title="Day by day"
+              description="Spend lands on the day a message is charged. Revenue lands on the day of the sale."
+            >
+              {series.data ? (
+                <LedgerChart data={series.data} currency={currency} />
+              ) : series.error ? (
+                <LoadFailed message={getErrorMessage(series.error, "Couldn't load the daily figures.")} onRetry={() => void series.refetch()} />
+              ) : (
+                <Skeleton className="h-72 w-full rounded-xl" />
+              )}
+            </DetailSection>
 
-          <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
-            <TabsList>
-              <TabsTrigger value="sources">By source</TabsTrigger>
-              <TabsTrigger value="senders">By sender</TabsTrigger>
-              <TabsTrigger value="customers">Customers</TabsTrigger>
-              <TabsTrigger value="sales">All sales</TabsTrigger>
-            </TabsList>
-            <TabsContent value="sources" className="mt-4">
-              <SourceLines rows={sources.data?.rows} isLoading={sources.isLoading} currency={currency} />
-            </TabsContent>
-            <TabsContent value="senders" className="mt-4">
-              <SenderLines rows={senders.data?.rows} isLoading={senders.isLoading} currency={currency} />
-            </TabsContent>
-            <TabsContent value="customers" className="mt-4">
-              <CustomerLines rows={customers.data?.rows} isLoading={customers.isLoading} currency={currency} />
-            </TabsContent>
-            <TabsContent value="sales" className="mt-4">
-              {accountId && <ReportedSales accountId={accountId} />}
-            </TabsContent>
-          </Tabs>
+            <DetailSection wide>
+              <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
+                <TabsList>
+                  <TabsTrigger value="sources">By source</TabsTrigger>
+                  <TabsTrigger value="senders">By sender</TabsTrigger>
+                  <TabsTrigger value="customers">Customers</TabsTrigger>
+                  <TabsTrigger value="sales">All sales</TabsTrigger>
+                </TabsList>
+                <TabsContent value="sources" className="mt-4">
+                  {sources.error && !sources.data ? (
+                    <LoadFailed message={getErrorMessage(sources.error, "Couldn't load this breakdown.")} onRetry={() => void sources.refetch()} />
+                  ) : (
+                    <SourceLines rows={sources.data?.rows} isLoading={!sources.data} currency={currency} />
+                  )}
+                </TabsContent>
+                <TabsContent value="senders" className="mt-4">
+                  {senders.error && !senders.data ? (
+                    <LoadFailed message={getErrorMessage(senders.error, "Couldn't load this breakdown.")} onRetry={() => void senders.refetch()} />
+                  ) : (
+                    <SenderLines rows={senders.data?.rows} isLoading={!senders.data} currency={currency} />
+                  )}
+                </TabsContent>
+                <TabsContent value="customers" className="mt-4">
+                  {customers.error && !customers.data ? (
+                    <LoadFailed message={getErrorMessage(customers.error, "Couldn't load this breakdown.")} onRetry={() => void customers.refetch()} />
+                  ) : (
+                    <CustomerLines rows={customers.data?.rows} isLoading={!customers.data} currency={currency} />
+                  )}
+                </TabsContent>
+                <TabsContent value="sales" className="mt-4">
+                  {accountId && <ReportedSales accountId={accountId} />}
+                </TabsContent>
+              </Tabs>
+            </DetailSection>
 
-          <section aria-labelledby="how-title" className="border-t border-border-subtle pt-8">
-            <h2 id="how-title" className="text-xl">
-              How sales get here
-            </h2>
-            <p className="mb-4 mt-1 text-sm text-foreground-secondary">
-              We can&apos;t see your orders. This page fills up only when your systems tell us about them.
-            </p>
-            <div className="max-w-[75ch] space-y-4 text-sm">
-              <p>
-                On Shopify?{" "}
-                <Link href="/dashboard/integrations" className="underline underline-offset-4">
-                  Connect your store
-                </Link>{" "}
-                and every order arrives here on its own, refunds and cancellations included.
-              </p>
-              <p>
-                Otherwise, post each completed order to <code className="rounded bg-muted px-1">/conversions</code>{" "}
-                with the customer&apos;s WhatsApp number and the order total. It accepts an{" "}
-                <Explain term="api-key">API key</Explain>, so your store can call it directly, see{" "}
-                <Link href="/dashboard/settings" className="underline underline-offset-4">
-                  settings
-                </Link>{" "}
-                to create one.
-              </p>
-              <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
-                <li>
-                  Send your own order id as <code className="rounded bg-muted px-1">externalId</code>.
-                  Repeating it returns the sale already recorded instead of adding a second one, so a
-                  retried webhook can&apos;t double your revenue.
-                </li>
-                <li>
-                  The order total goes in whole currency units (499.50, not paise), in the currency your
-                  account bills in. Another currency is refused rather than converted.
-                </li>
-                <li>
-                  <Explain term="attribution">Attribution</Explain> is last touch: the last campaign,
-                  drip, flow, automation{creditInbox ? " or inbox reply" : ""} to message that number
-                  before the sale: the click if there was one, otherwise the send. Pass a{" "}
-                  <code className="rounded bg-muted px-1">campaignId</code> yourself when you already
-                  know it, like a coupon code unique to one campaign.
-                </li>
-              </ul>
+            <DetailSection
+              wide
+              title="How sales get here"
+              description={<>We can&apos;t see your orders. This page fills up only when your systems tell us about them.</>}
+            >
+              <div className="max-w-[75ch] space-y-4 text-sm">
+                <p>
+                  On Shopify?{" "}
+                  <Link href="/dashboard/integrations" className="underline underline-offset-4">
+                    Connect your store
+                  </Link>{" "}
+                  and every order arrives here on its own, refunds and cancellations included.
+                </p>
+                <p>
+                  Otherwise, post each completed order to <code className="rounded bg-muted px-1">/conversions</code>{" "}
+                  with the customer&apos;s WhatsApp number and the order total. It accepts an{" "}
+                  <Explain term="api-key">API key</Explain>, so your store can call it directly, see{" "}
+                  <Link href="/dashboard/api-usage" className="underline underline-offset-4">
+                    API
+                  </Link>{" "}
+                  to create one.
+                </p>
+                <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+                  <li>
+                    Send your own order id as <code className="rounded bg-muted px-1">externalId</code>.
+                    Repeating it returns the sale already recorded instead of adding a second one, so a
+                    retried webhook can&apos;t double your revenue.
+                  </li>
+                  <li>
+                    The order total goes in whole currency units (499.50, not paise), in the currency your
+                    account bills in. Another currency is refused rather than converted.
+                  </li>
+                  <li>
+                    <Explain term="attribution">Attribution</Explain> is last touch: the last campaign,
+                    drip, flow, automation{creditInbox ? " or inbox reply" : ""} to message that number
+                    before the sale: the click if there was one, otherwise the send. Pass a{" "}
+                    <code className="rounded bg-muted px-1">campaignId</code> yourself when you already
+                    know it, like a coupon code unique to one campaign.
+                  </li>
+                </ul>
 
-              <div className="flex flex-wrap items-center gap-3 border-t pt-4">
-                <label htmlFor="attribution-window" className="font-medium">
-                  Credit a sale to a message sent up to
-                </label>
-                <Select
-                  value={String(windowDays)}
-                  onValueChange={(v) => windowMutation.mutate(Number(v))}
-                  disabled={!settings.data || windowMutation.isPending}
-                >
-                  <SelectTrigger id="attribution-window" className="h-9 w-32">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(settings.data?.windowChoices ?? [1, 7, 14, 30]).map((d) => (
-                      <SelectItem key={d} value={String(d)}>
-                        {d} day{d === 1 ? "" : "s"}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <span className="text-muted-foreground">
-                  before it. Applies to sales recorded from now on; past sales keep the window they were
-                  credited under.
-                </span>
-              </div>
-
-              <div className="flex items-start gap-3">
-                <Switch
-                  id="credit-inbox"
-                  checked={creditInbox}
-                  onCheckedChange={(on) => inboxMutation.mutate(on)}
-                  disabled={!settings.data || inboxMutation.isPending}
-                />
-                <div className="space-y-0.5">
-                  <label htmlFor="credit-inbox" className="font-medium">
-                    Credit sales to inbox replies
+                <div className="flex flex-wrap items-center gap-3 border-t pt-4">
+                  <label htmlFor="attribution-window" className="font-medium">
+                    Credit a sale to a message sent up to
                   </label>
-                  <p className="text-muted-foreground">
-                    When your team&apos;s reply is the last message before a sale, the inbox takes the
-                    credit. Turn off to credit only campaigns, drips, flows and automations. Applies to
-                    sales recorded from now on.
-                  </p>
+                  <Select
+                    value={String(windowDays)}
+                    onValueChange={(v) => windowMutation.mutate(Number(v))}
+                    disabled={!settings.data || windowMutation.isPending}
+                  >
+                    <SelectTrigger id="attribution-window" className="h-9 w-32">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(settings.data?.windowChoices ?? [1, 7, 14, 30]).map((d) => (
+                        <SelectItem key={d} value={String(d)}>
+                          {d} day{d === 1 ? "" : "s"}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <span className="text-muted-foreground">
+                    before it. Applies to sales recorded from now on; past sales keep the window they were
+                    credited under.
+                  </span>
+                </div>
+
+                <div className="flex items-start gap-3">
+                  <Switch
+                    id="credit-inbox"
+                    checked={creditInbox}
+                    onCheckedChange={(on) => inboxMutation.mutate(on)}
+                    disabled={!settings.data || inboxMutation.isPending}
+                  />
+                  <div className="space-y-0.5">
+                    <label htmlFor="credit-inbox" className="font-medium">
+                      Credit sales to inbox replies
+                    </label>
+                    <p className="text-muted-foreground">
+                      When your team&apos;s reply is the last message before a sale, the inbox takes the
+                      credit. Turn off to credit only campaigns, drips, flows and automations. Applies to
+                      sales recorded from now on.
+                    </p>
+                  </div>
                 </div>
               </div>
-            </div>
-          </section>
-        </>
-      )}
+            </DetailSection>
+          </>
+        )}
+      </SheetPage>
 
       {accountId && (
         <RecordSaleDialog
@@ -357,6 +372,6 @@ export default function RevenuePage() {
           onRecorded={refreshAfterSale}
         />
       )}
-    </div>
+    </>
   )
 }

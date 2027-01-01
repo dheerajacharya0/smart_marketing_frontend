@@ -4,7 +4,7 @@ import { useState } from "react"
 import Link from "next/link"
 import { Check, ChevronRight, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { DetailSection } from "@/components/detail-pane"
 import { Progress } from "@/components/ui/progress"
 import { ConnectWhatsAppButton } from "@/components/connect-whatsapp-button"
 import { useSetupChecklist, type SetupStep } from "@/hooks/use-setup-checklist"
@@ -156,29 +156,29 @@ export function SetupChecklist({ accountId }: { accountId: string | null | undef
   const nextIndex = steps.findIndex((step) => !step.done)
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
+    <DetailSection wide>
+      <div className="mb-3 flex items-start justify-between gap-4">
         <div className="sm:hidden">
           <ProgressRing completed={completed} total={total} />
         </div>
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <CardTitle>Finish setting up</CardTitle>
-          <CardDescription>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-base font-medium leading-snug">Finish setting up</h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">
             {completed} of {total} done. These get you to your first message.
-          </CardDescription>
+          </p>
         </div>
         <Button
           variant="ghost"
           size="icon"
           onClick={dismiss}
           aria-label="Dismiss setup checklist"
-          className="h-8 w-8 shrink-0 text-muted-foreground"
+          className="-mr-2 -mt-2 h-11 w-11 shrink-0 text-muted-foreground"
         >
           <X className="h-4 w-4" />
         </Button>
-      </CardHeader>
+      </div>
 
-      <CardContent className="space-y-4 max-sm:space-y-0">
+      <div className="space-y-4 max-sm:space-y-0">
         <Progress
           className="max-sm:hidden"
           value={total > 0 ? (completed / total) * 100 : 0}
@@ -204,7 +204,7 @@ export function SetupChecklist({ accountId }: { accountId: string | null | undef
         >
           {expanded ? "Show less" : `Show all ${total} steps`}
         </Button>
-      </CardContent>
-    </Card>
+      </div>
+    </DetailSection>
   )
 }

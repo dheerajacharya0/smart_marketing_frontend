@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react"
 import { AlertCircle, Loader2 } from "lucide-react"
+import { useQueryClient } from "@tanstack/react-query"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { DetailSection } from "@/components/detail-pane"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
@@ -12,7 +13,7 @@ import { EmptyState } from "@/components/empty-state"
 import { toast } from "react-hot-toast"
 import { getErrorMessage } from "@/lib/errors"
 import { setTaxProfile, type TaxProfile } from "@/services/api"
-import { useTaxProfile } from "@/hooks/use-queries"
+import { queryKeys, useTaxProfile } from "@/hooks/use-queries"
 
 /**
  * Invoicing details, and what tax the subscription charge attracts because of
@@ -25,7 +26,7 @@ import { useTaxProfile } from "@/hooks/use-queries"
  */
 export function TaxProfileCard({ accountId }: { accountId: string | null | undefined }) {
   const { data, isLoading, error, refetch } = useTaxProfile(accountId)
-  const [saved, setSaved] = useState<TaxProfile | null>(null)
+  const queryClient = useQueryClient()
   const [saving, setSaving] = useState(false)
   const [legalName, setLegalName] = useState("")
   const [gstin, setGstin] = useState("")
@@ -33,10 +34,7 @@ export function TaxProfileCard({ accountId }: { accountId: string | null | undef
   const [taxCountry, setTaxCountry] = useState("IN")
   const [billingAddress, setBillingAddress] = useState("")
 
-  // A save returns the stored row, and that answer outranks the cached fetch
-  // until the query refreshes — the tax lines it carries are what the next
-  // subscription charge will actually be taxed at.
-  const profile = saved ?? data ?? null
+  const profile = data ?? null
 
   // The form must not render on a failed load: every field would be blank, and
   // a blank field saves as null, so a dropped request could talk someone into
@@ -70,7 +68,9 @@ export function TaxProfileCard({ accountId }: { accountId: string | null | undef
         legalName: legalName.trim() || null,
         billingAddress: billingAddress.trim() || null,
       })
-      setSaved(res)
+      // Into the cache, not only this form: leaving and coming back would
+      // otherwise fill it with the old details, ready to be saved over these.
+      queryClient.setQueryData<TaxProfile>(queryKeys.taxProfile(accountId), res)
       toast.success("Invoicing details saved")
     } catch (err) {
       toast.error(getErrorMessage(err) || "Failed to save")
@@ -82,15 +82,13 @@ export function TaxProfileCard({ accountId }: { accountId: string | null | undef
   const outputTax = profile?.outputTax
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Invoicing details</CardTitle>
-        <CardDescription>
-          What appears on your invoices, and what decides the tax on your subscription.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {isLoading ? (
+    <DetailSection
+      title="Invoicing details"
+      description="What appears on your invoices, and what decides the tax on your subscription."
+    >
+      <div className="space-y-4">
+        {/* Until the account is known too: what is typed into a blank form is lost when the details land. */}
+        {isLoading || !accountId ? (
           <div className="space-y-3">
             {Array.from({ length: 3 }).map((_, i) => (
               <div key={i} className="space-y-2">
@@ -218,7 +216,7 @@ export function TaxProfileCard({ accountId }: { accountId: string | null | undef
             </div>
           </>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </DetailSection>
   )
 }

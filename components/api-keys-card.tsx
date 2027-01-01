@@ -5,11 +5,11 @@ import Link from "next/link"
 import { KeyRound, Loader2, Plus } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { cn } from "@/lib/utils"
+import { DetailSection } from "@/components/detail-pane"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -129,141 +129,111 @@ export function ApiKeysCard({
     }
   }
 
+  // The description says "adding contacts", not syncing them: `/contacts` is
+  // JWT-only, and a key can only create or add to one through
+  // `/zapier/contacts`. "Using your key" below has the full scope list.
   return (
     <>
-      <Card>
-        <CardHeader>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <CardTitle>
-                <Explain term="api-key">API keys</Explain>
-              </CardTitle>
-              {/* "syncing contacts" was listed here when no key could touch
-                  contacts. `/contacts` is still JWT-only; a key can only create
-                  or add to one through `/zapier/contacts`. The scope list under
-                  "Using your key" below is the full version. */}
-              <CardDescription>
-                For calling this product from your own systems, sending messages, adding contacts and
-                reporting sales.
-              </CardDescription>
-            </div>
-            <Button onClick={() => setShowCreate(true)} disabled={!accountId}>
-              <Plus className="mr-2 h-4 w-4" /> New key
-            </Button>
+      <DetailSection
+        title={<Explain term="api-key">API keys</Explain>}
+        description="For calling this product from your own systems, sending messages, adding contacts and reporting sales."
+        aside={
+          <Button onClick={() => setShowCreate(true)} disabled={!accountId}>
+            <Plus className="mr-2 h-4 w-4" /> New key
+          </Button>
+        }
+      >
+        {isLoading || !accountId ? (
+          <div className="space-y-2">
+            {Array.from({ length: 2 }).map((_, i) => (
+              <Skeleton key={i} className="h-12 w-full rounded-md" />
+            ))}
           </div>
-        </CardHeader>
-        <CardContent>
-          {isLoading ? (
-            <div className="space-y-2">
-              {Array.from({ length: 2 }).map((_, i) => (
-                <Skeleton key={i} className="h-12 w-full rounded-md" />
-              ))}
-            </div>
-          ) : loadError ? (
-            <EmptyState
-              icon={KeyRound}
-              title="Couldn't load your API keys"
-              description={`${loadError}. Any keys you have are still active. Don't create a replacement until this list loads.`}
-              action={
-                <Button variant="outline" onClick={() => refetch()}>
-                  Try again
-                </Button>
-              }
-            />
-          ) : keys.length === 0 ? (
-            <EmptyState
-              icon={KeyRound}
-              title="No API keys yet"
-              description="Create one to let your store or CRM talk to this account."
-            />
-          ) : (
-            <div className="rounded-md border overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Key</TableHead>
-                    <TableHead>Plan</TableHead>
-                    <TableHead className="text-right">Rate limit</TableHead>
-                    <TableHead>Last used</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {keys.map((key) => (
-                    <TableRow key={key.id} className={key.revokedAt ? "opacity-60" : undefined}>
-                      <TableCell className="font-medium">
-                        {key.name}
-                        {key.revokedAt && (
-                          <Badge variant="secondary" className="ml-2">
-                            Revoked
-                          </Badge>
-                        )}
-                      </TableCell>
-                      {/* The prefix is enough to recognise a key in a log; the
-                          rest of it exists nowhere we can read. */}
-                      <TableCell className="font-mono text-xs text-muted-foreground">
-                        {key.prefix}…
-                      </TableCell>
-                      <TableCell className="text-sm capitalize">{key.tier}</TableCell>
-                      <TableCell className="text-right text-sm tabular-nums">
-                        {key.rateLimitPerMin}/min
-                        {key.rateLimitOverride != null && (
-                          <span className="ml-1 text-xs text-muted-foreground">(custom)</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
-                        {formatDate(key.lastUsedAt)}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {key.revokedAt ? (
-                          <span className="text-xs text-muted-foreground">
-                            {formatDate(key.revokedAt)}
-                          </span>
+        ) : loadError ? (
+          <EmptyState
+            plain
+            icon={KeyRound}
+            title="Couldn't load your API keys"
+            description={`${loadError}. Any keys you have are still active. Don't create a replacement until this list loads.`}
+            action={
+              <Button variant="outline" onClick={() => refetch()}>
+                Try again
+              </Button>
+            }
+          />
+        ) : keys.length === 0 ? (
+          <EmptyState
+            plain
+            icon={KeyRound}
+            title="No API keys yet"
+            description="Create one to let your store or CRM talk to this account."
+          />
+        ) : (
+          <ul aria-label="API keys" className="divide-y divide-border-subtle">
+            {keys.map((key) => (
+              <li key={key.id} className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                <div className={cn("min-w-0 flex-1", key.revokedAt && "text-foreground-secondary")}>
+                  <p className="break-words">
+                    {key.name}
+                    {key.revokedAt && (
+                      <Badge variant="secondary" className="ml-2 align-middle">
+                        Revoked
+                      </Badge>
+                    )}
+                  </p>
+                  {/* The prefix is enough to recognise a key in a log; the
+                      rest of it exists nowhere we can read. */}
+                  <p className="break-all font-mono text-xs text-muted-foreground">{key.prefix}…</p>
+                  <p className="mt-0.5 text-sm text-foreground-secondary">
+                    <span className="capitalize">{key.tier}</span>, {key.rateLimitPerMin}/min
+                    {key.rateLimitOverride != null && " (custom)"}.{" "}
+                    {key.revokedAt
+                      ? `Revoked ${formatDate(key.revokedAt)}.`
+                      : key.lastUsedAt
+                        ? `Last used ${formatDate(key.lastUsedAt)}.`
+                        : "Never used."}
+                  </p>
+                </div>
+                {!key.revokedAt && (
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={revokingId === key.id}
+                        className="-mr-2 h-11 shrink-0 text-destructive hover:text-destructive sm:h-9"
+                      >
+                        {revokingId === key.id ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         ) : (
-                          <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                disabled={revokingId === key.id}
-                                className="text-destructive hover:text-destructive"
-                              >
-                                {revokingId === key.id ? (
-                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                ) : (
-                                  "Revoke"
-                                )}
-                              </Button>
-                            </AlertDialogTrigger>
-                            <AlertDialogContent>
-                              <AlertDialogHeader>
-                                <AlertDialogTitle>Revoke “{key.name}”?</AlertDialogTitle>
-                                <AlertDialogDescription>
-                                  Anything using this key stops working immediately. The key is kept
-                                  as a revoked record so its request history stays readable. It
-                                  can&apos;t be un-revoked, so you&apos;ll need a new key to
-                                  reconnect.
-                                </AlertDialogDescription>
-                              </AlertDialogHeader>
-                              <AlertDialogFooter>
-                                <AlertDialogCancel>Keep it</AlertDialogCancel>
-                                <AlertDialogAction onClick={() => handleRevoke(key)}>
-                                  Revoke key
-                                </AlertDialogAction>
-                              </AlertDialogFooter>
-                            </AlertDialogContent>
-                          </AlertDialog>
+                          "Revoke"
                         )}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Revoke “{key.name}”?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          Anything using this key stops working immediately. The key is kept
+                          as a revoked record so its request history stays readable. It
+                          can&apos;t be un-revoked, so you&apos;ll need a new key to
+                          reconnect.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Keep it</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => handleRevoke(key)}>
+                          Revoke key
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </DetailSection>
 
       <Dialog open={showCreate} onOpenChange={(open) => {
         setShowCreate(open)
@@ -309,7 +279,7 @@ export function ApiKeysCard({
               </Select>
             </div>
             {createError && (
-              <p className="text-sm text-destructive">
+              <p role="alert" className="text-sm text-destructive">
                 {createError}
                 {createErrorPlanLimit && (
                   <>

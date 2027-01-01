@@ -4,22 +4,24 @@ import { Suspense, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { useQueryClient } from "@tanstack/react-query"
-import { ArrowLeft, ArrowRight, CheckCircle2, CircleAlert, CircleHelp, ExternalLink, Loader2, RefreshCw } from "lucide-react"
+import { ChevronRight, CheckCircle2, CircleAlert, CircleHelp, ExternalLink, Loader2, RefreshCw } from "lucide-react"
 import { toast } from "react-hot-toast"
 
 import { DisconnectNumberDialog } from "@/components/disconnect-number-dialog"
+import { DetailMissing, DetailSection, DetailSkeleton } from "@/components/detail-pane"
 import { Explain } from "@/components/explain"
 import { LoadFailed } from "@/components/load-failed"
-import { PageHeader } from "@/components/page-header"
+import { SettingsPage } from "@/components/settings/settings-page"
 import { QualityBadge, messagingTierLabel, relativeTime } from "@/components/quality-badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { queryKeys, useFacebookAccounts, useWabaHealth, useWhatsappPhoneNumbers } from "@/hooks/use-queries"
 import { numberLabel, pickAccountNumbers } from "@/lib/account-numbers"
 import { getErrorMessage } from "@/lib/errors"
 import { formatDateTimeShort } from "@/lib/format-date"
 import { getWabaHealth, type WabaHealth } from "@/services/api"
+
+const BACK = { href: "/dashboard/whatsapp", label: "Back to numbers" }
 
 /**
  * One WhatsApp number: whether it can send, its limits, and its settings.
@@ -43,37 +45,29 @@ function NumberPageContent() {
   const number = (wanted ? all.find((n) => n.phoneNumberId === wanted) : null) ?? primary
   const siblings = [primary, ...others].filter((n) => n !== null && n !== number)
 
-  const back = (
-    <Button asChild variant="ghost" className="-ml-3 h-11">
-      <Link href="/dashboard/whatsapp">
-        <ArrowLeft /> Back to numbers
-      </Link>
-    </Button>
-  )
-
   if (numbers.isError && !numbers.data) {
     return (
-      <div className="space-y-4">
-        {back}
-        <LoadFailed
-          className="py-16"
-          message={`${getErrorMessage(numbers.error, "Couldn't load this number")}. It keeps working as before.`}
-          onRetry={() => void numbers.refetch()}
-        />
-      </div>
+      <DetailMissing
+        alone
+        back={BACK.href}
+        backLabel={BACK.label}
+        title="WhatsApp number"
+        failed={`${getErrorMessage(numbers.error, "Couldn't load this number")}. It keeps working as before.`}
+        onRetry={() => void numbers.refetch()}
+      >
+        {null}
+      </DetailMissing>
     )
   }
-  if (numbers.isLoading || accounts.isLoading) return <Loading back={back} />
+  if (numbers.isLoading || accounts.isLoading) return <DetailSkeleton label="Loading this number" />
   if (!number) {
     return (
-      <div className="space-y-4">
-        {back}
-        <h1 className="text-2xl">No number here yet</h1>
-        <p className="text-foreground-secondary">This account has no connected WhatsApp number.</p>
-        <Button asChild className="h-11">
+      <DetailMissing alone back={BACK.href} backLabel={BACK.label} title="No number here yet">
+        <p>This account has no connected WhatsApp number.</p>
+        <Button asChild className="mt-4 h-11">
           <Link href="/dashboard/whatsapp">See your numbers</Link>
         </Button>
-      </div>
+      </DetailMissing>
     )
   }
 
@@ -98,137 +92,115 @@ function NumberPageContent() {
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        {back}
-        <PageHeader
-          className="mb-0 mt-2"
-          title={number.displayPhoneNumber || number.verifiedName || "WhatsApp number"}
-          description={number.displayPhoneNumber ? number.verifiedName || undefined : undefined}
-        />
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <Card>
-          <CardHeader>
-            <CardTitle>Can it send?</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            {!connected ? (
-              <Verdict tone="warning" title="Disconnected from this workspace">
-                Its chats are kept. Reconnect it from your list of numbers.
-              </Verdict>
-            ) : account?.needsReauth ? (
-              <Verdict tone="warning" title="Meta needs you to sign in again">
-                Go to your list of numbers and press Reconnect.
-              </Verdict>
-            ) : health.isError && !health.data ? (
-              <LoadFailed className="py-2" message="Couldn't read this number's health." onRetry={() => void health.refetch()} />
-            ) : health.isLoading ? (
-              <Skeleton className="h-12 w-full" />
-            ) : (
-              <HealthVerdict state={state} />
-            )}
-            {connected && canManage && (
-              <Button variant="outline" className="h-11" onClick={() => void check()} disabled={checking}>
-                {checking ? <Loader2 className="animate-spin" /> : <RefreshCw />} Check with Meta now
-              </Button>
-            )}
-
-            <dl className="divide-y divide-border-subtle border-t border-border-subtle">
-              <Row
-                label={
-                  <>
-                    Quality <Explain term="quality-rating" />
-                  </>
-                }
-              >
-                <QualityBadge rating={number.qualityRating} updatedAt={number.qualityUpdatedAt} />
-              </Row>
-              <Row
-                label={
-                  <>
-                    Daily limit <Explain term="messaging-tier" />
-                  </>
-                }
-              >
-                {limit ?? "Meta hasn't told us yet"}
-              </Row>
-              <Row label="Calls">
-                {number.callingIneligibleReason
-                  ? number.callingIneligibleReason
-                  : number.callingEnabled
-                    ? "On"
-                    : "Not turned on yet"}
-              </Row>
-              <Row label="WhatsApp Business app">{number.coexistence ? "Also used on the app" : "Not used on the app"}</Row>
-              <Row label="Added by">{number.addedBy ? number.addedBy.name || number.addedBy.email : "Not recorded"}</Row>
-              {number.createdAt && <Row label="Added on">{formatDateTimeShort(number.createdAt)}</Row>}
-            </dl>
-          </CardContent>
-        </Card>
-
-        <div className="space-y-6">
-          {connected && (
-            <Card>
-              <CardHeader>
-                <CardTitle>Settings</CardTitle>
-              </CardHeader>
-              <CardContent className="pb-3">
-                <ul className="divide-y divide-border-subtle">
-                  <Door
-                    href={`/dashboard/whatsapp/${accountId}/templates?${new URLSearchParams({ wabaId: number.wabaId })}`}
-                    title="Templates"
-                    hint="Messages Meta has approved"
-                  />
-                  {canManage && (
-                    <Door
-                      href={`/dashboard/whatsapp/${accountId}/step-4?${setup}`}
-                      title="Welcome message and quick questions"
-                      hint="What people see when they open a chat with you"
-                    />
-                  )}
-                  {canManage && <Door href="/dashboard/ai" title="AI assistant" hint="Whether AI answers on this number" />}
-                  {canManage && <Door href="/dashboard/settings/team" title="Team" hint="Who can use this number" />}
-                </ul>
-              </CardContent>
-            </Card>
+    <SettingsPage
+      title={number.displayPhoneNumber || number.verifiedName || "WhatsApp number"}
+      intro={number.displayPhoneNumber ? number.verifiedName || undefined : undefined}
+      back={BACK}
+    >
+      <DetailSection title="Can it send?">
+        <div className="space-y-5">
+          {!connected ? (
+            <Verdict tone="warning" title="Disconnected from this workspace">
+              Its chats are kept. Reconnect it from your list of numbers.
+            </Verdict>
+          ) : account?.needsReauth ? (
+            <Verdict tone="warning" title="Meta needs you to sign in again">
+              Go to your list of numbers and press Reconnect.
+            </Verdict>
+          ) : health.isError && !health.data ? (
+            <LoadFailed className="py-2" message="Couldn't read this number's health." onRetry={() => void health.refetch()} />
+          ) : health.isLoading ? (
+            <Skeleton className="h-12 w-full" />
+          ) : (
+            <HealthVerdict state={state} />
           )}
-
-          {siblings.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle>Your other numbers</CardTitle>
-              </CardHeader>
-              <CardContent className="pb-3">
-                <ul className="divide-y divide-border-subtle">
-                  {siblings.map((n) => (
-                    <Door
-                      key={n!.id}
-                      href={`/dashboard/whatsapp/${accountId}?number=${n!.phoneNumberId}`}
-                      title={numberLabel(n!)}
-                      hint={n!.verifiedName ?? ""}
-                    />
-                  ))}
-                </ul>
-              </CardContent>
-            </Card>
-          )}
-
           {connected && canManage && (
-            <div>
-              <Button
-                variant="ghost"
-                className="h-11 text-destructive hover:text-destructive"
-                onClick={() => setDisconnecting(true)}
-              >
-                Disconnect this number
-              </Button>
-              <p className="px-4 text-sm text-foreground-secondary">You type the number to confirm. Your chats are kept.</p>
-            </div>
+            <Button variant="outline" className="h-11" onClick={() => void check()} disabled={checking}>
+              {checking ? <Loader2 className="animate-spin" /> : <RefreshCw />} Check with Meta now
+            </Button>
           )}
+
+          <dl className="divide-y divide-border-subtle border-t border-border-subtle">
+            <Row
+              label={
+                <>
+                  Quality <Explain term="quality-rating" />
+                </>
+              }
+            >
+              <QualityBadge rating={number.qualityRating} updatedAt={number.qualityUpdatedAt} />
+            </Row>
+            <Row
+              label={
+                <>
+                  Daily limit <Explain term="messaging-tier" />
+                </>
+              }
+            >
+              {limit ?? "Meta hasn't told us yet"}
+            </Row>
+            <Row label="Calls">
+              {number.callingIneligibleReason
+                ? number.callingIneligibleReason
+                : number.callingEnabled
+                  ? "On"
+                  : "Not turned on yet"}
+            </Row>
+            <Row label="WhatsApp Business app">{number.coexistence ? "Also used on the app" : "Not used on the app"}</Row>
+            <Row label="Added by">{number.addedBy ? number.addedBy.name || number.addedBy.email : "Not recorded"}</Row>
+            {number.createdAt && <Row label="Added on">{formatDateTimeShort(number.createdAt)}</Row>}
+          </dl>
         </div>
-      </div>
+      </DetailSection>
+
+      {connected && (
+        <DetailSection title="Settings">
+          <ul className="divide-y divide-border-subtle">
+            <Door
+              href={`/dashboard/whatsapp/${accountId}/templates?${new URLSearchParams({ wabaId: number.wabaId })}`}
+              title="Templates"
+              hint="Messages Meta has approved"
+            />
+            {canManage && (
+              <Door
+                href={`/dashboard/whatsapp/${accountId}/step-4?${setup}`}
+                title="Welcome message and quick questions"
+                hint="What people see when they open a chat with you"
+              />
+            )}
+            {canManage && <Door href="/dashboard/ai" title="AI assistant" hint="Whether AI answers on this number" />}
+            {canManage && <Door href="/dashboard/settings/team" title="Team" hint="Who can use this number" />}
+          </ul>
+        </DetailSection>
+      )}
+
+      {siblings.length > 0 && (
+        <DetailSection title="Your other numbers">
+          <ul className="divide-y divide-border-subtle">
+            {siblings.map((n) => (
+              <Door
+                key={n!.id}
+                href={`/dashboard/whatsapp/${accountId}?number=${n!.phoneNumberId}`}
+                title={numberLabel(n!)}
+                hint={n!.verifiedName ?? ""}
+              />
+            ))}
+          </ul>
+        </DetailSection>
+      )}
+
+      {connected && canManage && (
+        <DetailSection>
+          <Button
+            variant="ghost"
+            className="-ml-4 h-11 text-destructive hover:text-destructive"
+            onClick={() => setDisconnecting(true)}
+          >
+            Disconnect this number
+          </Button>
+          <p className="text-sm text-foreground-secondary">You type the number to confirm. Your chats are kept.</p>
+        </DetailSection>
+      )}
 
       {disconnecting && (
         <DisconnectNumberDialog
@@ -247,7 +219,7 @@ function NumberPageContent() {
           }}
         />
       )}
-    </div>
+    </SettingsPage>
   )
 }
 
@@ -322,26 +294,16 @@ function Door({ href, title, hint }: { href: string; title: string; hint: string
           <span className="block break-words font-medium group-hover:underline group-hover:underline-offset-4">{title}</span>
           <span className="block text-sm text-foreground-secondary">{hint}</span>
         </span>
-        <ArrowRight aria-hidden className="h-4 w-4 shrink-0 text-foreground-secondary" />
+        <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-foreground-secondary" />
       </Link>
     </li>
-  )
-}
-
-function Loading({ back }: { back?: ReactNode }) {
-  return (
-    <div className="space-y-6" aria-busy aria-label="Loading">
-      {back}
-      <Skeleton className="h-10 w-64" />
-      <Skeleton className="h-64 w-full rounded-lg" />
-    </div>
   )
 }
 
 export default function NumberPage() {
   // useSearchParams needs a Suspense boundary or the production build fails.
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense fallback={<DetailSkeleton label="Loading this number" />}>
       <NumberPageContent />
     </Suspense>
   )

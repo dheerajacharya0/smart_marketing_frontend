@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { Mail } from "lucide-react"
 import { toast } from "react-hot-toast"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { DetailSection } from "@/components/detail-pane"
 import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
@@ -31,41 +31,41 @@ export function AiWeeklySummaryCard({ accountId }: Props) {
   const status = getErrorStatus(query.error)
   if (status === 403 || status === 404) return null
 
-  const header = (
-    <CardHeader>
-      <CardTitle className="flex items-center gap-2 text-base">
+  const header = {
+    title: (
+      <span className="flex items-center gap-2">
         <Mail className="h-4 w-4 text-primary" aria-hidden />
         Weekly summary email
-      </CardTitle>
-      <CardDescription>
+      </span>
+    ),
+    description: (
+      <>
         Every Monday the account owner gets an email on what the AI answered, what it passed to your team and the labels
         it added. No email for a week it did nothing.
-      </CardDescription>
-    </CardHeader>
-  )
+      </>
+    ),
+  }
 
   if (query.isLoading) {
     return (
-      <Card>
-        {header}
-        <CardContent>
+      <DetailSection {...header}>
+        <div>
           <Skeleton className="h-6 w-48" />
-        </CardContent>
-      </Card>
+        </div>
+      </DetailSection>
     )
   }
 
   if (query.isError || !query.data) {
     return (
-      <Card>
-        {header}
-        <CardContent className="flex items-center gap-3 text-sm text-muted-foreground">
+      <DetailSection {...header}>
+        <div className="flex items-center gap-3 text-sm text-muted-foreground">
           Couldn&apos;t load this setting.
           <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
             Try again
           </Button>
-        </CardContent>
-      </Card>
+        </div>
+      </DetailSection>
     )
   }
 
@@ -86,9 +86,8 @@ export function AiWeeklySummaryCard({ accountId }: Props) {
   }
 
   return (
-    <Card>
-      {header}
-      <CardContent>
+    <DetailSection {...header}>
+      <div>
         <div className="flex items-center gap-3">
           <Switch
             id="ai-weekly-summary"
@@ -98,7 +97,7 @@ export function AiWeeklySummaryCard({ accountId }: Props) {
           />
           <Label htmlFor="ai-weekly-summary">{enabled ? "On" : "Off"}</Label>
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </DetailSection>
   )
 }

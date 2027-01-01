@@ -6,7 +6,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { Loader2, Sparkles } from "lucide-react"
 import { toast } from "react-hot-toast"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { DetailSection } from "@/components/detail-pane"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -71,16 +71,16 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
   const s = query.data
   const savedForm = s
     ? JSON.stringify([
-        s.phoneNumberId,
-        s.enabled,
-        s.businessInfo,
-        s.timeZone,
-        s.hours,
-        s.handoffMessage,
-        s.duringHoursWaitMinutes ?? null,
-        s.bookingUrl ?? "",
-        s.bookingLookup ?? false,
-      ])
+      s.phoneNumberId,
+      s.enabled,
+      s.businessInfo,
+      s.timeZone,
+      s.hours,
+      s.handoffMessage,
+      s.duringHoursWaitMinutes ?? null,
+      s.bookingUrl ?? "",
+      s.bookingLookup ?? false,
+    ])
     : null
   if (s && savedForm !== formFrom) {
     setFormFrom(savedForm)
@@ -101,42 +101,42 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
 
   if (getErrorStatus(query.error) === 403) return null
 
-  const header = (
-    <CardHeader>
-      <CardTitle className="flex items-center gap-2 text-base">
+  const header = {
+    title: (
+      <span className="flex items-center gap-2">
         <Sparkles className="h-4 w-4 text-primary" aria-hidden />
         Answers customers{numberLabel ? ` · ${numberLabel}` : ""}
-      </CardTitle>
-      <CardDescription>
+      </span>
+    ),
+    description: (
+      <>
         Uses only what you add under &ldquo;What it knows&rdquo;. It stays out of chats assigned to someone, and of
         messages your rules and chatbots answer.
-      </CardDescription>
-    </CardHeader>
-  )
+      </>
+    ),
+  }
 
   if (query.isLoading) {
     return (
-      <Card>
-        {header}
-        <CardContent className="space-y-3">
+      <DetailSection {...header}>
+        <div className="space-y-3">
           <Skeleton className="h-6 w-40" />
           <Skeleton className="h-24 w-full" />
-        </CardContent>
-      </Card>
+        </div>
+      </DetailSection>
     )
   }
 
   if (query.isError || !query.data) {
     return (
-      <Card>
-        {header}
-        <CardContent className="flex items-center gap-3 text-sm text-muted-foreground">
+      <DetailSection {...header}>
+        <div className="flex items-center gap-3 text-sm text-muted-foreground">
           Couldn&apos;t load the AI auto-reply settings.
           <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
             Try again
           </Button>
-        </CardContent>
-      </Card>
+        </div>
+      </DetailSection>
     )
   }
 
@@ -181,9 +181,8 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
   }
 
   return (
-    <Card>
-      {header}
-      <CardContent className="space-y-5">
+    <DetailSection {...header}>
+      <div className="space-y-5">
         {!settings.planAllows && (
           <p className="rounded-md border border-border-subtle bg-muted/50 p-3 text-sm">
             AI auto-reply is part of the Growth and Pro plans.{" "}
@@ -208,176 +207,176 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
         {settings.planAllows && settings.usage && <AiUsageSummary usage={settings.usage} />}
 
         <div className="divide-y divide-border-subtle border-y border-border-subtle">
-        <Fold
-          title="What it knows"
-          summary={
-            businessInfo.trim() || hasSources
-              ? [
+          <Fold
+            title="What it knows"
+            summary={
+              businessInfo.trim() || hasSources
+                ? [
                   businessInfo.trim() && "Your business info",
                   hasSources && `${(settings.sources ?? []).length} ${(settings.sources ?? []).length === 1 ? "website or PDF" : "websites and PDFs"}`,
                 ]
                   .filter(Boolean)
                   .join(", ")
-              : "Nothing yet. Start here"
-          }
-          defaultOpen={!businessInfo.trim() && !hasSources}
-          attention={tooLong || needsInfo}
-        >
-        <div className="space-y-2">
-          <Label htmlFor={`ai-business-info-${phoneNumberId}`}>Business info</Label>
-          <Textarea
-            id={`ai-business-info-${phoneNumberId}`}
-            value={businessInfo}
-            onChange={(e) => setBusinessInfo(e.target.value)}
-            rows={7}
-            placeholder={
-              "What you sell and the prices, delivery areas and charges, opening hours, return policy, payment options, answers to common questions…"
+                : "Nothing yet. Start here"
             }
-          />
-          <p className={`text-xs ${tooLong || needsInfo ? "text-destructive" : "text-muted-foreground"}`}>
-            {needsInfo
-              ? "Add your business info, a website or a PDF: the AI answers only from them."
-              : `The AI never makes up prices, stock or policies. ${businessInfo.length.toLocaleString("en-IN")} / ${MAX_BUSINESS_INFO_CHARS.toLocaleString("en-IN")} characters.`}
-          </p>
-        </div>
+            defaultOpen={!businessInfo.trim() && !hasSources}
+            attention={tooLong || needsInfo}
+          >
+            <div className="space-y-2">
+              <Label htmlFor={`ai-business-info-${phoneNumberId}`}>Business info</Label>
+              <Textarea
+                id={`ai-business-info-${phoneNumberId}`}
+                value={businessInfo}
+                onChange={(e) => setBusinessInfo(e.target.value)}
+                rows={7}
+                placeholder={
+                  "What you sell and the prices, delivery areas and charges, opening hours, return policy, payment options, answers to common questions…"
+                }
+              />
+              <p className={`text-xs ${tooLong || needsInfo ? "text-destructive" : "text-muted-foreground"}`}>
+                {needsInfo
+                  ? "Add your business info, a website or a PDF: the AI answers only from them."
+                  : `The AI never makes up prices, stock or policies. ${businessInfo.length.toLocaleString("en-IN")} / ${MAX_BUSINESS_INFO_CHARS.toLocaleString("en-IN")} characters.`}
+              </p>
+            </div>
 
-        <AiKnowledgeSources
-          accountId={accountId}
-          phoneNumberId={phoneNumberId}
-          settings={settings}
-          onChange={(next) => queryClient.setQueryData(queryKeys.aiAutoReply(accountId, phoneNumberId), next)}
-        />
-        </Fold>
-
-        <Fold
-          title="When it answers"
-          summary={
-            wait === null ? "Outside your business hours" : `Outside your hours. During them: ${duringHoursLabel(wait)}`
-          }
-          attention={Boolean(issue)}
-        >
-
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Label>Business hours (people reply during these)</Label>
-            <Select value={timeZone} onValueChange={setTimeZone}>
-              <SelectTrigger className="h-8 w-[200px]" aria-label="Time zone">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {zones.map((zone) => (
-                  <SelectItem key={zone} value={zone}>
-                    {zone.replace(/_/g, " ")}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="divide-y rounded-md border">
-            {rows.map((row, i) => (
-              <div key={row.day} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
-                <label className="flex w-32 items-center gap-2">
-                  <Checkbox checked={row.open} onCheckedChange={(v) => updateRow(i, { open: v === true })} />
-                  {DAY_LABELS[row.day]}
-                </label>
-                {row.open ? (
-                  <div className="flex items-center gap-2">
-                    <Input
-                      type="time"
-                      className="h-8 w-[110px]"
-                      value={row.start}
-                      aria-label={`${DAY_LABELS[row.day]} opens`}
-                      onChange={(e) => updateRow(i, { start: e.target.value })}
-                    />
-                    <span className="text-muted-foreground">to</span>
-                    <Input
-                      type="time"
-                      className="h-8 w-[110px]"
-                      value={row.end}
-                      aria-label={`${DAY_LABELS[row.day]} closes`}
-                      onChange={(e) => updateRow(i, { end: e.target.value })}
-                    />
-                  </div>
-                ) : (
-                  <span className="text-muted-foreground">Closed: AI replies all day</span>
-                )}
-              </div>
-            ))}
-          </div>
-          {issue && <p className="text-xs text-destructive">{issue}</p>}
-        </div>
-
-        {waitShown && (
-          <div className="space-y-2">
-            <Label htmlFor={`ai-during-hours-${phoneNumberId}`}>During business hours</Label>
-            <Select value={waitToValue(wait)} onValueChange={(v) => setWait(valueToWait(v))}>
-              <SelectTrigger id={`ai-during-hours-${phoneNumberId}`} className="h-9 w-full sm:w-[300px]">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="off">{duringHoursLabel(null)}</SelectItem>
-                {(waitValues ?? []).map((minutes) => (
-                  <SelectItem key={minutes} value={waitToValue(minutes)}>
-                    {duringHoursLabel(minutes)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <p className="text-xs text-muted-foreground">
-              {!rows.some((row) => row.open)
-                ? "Every day is closed above, so the AI already answers all the time."
-                : wait === null
-                  ? "The AI stays out while your team is in."
-                  : wait === 0
-                    ? "The AI answers every new message straight away, unless the chat is assigned to someone."
-                    : `If nobody from your team replies to a message within ${wait} minutes, the AI answers it. It stays out of chats assigned to someone.`}
-            </p>
-          </div>
-        )}
-
-        </Fold>
-
-        <Fold
-          title="When it passes a chat to your team"
-          summary={handoffMessage.trim() ? "Your own message" : "Standard message"}
-        >
-        <div className="space-y-2">
-          <p className="text-sm text-foreground-secondary">
-            When it can&apos;t answer, it sends this message and marks the chat{" "}
-            <span className="font-medium">Needs a person</span>.
-          </p>
-          <Label htmlFor={`ai-handoff-${phoneNumberId}`}>Message when the AI hands over</Label>
-          <Input
-            id={`ai-handoff-${phoneNumberId}`}
-            value={handoffMessage}
-            maxLength={500}
-            onChange={(e) => setHandoffMessage(e.target.value)}
-            placeholder={settings.defaultHandoffMessage}
-          />
-          {waitShown && wait !== null && (
-            <p className="text-xs text-muted-foreground">
-              {handoffMessage.trim()
-                ? "Also sent during business hours, so word it to fit both."
-                : `During business hours, the AI sends: “${settings.defaultHandoffMessageDuringHours ?? settings.defaultHandoffMessage}”`}
-            </p>
-          )}
-        </div>
-
-        </Fold>
-
-        {bookingShown && (
-          <Fold title="Booking link" summary={bookingUrl.trim() || "Not added"}>
-          <AiBookingSettings
-            accountId={accountId}
-            phoneNumberId={phoneNumberId}
-            settings={settings}
-            bookingUrl={bookingUrl}
-            onBookingUrlChange={setBookingUrl}
-            lookup={bookingLookup}
-            onLookupChange={setBookingLookup}
-          />
+            <AiKnowledgeSources
+              accountId={accountId}
+              phoneNumberId={phoneNumberId}
+              settings={settings}
+              onChange={(next) => queryClient.setQueryData(queryKeys.aiAutoReply(accountId, phoneNumberId), next)}
+            />
           </Fold>
-        )}
+
+          <Fold
+            title="When it answers"
+            summary={
+              wait === null ? "Outside your business hours" : `Outside your hours. During them: ${duringHoursLabel(wait)}`
+            }
+            attention={Boolean(issue)}
+          >
+
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label>Business hours (people reply during these)</Label>
+                <Select value={timeZone} onValueChange={setTimeZone}>
+                  <SelectTrigger className="h-8 w-[200px]" aria-label="Time zone">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {zones.map((zone) => (
+                      <SelectItem key={zone} value={zone}>
+                        {zone.replace(/_/g, " ")}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="divide-y rounded-md border">
+                {rows.map((row, i) => (
+                  <div key={row.day} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
+                    <label className="flex w-32 items-center gap-2">
+                      <Checkbox checked={row.open} onCheckedChange={(v) => updateRow(i, { open: v === true })} />
+                      {DAY_LABELS[row.day]}
+                    </label>
+                    {row.open ? (
+                      <div className="flex items-center gap-2">
+                        <Input
+                          type="time"
+                          className="h-8 w-[110px]"
+                          value={row.start}
+                          aria-label={`${DAY_LABELS[row.day]} opens`}
+                          onChange={(e) => updateRow(i, { start: e.target.value })}
+                        />
+                        <span className="text-muted-foreground">to</span>
+                        <Input
+                          type="time"
+                          className="h-8 w-[110px]"
+                          value={row.end}
+                          aria-label={`${DAY_LABELS[row.day]} closes`}
+                          onChange={(e) => updateRow(i, { end: e.target.value })}
+                        />
+                      </div>
+                    ) : (
+                      <span className="text-muted-foreground">Closed: AI replies all day</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+              {issue && <p className="text-xs text-destructive">{issue}</p>}
+            </div>
+
+            {waitShown && (
+              <div className="space-y-2">
+                <Label htmlFor={`ai-during-hours-${phoneNumberId}`}>During business hours</Label>
+                <Select value={waitToValue(wait)} onValueChange={(v) => setWait(valueToWait(v))}>
+                  <SelectTrigger id={`ai-during-hours-${phoneNumberId}`} className="h-9 w-full sm:w-[300px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="off">{duringHoursLabel(null)}</SelectItem>
+                    {(waitValues ?? []).map((minutes) => (
+                      <SelectItem key={minutes} value={waitToValue(minutes)}>
+                        {duringHoursLabel(minutes)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">
+                  {!rows.some((row) => row.open)
+                    ? "Every day is closed above, so the AI already answers all the time."
+                    : wait === null
+                      ? "The AI stays out while your team is in."
+                      : wait === 0
+                        ? "The AI answers every new message straight away, unless the chat is assigned to someone."
+                        : `If nobody from your team replies to a message within ${wait} minutes, the AI answers it. It stays out of chats assigned to someone.`}
+                </p>
+              </div>
+            )}
+
+          </Fold>
+
+          <Fold
+            title="When it passes a chat to your team"
+            summary={handoffMessage.trim() ? "Your own message" : "Standard message"}
+          >
+            <div className="space-y-2">
+              <p className="text-sm text-foreground-secondary">
+                When it can&apos;t answer, it sends this message and marks the chat{" "}
+                <span className="font-medium">Needs a person</span>.
+              </p>
+              <Label htmlFor={`ai-handoff-${phoneNumberId}`}>Message when the AI hands over</Label>
+              <Input
+                id={`ai-handoff-${phoneNumberId}`}
+                value={handoffMessage}
+                maxLength={500}
+                onChange={(e) => setHandoffMessage(e.target.value)}
+                placeholder={settings.defaultHandoffMessage}
+              />
+              {waitShown && wait !== null && (
+                <p className="text-xs text-muted-foreground">
+                  {handoffMessage.trim()
+                    ? "Also sent during business hours, so word it to fit both."
+                    : `During business hours, the AI sends: “${settings.defaultHandoffMessageDuringHours ?? settings.defaultHandoffMessage}”`}
+                </p>
+              )}
+            </div>
+
+          </Fold>
+
+          {bookingShown && (
+            <Fold title="Booking link" summary={bookingUrl.trim() || "Not added"}>
+              <AiBookingSettings
+                accountId={accountId}
+                phoneNumberId={phoneNumberId}
+                settings={settings}
+                bookingUrl={bookingUrl}
+                onBookingUrlChange={setBookingUrl}
+                lookup={bookingLookup}
+                onLookupChange={setBookingLookup}
+              />
+            </Fold>
+          )}
         </div>
 
         <div className="flex justify-end">
@@ -410,8 +409,8 @@ export function AiAutoReplyCard({ accountId, phoneNumberId, numberLabel }: Props
             />
           </div>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </DetailSection>
   )
 }
 

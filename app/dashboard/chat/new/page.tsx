@@ -6,6 +6,7 @@ import { getErrorMessage, getFieldError } from "@/lib/errors"
 import { PhoneNumberInput } from "@/components/phone-number-input"
 import { checkRecipient } from "@/lib/phone-number"
 import { takeNewChatNumber } from "@/lib/new-chat-number"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
@@ -19,6 +20,7 @@ import { useStillHere } from "@/hooks/use-still-here"
 import { ConversationChargeNote } from "@/components/cost-estimate"
 import { TemplateMessagePreview } from "@/components/template-message-preview"
 import { useWhatsappTemplates } from "@/hooks/use-queries"
+import { LoadFailed } from "@/components/load-failed"
 import { NoApprovedTemplates, isTemplateInReview } from "@/components/no-approved-templates"
 import {
   EMPTY_TEMPLATE_INPUTS,
@@ -56,13 +58,15 @@ export default function NewChatPage() {
   }, [])
 
   const stillHere = useStillHere()
-  const { context, refetchConversations } = useWhatsappConversations()
+  const { context, loading: contextLoading, error: contextError, retry: retryContext, refetchConversations } =
+    useWhatsappConversations()
+  const noContext = !context && !contextLoading
 
   // Shares the templates cache with the templates screen and the inbox
   // composer, so the approved list is fetched once per account rather than
   // once per screen that offers a template. While one is in Meta's review it
   // polls, so an approval lands in the dropdown without a reload.
-  const { data: allTemplates, isLoading: templatesLoading } = useWhatsappTemplates(
+  const { data: allTemplates, isLoading: templatesLoading, isError, refetch: reloadTemplates } = useWhatsappTemplates(
     context?.accountId,
     context?.wabaId,
     { pollWhile: (rows) => rows.some(isTemplateInReview) },
@@ -182,7 +186,18 @@ export default function NewChatPage() {
 
           <div className="space-y-2">
             <Label>Template</Label>
-            {!templatesLoading && context && templates.length === 0 ? (
+            {noContext && contextError ? (
+              <LoadFailed message="Couldn't load your WhatsApp number." onRetry={retryContext} />
+            ) : noContext ? (
+              <p className="text-sm text-muted-foreground">
+                Connect a WhatsApp number first.{" "}
+                <Link href="/dashboard/whatsapp/new" className="text-primary underline-offset-4 hover:underline">
+                  Connect a number
+                </Link>
+              </p>
+            ) : isError && !allTemplates ? (
+              <LoadFailed message="Couldn't load your templates." onRetry={() => void reloadTemplates()} />
+            ) : !templatesLoading && context && templates.length === 0 ? (
               <NoApprovedTemplates
                 templates={Array.isArray(allTemplates) ? allTemplates : []}
                 returnTo="/dashboard/chat/new"
@@ -237,7 +252,7 @@ export default function NewChatPage() {
         </CardContent>
         {/* Nothing to send with no approved template — the empty state above
             is the next step, so don't offer a button that can only sit disabled. */}
-        {(templatesLoading || !context || templates.length > 0) && (
+        {(templatesLoading || contextLoading || templates.length > 0) && (
           <CardFooter className="flex justify-center">
             <Button
               onClick={handleStart}

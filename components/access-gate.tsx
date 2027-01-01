@@ -5,6 +5,9 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Lock } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { SettingsPage } from "@/components/settings/settings-page"
+import { SheetPage } from "@/components/sheet-page"
+import { isSettings, isSheet } from "@/lib/two-pane-routes"
 import { EmptyState } from "@/components/empty-state"
 import { useAccountRole } from "@/hooks/use-account-role"
 import { routeAccess, roleAllows } from "@/lib/access"
@@ -26,8 +29,9 @@ export function AccessGate({ children }: { children: ReactNode }) {
 
   if (!role || roleAllows(role, level)) return <>{children}</>
 
-  return (
+  const notYours = (
     <EmptyState
+      plain
       icon={Lock}
       title={level === "owner" ? "Only the account owner can open this" : "This page is for the account's owner and admins"}
       description={`You're on this account as ${role === "agent" ? "an agent" : "an admin"}. Ask the owner if you need access to it.`}
@@ -39,4 +43,8 @@ export function AccessGate({ children }: { children: ReactNode }) {
       className="py-16"
     />
   )
+  // The same frame as the page itself, so a phone keeps its way back to the list.
+  if (isSettings(pathname)) return <SettingsPage title="Not open to you">{notYours}</SettingsPage>
+  if (isSheet(pathname)) return <SheetPage title="Not open to you">{notYours}</SheetPage>
+  return notYours
 }

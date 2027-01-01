@@ -1,22 +1,21 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useState, type ReactNode } from "react"
 import { getErrorMessage } from "@/lib/errors"
 import { clearPendingInvite } from "@/lib/pending-invite"
-import Link from "next/link"
-import { ArrowLeft, ChevronDown, Loader2, Plus, Trash2, TriangleAlert, UserPlus, Users } from "lucide-react"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { ChevronDown, Loader2, Plus, Trash2, TriangleAlert, UserPlus, Users } from "lucide-react"
+import { ChatAvatar } from "@/components/chat/chat-row"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { DataTable, type Column } from "@/components/data-table"
 import { EmptyState } from "@/components/empty-state"
-import { PageHeader } from "@/components/page-header"
+import { DetailSection } from "@/components/detail-pane"
+import { SettingsPage } from "@/components/settings/settings-page"
 import {
   Dialog,
   DialogContent,
@@ -57,15 +56,6 @@ import {
 import { useAccountId } from "@/hooks/use-account-id"
 import { useTeamMembers } from "@/hooks/use-team-members"
 import { useActiveNumber } from "@/hooks/use-active-number"
-
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase())
-    .join("") || "?"
-}
 
 /**
  * How much of the shared inbox an agent sees. Phrased as what they *can* open
@@ -165,7 +155,7 @@ function NumberAccessPicker({
       <Button
         variant="outline"
         size="sm"
-        className="h-8 w-48 justify-start font-normal text-muted-foreground"
+        className="h-11 w-full justify-start sm:h-9 font-normal text-muted-foreground"
         disabled
         title="Connect a WhatsApp number first"
       >
@@ -177,7 +167,7 @@ function NumberAccessPicker({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" className="h-8 w-48 justify-between font-normal" disabled={disabled}>
+        <Button variant="outline" size="sm" className="h-11 w-full justify-between font-normal sm:h-9" disabled={disabled}>
           <span className="truncate">{numberAccessLabel(value, numbers)}</span>
           <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-60" />
         </Button>
@@ -248,7 +238,7 @@ function InviteStatusBadge({ status }: { status: InviteStatus }) {
 function RoleBadge({ role }: { role: TeamRole }) {
   if (role === "owner")
     return (
-      <Badge className="bg-chart-4/10 text-chart-4 hover:bg-chart-4/10">
+      <Badge className="bg-primary-soft text-primary-emphasis hover:bg-primary-soft">
         Owner
       </Badge>
     )
@@ -259,6 +249,32 @@ function RoleBadge({ role }: { role: TeamRole }) {
       </Badge>
     )
   return <Badge variant="secondary">Agent</Badge>
+}
+
+/** One thing an agent is allowed, named above its control. */
+function Access({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0 flex-1 basis-44">
+      <p className="mb-1 text-xs text-foreground-secondary">{label}</p>
+      {children}
+    </div>
+  )
+}
+
+function RowsSkeleton({ rows, label }: { rows: number; label: string }) {
+  return (
+    <div aria-busy aria-label={label}>
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="flex items-center gap-3 py-3">
+          <Skeleton className="h-12 w-12 shrink-0 rounded-full" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-3 w-48 max-w-full" />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
 }
 
 export default function TeamSettingsPage() {
@@ -506,364 +522,236 @@ export default function TeamSettingsPage() {
     })),
   ]
 
-  // One definition drives the desktop table and the phone card list. The
-  // owner row is first and stays first until someone sorts a column.
-  const memberColumns: Column<TeamRow>[] = [
-    {
-      key: "name",
-      header: "Name",
-      card: "title",
-      sortValue: (row) => row.name,
-      cell: (row) => (
-        <div className="flex items-center gap-3">
-          <Avatar className="h-8 w-8">
-            <AvatarFallback className="text-xs">{initials(row.name)}</AvatarFallback>
-          </Avatar>
-          <span className="font-medium">
-            {row.name}
-            {row.userId === currentUserId && (
-              <span className="text-xs text-muted-foreground"> (you)</span>
-            )}
-          </span>
-        </div>
-      ),
-    },
-    {
-      key: "email",
-      header: "Email",
-      card: "meta",
-      sortValue: (row) => row.email,
-      cell: (row) => <span className="text-sm text-muted-foreground">{row.email}</span>,
-    },
-    {
-      key: "role",
-      header: "Role",
-      cardLabel: "Role",
-      sortValue: (row) => row.role,
-      cell: (row) =>
-        canManage && row.role !== "owner" && row.member ? (
-          <Select
-            value={row.role}
-            onValueChange={(v) => handleRoleChange(row.member!, v as "admin" | "agent")}
-            disabled={busyMemberId === row.member.id}
-          >
-            <SelectTrigger className="h-8 w-28">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="admin">Admin</SelectItem>
-              <SelectItem value="agent">Agent</SelectItem>
-            </SelectContent>
-          </Select>
-        ) : (
-          <RoleBadge role={row.role} />
-        ),
-    },
-    {
-      key: "scope",
-      header: "Inbox access",
-      cardLabel: "Inbox access",
-      cell: (row) =>
-        row.role === "owner" || row.role === "admin" ? (
-          // Not a dropdown: the server resolves an admin and the owner to
-          // `all` whatever is stored, so offering a choice here would be a
-          // control that does nothing.
-          <span className="text-sm text-muted-foreground">All conversations</span>
-        ) : canManage && row.member ? (
-          <Select
-            value={row.member.conversationScope ?? "all"}
-            onValueChange={(v) => handleScopeChange(row.member!, v as ConversationScope)}
-            disabled={busyMemberId === row.member.id}
-          >
-            <SelectTrigger className="h-8 w-48">
-              <SelectValue placeholder="Inbox access" />
-            </SelectTrigger>
-            <SelectContent>
-              {SCOPE_OPTIONS.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        ) : (
-          <span className="text-sm text-muted-foreground">
-            {scopeLabel(row.member?.conversationScope)}
-          </span>
-        ),
-    },
-    {
-      key: "numbers",
-      header: "Numbers",
-      cardLabel: "Numbers",
-      cell: (row) =>
-        row.role === "owner" || row.role === "admin" ? (
-          // Same reasoning as "Inbox access": the server resolves owner/admin
-          // to every number regardless of what's stored, so a picker here
-          // would be a control that does nothing.
-          <span className="text-sm text-muted-foreground">All numbers</span>
-        ) : canManage && row.member ? (
-          <NumberAccessPicker
-            value={row.member.numberAccess ?? "all"}
-            onChange={(access) => handleNumberAccessChange(row.member!, access)}
-            numbers={numbers}
-            disabled={busyMemberId === row.member.id}
-          />
-        ) : (
-          <span className="text-sm text-muted-foreground">
-            {numberAccessLabel(row.member?.numberAccess, numbers)}
-          </span>
-        ),
-    },
-    {
-      key: "joined",
-      header: "Joined",
-      cardLabel: "Joined",
-      className: "whitespace-nowrap hide-on-md",
-      sortValue: (row) => row.joined ?? null,
-      cell: (row) => (
-        <span className="text-sm text-muted-foreground">
-          {row.joined ? formatDate(row.joined) : "-"}
-        </span>
-      ),
-    },
-    // Removing people is the one column a non-manager has no business seeing.
-    ...(canManage
-      ? [
-          {
-            key: "actions",
-            header: "Actions",
-            align: "right" as const,
-            card: "actions" as const,
-            cell: (row: TeamRow) =>
-              row.role !== "owner" && row.member ? (
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={busyMemberId === row.member.id}
-                      className="text-destructive hover:text-destructive"
-                    >
-                      {busyMemberId === row.member.id ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Trash2 className="h-3.5 w-3.5" />
-                      )}
-                    </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Remove {row.name}?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        They lose access to this account&apos;s conversations. This can&apos;t be
-                        undone.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction onClick={() => handleRemove(row.member!)}>
-                        Remove
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
+  const memberRow = (row: TeamRow) => {
+    const { member } = row
+    const busy = member !== undefined && busyMemberId === member.id
+    // The server lets an admin and the owner see everything whatever is
+    // stored, so a choice here would be a control that does nothing.
+    const limited = row.role === "agent"
+    return (
+      <li key={row.key} className="flex gap-3 py-4 first:pt-0 last:pb-0">
+        <ChatAvatar name={row.name || row.email} />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <div className="min-w-0 flex-1 basis-40">
+              <p className="break-words text-base">
+                {row.name}
+                {row.userId === currentUserId && <span className="text-sm text-foreground-secondary"> (you)</span>}
+              </p>
+              <p className="break-all text-sm text-foreground-secondary">{row.email}</p>
+            </div>
+            <div className="flex shrink-0 items-center">
+              {canManage && member ? (
+                <>
+                  <Select
+                    value={row.role}
+                    onValueChange={(v) => handleRoleChange(member, v as "admin" | "agent")}
+                    disabled={busy}
+                  >
+                    <SelectTrigger className="h-11 w-28 sm:h-9" aria-label={`Role of ${row.name}`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="admin">Admin</SelectItem>
+                      <SelectItem value="agent">Agent</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        disabled={busy}
+                        aria-label={`Remove ${row.name}`}
+                        className="h-11 w-11 text-destructive hover:text-destructive"
+                      >
+                        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Remove {row.name}?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          They lose access to this account&apos;s conversations. This can&apos;t be undone.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => handleRemove(member)}>Remove</AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </>
               ) : (
-                <span className="text-sm text-muted-foreground">-</span>
-              ),
-          },
-        ]
-      : []),
-  ]
+                <RoleBadge role={row.role} />
+              )}
+            </div>
+          </div>
 
-  const inviteColumns: Column<TeamInvite>[] = [
-    {
-      key: "email",
-      header: "Email",
-      card: "title",
-      sortValue: (invite) => invite.email,
-      cell: (invite) => invite.email,
-    },
-    {
-      key: "role",
-      header: "Role",
-      card: "meta",
-      sortValue: (invite) => invite.role,
-      cell: (invite) => <RoleBadge role={invite.role} />,
-    },
-    {
-      key: "scope",
-      header: "Inbox access",
-      cardLabel: "Inbox access",
-      cell: (invite) => (
-        <span className="text-sm text-muted-foreground">
-          {invite.role === "admin" ? "All conversations" : scopeLabel(invite.conversationScope)}
-        </span>
-      ),
-    },
-    {
-      key: "numbers",
-      header: "Numbers",
-      cardLabel: "Numbers",
-      cell: (invite) => (
-        <span className="text-sm text-muted-foreground">
-          {invite.role === "admin" ? "All numbers" : numberAccessLabel(invite.numberAccess, numbers)}
-        </span>
-      ),
-    },
-    {
-      key: "status",
-      header: "Status",
-      cardLabel: "Status",
-      sortValue: (invite) => invite.status,
-      cell: (invite) => <InviteStatusBadge status={invite.status} />,
-    },
-    {
-      key: "actions",
-      header: "Actions",
-      align: "right",
-      card: "actions",
-      // Only a live invite can be revoked — an accepted or expired one is
-      // history, and the row is kept so "who was invited" stays answerable.
-      cell: (invite) =>
-        invite.status === "pending" ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={busyInviteId === invite.id}
-            onClick={() => handleRevokeInvite(invite)}
-          >
-            {busyInviteId === invite.id ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              "Revoke"
-            )}
-          </Button>
-        ) : (
-          <span className="text-sm text-muted-foreground">-</span>
-        ),
-    },
-  ]
+          {limited && canManage && member ? (
+            <div className="mt-3 flex flex-wrap gap-3">
+              <Access label="Inbox access">
+                <Select
+                  value={member.conversationScope ?? "all"}
+                  onValueChange={(v) => handleScopeChange(member, v as ConversationScope)}
+                  disabled={busy}
+                >
+                  <SelectTrigger className="h-11 w-full sm:h-9" aria-label={`Inbox access of ${row.name}`}>
+                    <SelectValue placeholder="Inbox access" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SCOPE_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Access>
+              <Access label="Numbers">
+                <NumberAccessPicker
+                  value={member.numberAccess ?? "all"}
+                  onChange={(access) => handleNumberAccessChange(member, access)}
+                  numbers={numbers}
+                  disabled={busy}
+                />
+              </Access>
+            </div>
+          ) : (
+            <p className="mt-0.5 text-sm text-foreground-secondary">
+              {limited
+                ? `${scopeLabel(member?.conversationScope)}. ${numberAccessLabel(member?.numberAccess, numbers)}.`
+                : "All conversations, all numbers."}
+            </p>
+          )}
+          {row.joined && <p className="mt-2 text-xs text-muted-foreground">Joined {formatDate(row.joined)}</p>}
+        </div>
+      </li>
+    )
+  }
+
+  const inviteRow = (invite: TeamInvite) => (
+    <li key={invite.id} className="flex gap-3 py-4 first:pt-0 last:pb-0">
+      <ChatAvatar name={invite.email} />
+      <div className="min-w-0 flex-1">
+        <p className="break-all text-base">{invite.email}</p>
+        <p className="mt-0.5 text-sm text-foreground-secondary">
+          {invite.role === "admin"
+            ? "All conversations, all numbers."
+            : `${scopeLabel(invite.conversationScope)}. ${numberAccessLabel(invite.numberAccess, numbers)}.`}
+        </p>
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+          <RoleBadge role={invite.role} />
+          <InviteStatusBadge status={invite.status} />
+        </div>
+      </div>
+      {/* Only a live invite can be revoked. An accepted or expired one is
+          history, kept so "who was invited" stays answerable. */}
+      {invite.status === "pending" && (
+        <Button
+          variant="ghost"
+          className="h-11 shrink-0 self-center"
+          disabled={busyInviteId === invite.id}
+          onClick={() => handleRevokeInvite(invite)}
+        >
+          {busyInviteId === invite.id ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Revoking" /> : "Revoke"}
+        </Button>
+      )}
+    </li>
+  )
 
   return (
-    <div className="space-y-6">
-      <div>
-        <Button variant="ghost" size="sm" asChild className="mb-2 -ml-2">
-          <Link href="/dashboard/settings">
-            <ArrowLeft className="mr-2 h-4 w-4" /> Settings
-          </Link>
-        </Button>
-        <PageHeader
-          title="Team"
-          description="Who can sign in to this account, what they can do, and how much of the inbox they see."
-          actions={
-            canManage ? (
-              <Button onClick={() => setShowAdd(true)} disabled={!accountId}>
-                <UserPlus className="mr-2 h-4 w-4" /> Invite member
-              </Button>
-            ) : undefined
-          }
-        />
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Team Members</CardTitle>
-          <CardDescription>
-            Admins and the owner always see every conversation; an agent sees as much of the inbox
-            as their access allows.
+    <SettingsPage
+      needsAccount
+      title="Team"
+      intro="Who can sign in to this account, what they can do, and how much of the inbox they see."
+      actions={
+        canManage ? (
+          <Button
+            className="h-11 max-sm:w-11 max-sm:px-0 sm:h-10"
+            aria-label="Invite member"
+            onClick={() => setShowAdd(true)}
+            disabled={!accountId}
+          >
+            <UserPlus className="h-4 w-4 sm:mr-2" /> <span className="max-sm:hidden">Invite member</span>
+          </Button>
+        ) : undefined
+      }
+    >
+      <DetailSection
+        title="Team members"
+        description={
+          <>
+            Admins and the owner always see every conversation; an agent sees as much of the inbox as their access
+            allows.
             {!canManage && !loading && " Only the owner and admins can manage the team."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <DataTable
-            columns={memberColumns}
-            rows={rows}
-            getRowKey={(row) => row.key}
-            isLoading={!resolved || loading}
-            skeletonRows={3}
-            error={
-              error ? (
-                <EmptyState
-                  plain
-                  icon={TriangleAlert}
-                  title="Couldn’t load the team"
-                  description={error}
-                />
-              ) : undefined
-            }
-            empty={
-              <EmptyState
-                plain
-                icon={Users}
-                title={accountId ? "No team members yet" : "No connected account yet"}
-                description={
-                  accountId
-                    ? "Add a teammate to share this inbox."
-                    : "Link a WhatsApp account before inviting teammates."
-                }
-              />
+          </>
+        }
+      >
+        {/* With no account the members are never asked for, so `loading` never ends. */}
+        {!resolved || (accountId && loading && rows.length === 0) ? (
+          <RowsSkeleton rows={3} label="Loading the team" />
+        ) : error ? (
+          <EmptyState plain icon={TriangleAlert} title="Couldn’t load the team" description={error} action={<Button variant="outline" onClick={() => void refetch()} disabled={loading}>Try again</Button>} />
+        ) : rows.length > 0 ? (
+          <ul aria-label="Team members" className="divide-y divide-border-subtle">
+            {rows.map(memberRow)}
+          </ul>
+        ) : (
+          <EmptyState
+            plain
+            icon={Users}
+            title={accountId ? "No team members yet" : "No connected account yet"}
+            description={
+              accountId ? "Add a teammate to share this inbox." : "Link a WhatsApp account before inviting teammates."
             }
           />
-        </CardContent>
-      </Card>
+        )}
+      </DetailSection>
 
       {canManage && (invites.length > 0 || invitesError) && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Invitations</CardTitle>
-            <CardDescription>
-              Everyone you invite appears here until they accept. Each invitation expires after
-              seven days and works once, for the address it was sent to.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <DataTable
-              columns={inviteColumns}
-              rows={invites}
-              getRowKey={(invite) => invite.id}
-              isLoading={invitesLoading}
-              skeletonRows={2}
-              error={
-                invitesError ? (
-                  <EmptyState
-                    plain
-                    icon={TriangleAlert}
-                    title="Couldn't load the invitations"
-                    description={`${invitesError}. Any outstanding invitations are still valid. This is a connection problem, not a revocation.`}
-                    action={
-                      <Button variant="outline" onClick={fetchInvites}>
-                        Try again
-                      </Button>
-                    }
-                  />
-                ) : undefined
+        <DetailSection
+          title="Invitations"
+          description="Everyone you invite appears here until they accept. Each invitation expires after seven days and works once, for the address it was sent to."
+        >
+          {invitesError ? (
+            <EmptyState
+              plain
+              icon={TriangleAlert}
+              title="Couldn't load the invitations"
+              description={`${invitesError}. Any outstanding invitations are still valid. This is a connection problem, not a revocation.`}
+              action={
+                <Button variant="outline" onClick={fetchInvites} disabled={invitesLoading}>
+                  Try again
+                </Button>
               }
             />
-          </CardContent>
-        </Card>
+          ) : (
+            <ul aria-label="Invitations" className="divide-y divide-border-subtle">
+              {invites.map(inviteRow)}
+            </ul>
+          )}
+        </DetailSection>
       )}
 
       {/* Joining *another* team. Everyone on this page is already in this one,
           so a full card read as part of managing it — collapsed to one line
           until asked for. */}
       {!inviteCodeOpen ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed px-4 py-3 text-sm">
-          <span className="text-muted-foreground">Invited to join a different team?</span>
-          <Button variant="outline" size="sm" onClick={() => setShowInviteCode(true)}>
-            Enter invitation code
-          </Button>
-        </div>
+        <DetailSection>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span className="text-foreground-secondary">Invited to join a different team?</span>
+            <Button variant="outline" className="h-11 sm:h-9" onClick={() => setShowInviteCode(true)}>
+              Enter invitation code
+            </Button>
+          </div>
+        </DetailSection>
       ) : (
-        <Card>
-          <CardHeader>
-            <CardTitle>Join another team</CardTitle>
-            <CardDescription>
-              Paste the code from your invitation email. It only works for the address the
-              invitation was sent to.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
+        <DetailSection
+          title="Join another team"
+          description="Paste the code from your invitation email. It only works for the address the invitation was sent to."
+        >
+          <div className="space-y-3">
             {/* Wrong address is the usual reason a code fails, and the server
                 won't say so (it answers every failure the same way) — so show
                 which address this is before they try. */}
@@ -906,8 +794,8 @@ export default function TeamSettingsPage() {
                 </Button>
               ) : null}
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </DetailSection>
       )}
 
       <Dialog open={!!createdInvite} onOpenChange={(open) => !open && setCreatedInvite(null)}>
@@ -1050,7 +938,7 @@ export default function TeamSettingsPage() {
                 </p>
               </div>
             )}
-            {addError && <p className="text-sm text-destructive">{addError}</p>}
+            {addError && <p role="alert" className="text-sm text-destructive">{addError}</p>}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowAdd(false)} disabled={isAdding}>
@@ -1063,6 +951,6 @@ export default function TeamSettingsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </SettingsPage>
   )
 }

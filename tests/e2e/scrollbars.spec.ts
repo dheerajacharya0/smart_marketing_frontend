@@ -11,7 +11,11 @@ for (const path of ["/dashboard", "/dashboard/ai", "/dashboard/results", "/dashb
     await useSampleApi(page)
     await page.goto(path)
     await page.waitForLoadState("networkidle")
-    const main = await page.locator("main").last().evaluate((m: HTMLElement) => ({ bar: m.offsetWidth - m.clientWidth, extra: m.scrollWidth - m.clientWidth }))
+    // A two-pane page scrolls its open pane, the rest scroll `main`.
+    const main = await page.locator("main").last().evaluate((el: HTMLElement) => {
+      const m = el.querySelector<HTMLElement>("[data-detail-scroll]") ?? el
+      return ({ bar: m.offsetWidth - m.clientWidth, extra: m.scrollWidth - m.clientWidth })
+    })
     expect(main.bar, "the page is tall enough to show a scrollbar").toBeGreaterThan(0)
     expect(main.extra).toBe(0)
   })
@@ -23,7 +27,7 @@ for (const width of [390, 820]) {
     await page.setViewportSize({ width, height: 800 })
     await page.goto("/dashboard/ai")
     const main = page.locator("main").last()
-    await expect(main.locator(".stream-fibre")).toBeAttached({ timeout: 20_000 })
+    await expect(main.locator("svg.stream")).toBeAttached({ timeout: 20_000 })
     expect(await main.evaluate((m) => m.scrollWidth - m.clientWidth)).toBe(0)
   })
 }

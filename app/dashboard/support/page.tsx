@@ -1,10 +1,9 @@
 "use client"
 
 import { useState } from "react"
-import Link from "next/link"
-import { ArrowLeft, LifeBuoy, Mail, Send, Ticket } from "lucide-react"
+import { LifeBuoy, Mail, Send, Ticket } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { DetailSection } from "@/components/detail-pane"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
@@ -16,7 +15,8 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { PageHeader } from "@/components/page-header"
+import { LoadFailed } from "@/components/load-failed"
+import { SettingsPage } from "@/components/settings/settings-page"
 import { EmptyState } from "@/components/empty-state"
 import { StatusPill } from "@/components/status-pill"
 import { useAccountId } from "@/hooks/use-account-id"
@@ -64,7 +64,7 @@ const FAQS = [
   {
     question: "How do I connect my WhatsApp Business Account?",
     answer:
-      "Go to WhatsApp in the sidebar and click 'Connect WhatsApp'. That runs Meta's Embedded Signup, which links your Facebook Business Manager and WhatsApp Business Account in one flow.",
+      "Open Settings, then WhatsApp numbers, and click 'Connect a number'. That runs Meta's Embedded Signup, which links your Facebook Business Manager and WhatsApp Business Account in one flow.",
   },
   {
     question: "What are the messaging limits?",
@@ -75,9 +75,9 @@ const FAQS = [
 
 export default function SupportPage() {
   const supportEmail = env.NEXT_PUBLIC_SUPPORT_EMAIL
-  const { accountId, resolved } = useAccountId()
+  const { accountId, resolved, error: accountError, retry } = useAccountId()
   const queryClient = useQueryClient()
-  const { data: tickets, isLoading: isLoadingTickets } = useSupportTickets(accountId)
+  const { data: tickets, isLoading: isLoadingTickets, isError: ticketsFailed, refetch: refetchTickets } = useSupportTickets(accountId)
 
   const [category, setCategory] = useState<SupportTicketCategory>("billing")
   const [subject, setSubject] = useState("")
@@ -109,166 +109,142 @@ export default function SupportPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <Button variant="ghost" size="sm" asChild className="mb-2 -ml-2">
-          <Link href="/dashboard">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to dashboard
-          </Link>
-        </Button>
-        <PageHeader title="Help & Support" description="Answers to common questions, and how to reach us." />
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-        <div className="space-y-6 md:col-span-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>File a ticket</CardTitle>
-              <CardDescription>We&apos;ll follow up by email on the address on your account.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {!resolved ? null : !accountId ? (
-                <EmptyState
-                  icon={Ticket}
-                  title="No account to file this against"
-                  description="Connect a WhatsApp account first, then come back here to open a ticket."
-                  plain
-                />
-              ) : (
-                <>
-                  <div className="grid gap-2">
-                    <Label htmlFor="ticket-category">Category</Label>
-                    <Select value={category} onValueChange={(v) => setCategory(v as SupportTicketCategory)}>
-                      <SelectTrigger id="ticket-category">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {CATEGORIES.map((c) => (
-                          <SelectItem key={c.value} value={c.value}>
-                            {c.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="grid gap-2">
-                    <Label htmlFor="ticket-subject">Subject</Label>
-                    <Input
-                      id="ticket-subject"
-                      value={subject}
-                      onChange={(e) => setSubject(e.target.value)}
-                      placeholder="Short summary of the problem"
-                      maxLength={200}
-                    />
-                  </div>
-                  <div className="grid gap-2">
-                    <Label htmlFor="ticket-description">What's going on?</Label>
-                    <Textarea
-                      id="ticket-description"
-                      value={description}
-                      onChange={(e) => setDescription(e.target.value)}
-                      placeholder="Include your account email and, if it's about a campaign or message, the number involved."
-                      rows={5}
-                      maxLength={5000}
-                    />
-                  </div>
-                  {submitError && (
-                    <Alert variant="destructive">
-                      <AlertDescription>{submitError}</AlertDescription>
-                    </Alert>
-                  )}
-                  <Button onClick={submit} disabled={!canSubmit || submitting}>
-                    <Send className="mr-2 h-4 w-4" />
-                    {submitting ? "Filing…" : "File ticket"}
-                  </Button>
-                </>
-              )}
-            </CardContent>
-          </Card>
-
-          {accountId && (
-            <Card>
-              <CardHeader>
-                <CardTitle>Your tickets</CardTitle>
-                <CardDescription>Status updates as we work through them.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {isLoadingTickets ? (
-                  <p className="text-sm text-muted-foreground">Loading…</p>
-                ) : !tickets || tickets.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No tickets filed yet.</p>
-                ) : (
-                  <div className="space-y-3">
-                    {tickets.map((t) => (
-                      <div
-                        key={t.id}
-                        className="flex items-start justify-between gap-3 border-b pb-3 last:border-0 last:pb-0"
-                      >
-                        <div>
-                          <p className="font-medium">{t.subject}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {CATEGORIES.find((c) => c.value === t.category)?.label ?? t.category} ·{" "}
-                            {new Date(t.createdAt).toLocaleDateString()}
-                          </p>
-                        </div>
-                        <StatusPill status={t.status} />
-                      </div>
+    <SettingsPage title="Contact support" intro="Answers to common questions, and how to reach us.">
+      <DetailSection
+        title="File a ticket"
+        description={<>We&apos;ll follow up by email on the address on your account.</>}
+      >
+        <div className="space-y-4">
+          {!resolved ? null : !accountId && accountError ? (
+            <LoadFailed message="Couldn't load your account, so a ticket can't be filed yet. You can still email us below." onRetry={() => void retry()} />
+          ) : !accountId ? (
+            <EmptyState
+              plain
+              icon={Ticket}
+              title="No account to file this against"
+              description="Connect a WhatsApp account first, then come back here to open a ticket."
+            />
+          ) : (
+            <>
+              <div className="grid gap-2">
+                <Label htmlFor="ticket-category">Category</Label>
+                <Select value={category} onValueChange={(v) => setCategory(v as SupportTicketCategory)}>
+                  <SelectTrigger id="ticket-category">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {CATEGORIES.map((c) => (
+                      <SelectItem key={c.value} value={c.value}>
+                        {c.label}
+                      </SelectItem>
                     ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          )}
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Frequently asked questions</CardTitle>
-              <CardDescription>Quick answers to common questions</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                {FAQS.map((faq) => (
-                  <div key={faq.question} className="border-b pb-4 last:border-0 last:pb-0">
-                    <h4 className="mb-2 font-medium">{faq.question}</h4>
-                    <p className="text-sm text-muted-foreground">{faq.answer}</p>
-                  </div>
-                ))}
+                  </SelectContent>
+                </Select>
               </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        <div className="space-y-6 md:col-span-1">
-          <Card>
-            <CardHeader>
-              <CardTitle>Email us directly</CardTitle>
-              <CardDescription>For anything that doesn&apos;t fit a ticket.</CardDescription>
-            </CardHeader>
-            <CardContent className={supportEmail ? undefined : "p-0"}>
-              {supportEmail ? (
-                <div className="space-y-4">
-                  <Button asChild variant="outline" className="w-full">
-                    <a href={`mailto:${supportEmail}`}>
-                      <Mail className="mr-2 h-4 w-4" />
-                      Email support
-                    </a>
-                  </Button>
-                  <p className="break-all text-center text-xs text-muted-foreground">
-                    {supportEmail}
-                  </p>
-                </div>
-              ) : (
-                <EmptyState
-                  icon={LifeBuoy}
-                  title="Support contact isn't set up yet"
-                  description="No support address has been configured for this deployment, so there's nowhere to route a request right now. If you're running this instance, set NEXT_PUBLIC_SUPPORT_EMAIL."
+              <div className="grid gap-2">
+                <Label htmlFor="ticket-subject">Subject</Label>
+                <Input
+                  id="ticket-subject"
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                  placeholder="Short summary of the problem"
+                  maxLength={200}
                 />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="ticket-description">What's going on?</Label>
+                <Textarea
+                  id="ticket-description"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Include your account email and, if it's about a campaign or message, the number involved."
+                  rows={5}
+                  maxLength={5000}
+                />
+              </div>
+              {submitError && (
+                <Alert variant="destructive">
+                  <AlertDescription>{submitError}</AlertDescription>
+                </Alert>
               )}
-            </CardContent>
-          </Card>
+              <Button onClick={submit} disabled={!canSubmit || submitting}>
+                <Send className="mr-2 h-4 w-4" />
+                {submitting ? "Filing…" : "File ticket"}
+              </Button>
+            </>
+          )}
         </div>
-      </div>
-    </div>
+      </DetailSection>
+
+      {accountId && (
+        <DetailSection
+          title="Your tickets"
+          description="Status updates as we work through them."
+        >
+          {isLoadingTickets ? (
+            <p className="text-sm text-muted-foreground">Loading…</p>
+          ) : ticketsFailed && !tickets ? (
+            <LoadFailed message="Couldn't load your tickets. Any you filed are safe." onRetry={() => void refetchTickets()} />
+          ) : !tickets || tickets.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No tickets filed yet.</p>
+          ) : (
+            <div className="space-y-3">
+              {tickets.map((t) => (
+                <div
+                  key={t.id}
+                  className="flex items-start justify-between gap-3 border-b pb-3 last:border-0 last:pb-0"
+                >
+                  <div>
+                    <p className="font-medium">{t.subject}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {CATEGORIES.find((c) => c.value === t.category)?.label ?? t.category} ·{" "}
+                      {new Date(t.createdAt).toLocaleDateString()}
+                    </p>
+                  </div>
+                  <StatusPill status={t.status} />
+                </div>
+              ))}
+            </div>
+          )}
+        </DetailSection>
+      )}
+
+      <DetailSection
+        title="Frequently asked questions"
+        description="Quick answers to common questions"
+      >
+        <div className="space-y-4">
+          {FAQS.map((faq) => (
+            <div key={faq.question} className="border-b pb-4 last:border-0 last:pb-0">
+              <h3 className="mb-1 font-medium">{faq.question}</h3>
+              <p className="text-sm text-muted-foreground">{faq.answer}</p>
+            </div>
+          ))}
+        </div>
+      </DetailSection>
+
+      <DetailSection title="Email us directly" description={<>For anything that doesn&apos;t fit a ticket.</>}>
+        {supportEmail ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <Button asChild variant="outline" className="h-11 sm:h-10">
+              <a href={`mailto:${supportEmail}`}>
+                <Mail className="mr-2 h-4 w-4" />
+                Email support
+              </a>
+            </Button>
+            <p className="break-all text-sm text-muted-foreground">
+              {supportEmail}
+            </p>
+          </div>
+        ) : (
+          <EmptyState
+            plain
+            icon={LifeBuoy}
+            title="Support contact isn't set up yet"
+            description="No support address has been configured for this deployment, so there's nowhere to route a request right now. If you're running this instance, set NEXT_PUBLIC_SUPPORT_EMAIL."
+          />
+        )}
+      </DetailSection>
+    </SettingsPage>
   )
 }

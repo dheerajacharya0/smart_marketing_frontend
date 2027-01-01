@@ -7,7 +7,7 @@ import { Loader2, Plus, Tags, Trash2 } from "lucide-react"
 import { toast } from "react-hot-toast"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { DetailSection } from "@/components/detail-pane"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -58,42 +58,42 @@ export function AiTagsCard({ accountId, phoneNumberId, numberLabel }: Props) {
   const status = getErrorStatus(query.error)
   if (status === 403 || status === 404) return null
 
-  const header = (
-    <CardHeader>
-      <CardTitle className="flex items-center gap-2 text-base">
+  const header = {
+    title: (
+      <span className="flex items-center gap-2">
         <Tags className="h-4 w-4 text-primary" aria-hidden />
         Sorts chats with labels{numberLabel ? ` · ${numberLabel}` : ""}
-      </CardTitle>
-      <CardDescription>
+      </span>
+    ),
+    description: (
+      <>
         Reads what customers write and adds the labels from your list that fit, in every chat. It never removes one.
         A new label can start a rule or a follow-up.
-      </CardDescription>
-    </CardHeader>
-  )
+      </>
+    ),
+  }
 
   if (query.isLoading) {
     return (
-      <Card>
-        {header}
-        <CardContent className="space-y-3">
+      <DetailSection {...header}>
+        <div className="space-y-3">
           <Skeleton className="h-6 w-40" />
           <Skeleton className="h-24 w-full" />
-        </CardContent>
-      </Card>
+        </div>
+      </DetailSection>
     )
   }
 
   if (query.isError || !query.data) {
     return (
-      <Card>
-        {header}
-        <CardContent className="flex items-center gap-3 text-sm text-muted-foreground">
+      <DetailSection {...header}>
+        <div className="flex items-center gap-3 text-sm text-muted-foreground">
           Couldn&apos;t load the AI label settings.
           <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
             Try again
           </Button>
-        </CardContent>
-      </Card>
+        </div>
+      </DetailSection>
     )
   }
 
@@ -137,9 +137,8 @@ export function AiTagsCard({ accountId, phoneNumberId, numberLabel }: Props) {
   }
 
   return (
-    <Card>
-      {header}
-      <CardContent className="space-y-5">
+    <DetailSection {...header}>
+      <div className="space-y-5">
         {!settings.planAllows && (
           <p className="rounded-md border border-border-subtle bg-muted/50 p-3 text-sm">
             AI labels are part of the Growth and Pro plans.{" "}
@@ -284,7 +283,7 @@ export function AiTagsCard({ accountId, phoneNumberId, numberLabel }: Props) {
             )}
           </div>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </DetailSection>
   )
 }

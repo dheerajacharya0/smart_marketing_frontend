@@ -160,6 +160,11 @@ export function useActiveNumber({ followOtherTabs = false }: { followOtherTabs?:
     if (!followOtherTabs) return
     const onNumbersChanged = async () => {
       const before = activeIdRef.current
+      // These keep their answer for minutes too. "No account" is wrong from the
+      // moment a first number connects, and so is a list without the new one.
+      for (const key of ["account-id", "facebook-accounts", "phone-numbers", "entitlement-usage"]) {
+        void queryClient.invalidateQueries({ queryKey: [key] })
+      }
       const res = await query.refetch()
       const next = res.data?.active ?? null
       // The active number itself changed (it was disconnected and the lookup
@@ -173,7 +178,7 @@ export function useActiveNumber({ followOtherTabs = false }: { followOtherTabs?:
     return () => window.removeEventListener(NUMBERS_CHANGED_EVENT, onNumbersChanged)
     // `query.refetch` is stable for the life of the observer.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [followOtherTabs, afterSwitch])
+  }, [followOtherTabs, afterSwitch, queryClient])
 
   const hasNoNumber = mounted && (!userId || (query.isSuccess && !query.isFetching && !query.data?.active))
 

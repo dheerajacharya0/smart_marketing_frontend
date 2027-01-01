@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react"
 import { Check, Loader2, Search, X } from "lucide-react"
+import { LoadFailed } from "@/components/load-failed"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
@@ -26,6 +27,7 @@ export function TagAudiencePicker({
   value,
   onChange,
   knownTags,
+  onRetry,
   breakdown,
   breakdownTotal,
   breakdownLoading,
@@ -33,6 +35,8 @@ export function TagAudiencePicker({
   value: TagAudience
   onChange: (next: TagAudience) => void
   knownTags: ContactTag[]
+  /** Set when the labels could not be loaded. */
+  onRetry?: () => void
   /** Tags carried by people matching the starting tags; null while unknown. */
   breakdown: { tag: string; count: number }[] | null
   /** People matching the starting tags (before refinements). */
@@ -179,6 +183,8 @@ export function TagAudiencePicker({
             </Button>
           )}
         </div>
+      ) : onRetry ? (
+        <LoadFailed className="py-2" message="Couldn't load your labels." onRetry={onRetry} />
       ) : (
         <p className="text-xs text-muted-foreground">
           No labels yet. Upload contacts above and label them, or label people on the Contacts page.

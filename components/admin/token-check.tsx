@@ -41,7 +41,7 @@ export function TokenCheck({ accountId }: { accountId: string }) {
         {loading ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <KeyRound className="mr-1.5 h-3.5 w-3.5" />}
         {result ? "Check token again" : "Check Facebook token"}
       </Button>
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {result && !result.checked && <p className="text-sm text-muted-foreground">{NOT_CHECKED[result.reason]}</p>}
       {result && result.checked && (
         <div className="space-y-2 rounded-md border p-3 text-sm">

@@ -2,6 +2,7 @@
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ConversationChargeNote } from "@/components/cost-estimate"
+import { LoadFailed } from "@/components/load-failed"
 import { NoApprovedTemplates } from "@/components/no-approved-templates"
 import { TemplateHeaderMediaField } from "@/components/template-header-media-field"
 import { TemplateInputsFields } from "@/components/whatsapp/template-inputs"
@@ -19,6 +20,7 @@ export function TemplateActionFields({
   onChange,
   templates,
   allTemplates,
+  onReloadTemplates,
   accountId,
   phoneNumberId,
   attributeKeys,
@@ -29,11 +31,15 @@ export function TemplateActionFields({
   templates: WhatsappTemplate[]
   /** Every status, for the empty state's review/rejected counts; null while loading. */
   allTemplates?: WhatsappTemplate[] | null
+  /** Set when the templates could not be loaded. */
+  onReloadTemplates?: () => void
   accountId: string | null
   phoneNumberId: string | null
   attributeKeys: string[]
   idPrefix: string
 }) {
+  // The template already saved on the rule stays as it is.
+  if (onReloadTemplates) return <LoadFailed message="Couldn't load your templates." onRetry={onReloadTemplates} />
   if (allTemplates && templates.length === 0) {
     return <NoApprovedTemplates templates={allTemplates} returnTo="/dashboard/automation" />
   }

@@ -372,6 +372,17 @@ function answer(path: string, query: URLSearchParams, options: SampleOptions): u
     [/^\/payments\/razorpay/, options.razorpay ? { connected: true, id: "r1", provider: "razorpay", mode: "test", status: "connected", lastError: null, webhookSeenAt: null, connectedAt: ago(300) } : { connected: false }],
     [/^\/payments\/links\/chat/, options.razorpay ? [{ id: "l1", provider: "razorpay", phoneNumberId: "p1", contactWaId: contacts[0].waId, amountMinor: 149900, amount: "₹1,499.00", currency: "INR", description: "Sample lamp", status: "paid", shortUrl: null, expiresAt: null, source: "manual", paidAt: ago(80), amountRefundedMinor: 0, createdAt: ago(90) }] : []],
     [/^\/api-keys\/usage/, { totalRequests: 0, endpoints: [] }],
+    [/^\/integrations\/stores/, { platforms: { shopify: { available: true }, woocommerce: { available: true } }, stores: [] }],
+    [/^\/billing\/plans/, (["starter", "growth", "pro"] as const).map((tier, i) => {
+      const price = (months: number) => ({ amountUnits: 1000 * (i + 1) * months, taxPercent: 18, grossUnits: 1180 * (i + 1) * months })
+      const pricing = { monthly: price(1), quarterly: price(3), yearly: price(12) }
+      return {
+        tier,
+        pricing,
+        extraNumberPricing: tier === "pro" ? pricing : null,
+        limits: { numbers: [1, 3, 5][i], broadcastsPerMonth: i ? null : 5, activeDrips: 10 * i, chatbotJourneys: 10 * i, publishedFlows: 10 * i, api: i > 0, aiDraftsPerMonth: 100 * (i + 1), aiCalling: i > 0, support: "priority_email" },
+      }
+    })],
     [/^\/entitlements\/usage/, {
       plan: "growth",
       trialEndsAt: null,

@@ -1,11 +1,10 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useQueryClient } from "@tanstack/react-query"
 import {
   AlertTriangle,
-  ArrowLeft,
   ArrowRight,
   BarChart3,
   Check,
@@ -17,14 +16,9 @@ import {
   Sparkles,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { DetailSection } from "@/components/detail-pane"
+import { LoadFailed } from "@/components/load-failed"
+import { SettingsPage } from "@/components/settings/settings-page"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -39,11 +33,11 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import { PageHeader } from "@/components/page-header"
 import { SubscriptionInvoicesTable } from "@/components/billing/subscription-invoices-table"
 import { TaxProfileCard } from "@/components/billing/tax-profile-card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useAccountId } from "@/hooks/use-account-id"
+import { useAccountRole } from "@/hooks/use-account-role"
 import {
   refreshOwnerPlan,
   useEntitlementUsage,
@@ -145,39 +139,39 @@ function featureLines(entry: PlanCatalogEntry): FeatureLine[] {
     ...(l.aiRepliesPerMonth === undefined
       ? []
       : [
-          {
-            text: `${l.aiRepliesPerMonth?.toLocaleString("en-IN") ?? "Unlimited"} AI reply suggestions / month`,
-            included: true,
-          },
-        ]),
+        {
+          text: `${l.aiRepliesPerMonth?.toLocaleString("en-IN") ?? "Unlimited"} AI reply suggestions / month`,
+          included: true,
+        },
+      ]),
     ...(l.aiAutoRepliesPerMonth === undefined
       ? []
       : [
-          l.aiAutoRepliesPerMonth === 0
-            ? { text: "No AI auto-reply", included: false }
-            : {
-                text: `${l.aiAutoRepliesPerMonth?.toLocaleString("en-IN") ?? "Unlimited"} AI auto-replies / month`,
-                included: true,
-              },
-        ]),
+        l.aiAutoRepliesPerMonth === 0
+          ? { text: "No AI auto-reply", included: false }
+          : {
+            text: `${l.aiAutoRepliesPerMonth?.toLocaleString("en-IN") ?? "Unlimited"} AI auto-replies / month`,
+            included: true,
+          },
+      ]),
     ...(l.aiTagsPerMonth === undefined
       ? []
       : [
-          l.aiTagsPerMonth === 0
-            ? { text: "No AI labelling", included: false }
-            : {
-                text: `AI labelling: ${l.aiTagsPerMonth?.toLocaleString("en-IN") ?? "unlimited"} checks / month`,
-                included: true,
-              },
-        ]),
+        l.aiTagsPerMonth === 0
+          ? { text: "No AI labelling", included: false }
+          : {
+            text: `AI labelling: ${l.aiTagsPerMonth?.toLocaleString("en-IN") ?? "unlimited"} checks / month`,
+            included: true,
+          },
+      ]),
     ...(l.aiSegmentDraftsPerMonth === undefined
       ? []
       : [
-          {
-            text: `${l.aiSegmentDraftsPerMonth?.toLocaleString("en-IN") ?? "Unlimited"} AI segment drafts / month`,
-            included: true,
-          },
-        ]),
+        {
+          text: `${l.aiSegmentDraftsPerMonth?.toLocaleString("en-IN") ?? "Unlimited"} AI segment drafts / month`,
+          included: true,
+        },
+      ]),
     { text: l.api ? "API & webhooks" : "No API access", included: l.api },
     { text: l.aiCalling ? "WhatsApp Calling" : "No calling", included: l.aiCalling },
     { text: SUPPORT_LABEL[l.support] ?? l.support, included: true },
@@ -188,6 +182,9 @@ type Phase = "idle" | "starting" | "checkout" | "confirming" | "unavailable"
 
 export default function PlanPage() {
   const { accountId, resolved } = useAccountId()
+  // The server shows money only to the owner and admins. An agent still sees which plan they work on.
+  const isAgent = useAccountRole().role === "agent"
+  const billingId = isAgent ? null : accountId
   const queryClient = useQueryClient()
   const [period, setPeriod] = useState<BillingPeriod>("monthly")
   const [phase, setPhase] = useState<Phase>("idle")
@@ -207,10 +204,10 @@ export default function PlanPage() {
     }
   }, [])
 
-  const { data: catalog, isLoading: catalogLoading } = usePlanCatalog()
+  const { data: catalog, error: catalogError, refetch: refetchCatalog } = usePlanCatalog()
   const { data: usage } = useEntitlementUsage(accountId)
-  const { data: subscription } = useSubscription(accountId)
-  const { data: numberAddon } = useNumberAddon(accountId)
+  const { data: subscription, isError: subscriptionFailed, refetch: refetchSubscription } = useSubscription(billingId)
+  const { data: numberAddon, isError: addonFailed, refetch: refetchAddon } = useNumberAddon(billingId)
   const { data: launchDeal } = useLaunchDealStatus()
   const trialDays = trialDaysLeft(usage?.trialEndsAt)
   // Cheapest tier that actually has the feature the user got bounced here for.
@@ -220,17 +217,29 @@ export default function PlanPage() {
   const [addonQuantityInput, setAddonQuantityInput] = useState<number | null>(null)
   const [addonPhase, setAddonPhase] = useState<Phase>("idle")
   const [addonError, setAddonError] = useState<string | null>(null)
-  const addonQuantity = addonQuantityInput ?? numberAddon?.quantity ?? 0
+  // The server answers with the latest purchase whatever became of it: one
+  // closed at checkout or already ended gives no numbers, and must not stop a new one.
+  const liveAddon = numberAddon && ["authenticated", "active", "halted"].includes(numberAddon.status) ? numberAddon : null
+  const ownedExtra = liveAddon?.quantity ?? 0
+  const addonQuantity = addonQuantityInput ?? ownedExtra
 
   const refresh = () => {
     void refreshOwnerPlan(queryClient)
   }
 
+  // The button pressed can be a screen away from where the problem is said.
+  const problemRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (inlineError || phase === "unavailable") problemRef.current?.scrollIntoView({ block: "center" })
+  }, [inlineError, phase])
+
   const busy = phase === "starting" || phase === "checkout" || phase === "confirming"
+  // Until we know whether they already pay, no button may start a second subscription.
+  const subscriptionUnknown = Boolean(accountId) && subscription === undefined
   const subscriptionLive = subscription?.status === "active" || subscription?.status === "halted"
 
   const subscribe = async (tier: PlanTier) => {
-    if (!accountId || busy) return
+    if (!accountId || busy || subscriptionUnknown) return
     setInlineError(null)
     setPendingTier(tier)
     setPhase("starting")
@@ -379,35 +388,30 @@ export default function PlanPage() {
   }
 
   const cancelNumberAddonNow = async () => {
-    if (!accountId) return
+    if (!accountId || addonPhase !== "idle") return
     setAddonError(null)
+    setAddonPhase("starting")
     try {
       await cancelNumberAddon(accountId)
       refreshAddon()
       setAddonQuantityInput(null)
     } catch (err) {
       setAddonError(getErrorMessage(err, "Couldn't cancel the extra-number add-on"))
+    } finally {
+      setAddonPhase("idle")
     }
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <Button variant="ghost" size="sm" asChild className="mb-2 -ml-2">
-          <Link href="/dashboard/settings">
-            <ArrowLeft className="mr-2 h-4 w-4" /> Settings
-          </Link>
-        </Button>
-        <PageHeader
-          title="Plan & billing"
-          description="Starter, Growth or Pro. Meta's own messaging charges are always separate and billed direct to your card."
-        />
-      </div>
-
-      <>
-        {reason === "calling" && (
-          <Card variant="highlight" className="overflow-hidden">
-            <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+    <SettingsPage
+      needsAccount
+      title="Plan & billing"
+      intro="Starter, Growth or Pro. Meta's own messaging charges are always separate and billed direct to your card."
+    >
+      <DetailSection>
+        <div className="space-y-4">
+          {reason === "calling" && (
+            <div className="flex flex-col gap-4 rounded-lg bg-primary-soft p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-3.5">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
                   <Phone className="h-5 w-5" />
@@ -424,11 +428,11 @@ export default function PlanPage() {
                   </p>
                 </div>
               </div>
-              {accountId && callingEntry && (
+              {accountId && !isAgent && callingEntry && (
                 <Button
                   size="lg"
                   className="shrink-0 gap-2"
-                  disabled={busy}
+                  disabled={busy || subscriptionUnknown}
                   onClick={() => subscribe(callingEntry.tier)}
                 >
                   {busy && pendingTier === callingEntry.tier ? (
@@ -438,25 +442,24 @@ export default function PlanPage() {
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               )}
-            </CardContent>
-          </Card>
-        )}
+            </div>
+          )}
 
-        {resolved && !accountId && (
-          <Alert>
-            <Sparkles className="h-4 w-4" />
-            <AlertTitle>Browsing without a connected number</AlertTitle>
-            <AlertDescription>
-              Here&apos;s what each plan costs and includes.{" "}
-              <Link href="/dashboard/whatsapp/new" className="font-medium underline">
-                Connect WhatsApp
-              </Link>{" "}
-              when you&apos;re ready to subscribe.
-            </AlertDescription>
-          </Alert>
-        )}
+          {resolved && !accountId && (
+            <Alert>
+              <Sparkles className="h-4 w-4" />
+              <AlertTitle>Browsing without a connected number</AlertTitle>
+              <AlertDescription>
+                Here&apos;s what each plan costs and includes.{" "}
+                <Link href="/dashboard/whatsapp/new" className="font-medium underline">
+                  Connect WhatsApp
+                </Link>{" "}
+                when you&apos;re ready to subscribe.
+              </AlertDescription>
+            </Alert>
+          )}
 
-        {trialDays !== null && (
+          {trialDays !== null && (
             <Alert>
               <Sparkles className="h-4 w-4" />
               <AlertTitle>
@@ -470,7 +473,21 @@ export default function PlanPage() {
             </Alert>
           )}
 
-          {usage && subscription !== undefined && reason !== "calling" && (
+          {!isAgent && subscriptionFailed && subscriptionUnknown && (
+            <LoadFailed
+              message="Couldn't load your subscription, so plans can't be changed right now. It is unaffected."
+              onRetry={() => void refetchSubscription()}
+            />
+          )}
+
+          {isAgent && (
+            <Alert>
+              <AlertTitle>{usage ? `Current plan: ${TIER_LABEL[usage.plan]}` : "Your team's plan"}</AlertTitle>
+              <AlertDescription>Only the owner or an admin can change it or see its invoices.</AlertDescription>
+            </Alert>
+          )}
+
+          {!isAgent && usage && subscription !== undefined && reason !== "calling" && (
             <Alert>
               <AlertTitle className="flex items-center gap-2">
                 Current plan: {TIER_LABEL[usage.plan]}
@@ -487,7 +504,7 @@ export default function PlanPage() {
                       : subscription?.status === "halted"
                         ? "Last payment failed and Razorpay is retrying. Update your payment method to avoid losing access."
                         : usage.plan === "starter"
-                          ? "Free default, no subscription running."
+                          ? "No subscription running."
                           : "Active for every number the owner has. There is no payment to manage here."}
                 {subscription?.foundingMemberPriceLockUntil && (
                   <>
@@ -513,6 +530,35 @@ export default function PlanPage() {
             </Alert>
           )}
 
+          <Tabs value={period} onValueChange={(v) => setPeriod(v as BillingPeriod)}>
+            <TabsList>
+              {PERIODS.map((p) => (
+                <TabsTrigger key={p.value} value={p.value}>
+                  {p.label}
+                  {p.note && <span className="ml-1.5 hidden text-xs text-muted-foreground sm:inline">({p.note})</span>}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+
+          {!isAgent && period === "yearly" && launchDeal?.open && (
+            <Alert>
+              <Gift className="h-4 w-4" />
+              <AlertTitle>Launch deal: pay for 12 months, get 15</AlertTitle>
+              <AlertDescription>
+                Subscribe yearly before{" "}
+                {new Date(launchDeal.cutoffDate).toLocaleDateString()} and get 3 months free.
+                {launchDeal.spotsRemaining != null &&
+                  ` ${launchDeal.spotsRemaining} of 250 founding-member spots left.`}
+              </AlertDescription>
+            </Alert>
+          )}
+
+        </div>
+      </DetailSection>
+
+      <DetailSection title="Plans">
+        <div ref={problemRef} className="scroll-mt-16 space-y-3 [&:not(:empty)]:mb-4">
           {inlineError && (
             <Alert variant="destructive">
               <AlertTriangle className="h-4 w-4" />
@@ -530,291 +576,275 @@ export default function PlanPage() {
               </AlertDescription>
             </Alert>
           )}
-
-          <Tabs value={period} onValueChange={(v) => setPeriod(v as BillingPeriod)}>
-            <TabsList>
-              {PERIODS.map((p) => (
-                <TabsTrigger key={p.value} value={p.value}>
-                  {p.label}
-                  {p.note && <span className="ml-1.5 text-xs text-muted-foreground">({p.note})</span>}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-
-          {period === "yearly" && launchDeal?.open && (
-            <Alert>
-              <Gift className="h-4 w-4" />
-              <AlertTitle>Launch deal: pay for 12 months, get 15</AlertTitle>
-              <AlertDescription>
-                Subscribe yearly before{" "}
-                {new Date(launchDeal.cutoffDate).toLocaleDateString()} and get 3 months free.
-                {launchDeal.spotsRemaining != null &&
-                  ` ${launchDeal.spotsRemaining} of 250 founding-member spots left.`}
-              </AlertDescription>
-            </Alert>
-          )}
-
-          {catalogLoading || !catalog ? (
-            <div className="grid gap-4 lg:grid-cols-3">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} className="space-y-3 rounded-lg border p-6">
-                  <Skeleton className="h-5 w-24" />
-                  <Skeleton className="h-8 w-32" />
-                  <Skeleton className="h-20 w-full" />
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="grid gap-4 lg:grid-cols-3">
-              {catalog.map((entry) => {
-                const isFreeDefault = !subscriptionLive && usage?.plan === entry.tier
-                const isCurrentPaid =
-                  subscriptionLive &&
-                  subscription?.tier === entry.tier &&
-                  subscription?.billingPeriod === period
-                const current = isFreeDefault || isCurrentPaid
-                const actionLabel = subscriptionLive ? "Switch to this plan" : "Subscribe"
-                const loadingThis = busy && pendingTier === entry.tier
-                const recommendedForCalling = reason === "calling" && entry.tier === callingTier
-
-                return (
-                  <Card
-                    key={entry.tier}
-                    className={`flex h-full flex-col ${current ? "border-primary" : recommendedForCalling ? "border-primary ring-2 ring-primary" : entry.tier === "growth" ? "border-primary/40" : ""}`}
-                  >
-                    <CardHeader>
-                      <div className="flex items-center justify-between">
-                        <CardTitle>{TIER_LABEL[entry.tier]}</CardTitle>
-                        <div className="flex gap-1.5">
-                          {recommendedForCalling && <Badge>Unlocks calling</Badge>}
-                          {entry.tier === "growth" && <Badge variant="secondary">Most Popular</Badge>}
-                          {current && <Badge>Current plan</Badge>}
-                        </div>
-                      </div>
-                      <CardDescription>{TIER_BLURB[entry.tier]}</CardDescription>
-                      <div className="pt-2">
-                        <span className="text-3xl font-bold">
-                          {formatMoney(monthlyRate(entry, period), "INR")}
-                        </span>
-                        <span className="text-sm text-muted-foreground">/mo, ex-GST</span>
-                        {entry.pricing[period].taxPercent > 0 && (
-                          <p className="text-xs text-muted-foreground">
-                            +{entry.pricing[period].taxPercent}% GST ={" "}
-                            {formatMoney(monthlyGrossRate(entry, period), "INR")}/mo charged
-                          </p>
-                        )}
-                        {period !== "monthly" && (
-                          <p className="text-xs text-muted-foreground">
-                            billed {formatMoney(entry.pricing[period].grossUnits, "INR")} {period}
-                            {entry.pricing[period].taxPercent > 0 && " incl. GST"}
-                          </p>
-                        )}
-                      </div>
-                    </CardHeader>
-                    <CardContent className="flex-1">
-                      <ul className="space-y-1.5 text-sm">
-                        {featureLines(entry).map((line) => (
-                          <li
-                            key={line.text}
-                            className={`flex items-start gap-2 ${line.included ? "" : "text-muted-foreground"}`}
-                          >
-                            {line.included ? (
-                              <Check className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                            ) : (
-                              <Minus className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground/50" />
-                            )}
-                            <span>{line.text}</span>
-                          </li>
-                        ))}
-                      </ul>
-                      {monthlyExtraNumberRate(entry, period) !== null && (
-                        <p className="mt-2 text-xs text-muted-foreground">
-                          +{formatMoney(monthlyExtraNumberRate(entry, period)!, "INR")}/mo per extra
-                          WhatsApp number beyond the {entry.limits.numbers}
-                        </p>
-                      )}
-                    </CardContent>
-                    <CardFooter>
-                      {accountId ? (
-                        <Button
-                          className="w-full"
-                          variant={current ? "outline" : "default"}
-                          disabled={current || busy}
-                          onClick={() => subscribe(entry.tier)}
-                        >
-                          {loadingThis && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                          {current ? "Current plan" : actionLabel}
-                        </Button>
-                      ) : (
-                        <Button className="w-full" variant="outline" asChild>
-                          <Link href="/dashboard/whatsapp/new">Connect WhatsApp to subscribe</Link>
-                        </Button>
-                      )}
-                    </CardFooter>
-                  </Card>
-                )
-              })}
-            </div>
-          )}
-
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-base">Add-ons</CardTitle>
+        </div>
+        {catalogError && !catalog ? (
+          <LoadFailed
+            message={`${getErrorMessage(catalogError, "Couldn't load the plans.")} Your current plan is unaffected.`}
+            onRetry={() => void refetchCatalog()}
+          />
+        ) : !catalog ? (
+          <div className="grid gap-3 2xl:grid-cols-3">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="space-y-3 rounded-lg border p-6">
+                <Skeleton className="h-5 w-24" />
+                <Skeleton className="h-8 w-32" />
+                <Skeleton className="h-20 w-full" />
               </div>
-              <CardDescription>Extra features on top of any plan, priced separately.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="flex flex-wrap items-start justify-between gap-4 rounded-lg border p-4">
-                <div className="flex items-start gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-                    <BarChart3 className="h-4.5 w-4.5" />
-                  </span>
-                  <div>
-                    <p className="text-sm font-medium">Revenue Ledger</p>
-                    <p className="text-sm text-muted-foreground">
-                      See the sales your store or CRM reports, and how much of it your WhatsApp
-                      messaging actually touched.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Badge variant="secondary">Coming soon</Badge>
-                  <Button variant="outline" size="sm" disabled>
-                    Notify me
-                  </Button>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+            ))}
+          </div>
+        ) : (
+          <div className="grid gap-3 2xl:grid-cols-3">
+            {catalog.map((entry) => {
+              const isFreeDefault = !subscriptionLive && usage?.plan === entry.tier
+              const isCurrentPaid =
+                subscriptionLive &&
+                subscription?.tier === entry.tier &&
+                subscription?.billingPeriod === period
+              const current = isFreeDefault || isCurrentPaid
+              const actionLabel = subscriptionLive ? "Switch to this plan" : "Subscribe"
+              const loadingThis = busy && pendingTier === entry.tier
+              const recommendedForCalling = reason === "calling" && entry.tier === callingTier
 
-          {subscriptionLive && subscription?.tier === "pro" && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Extra WhatsApp numbers</CardTitle>
-                <CardDescription>
-                  Pro includes 5 numbers. Add more at{" "}
-                  {formatMoney(numberAddon?.amountPerUnit ?? 999, numberAddon?.currency ?? "INR")}
-                  /mo each, billed on the same {subscription.billingPeriod} cycle as Pro.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="flex flex-wrap items-center gap-3">
-                <input
-                  type="number"
-                  min={0}
-                  max={50}
-                  value={addonQuantity}
-                  onChange={(e) =>
-                    setAddonQuantityInput(Math.max(0, Math.min(50, Number(e.target.value) || 0)))
-                  }
-                  className="w-20 rounded-md border bg-background px-2 py-1 text-sm"
-                  aria-label="Extra WhatsApp numbers"
-                />
-                <Button
-                  size="sm"
-                  disabled={
-                    addonPhase !== "idle" ||
-                    addonQuantity === (numberAddon?.quantity ?? 0) ||
-                    (addonQuantity === 0 && !numberAddon)
-                  }
-                  onClick={() =>
-                    addonQuantity === 0 ? cancelNumberAddonNow() : updateNumberAddon(addonQuantity)
-                  }
+              return (
+                <div
+                  key={entry.tier}
+                  className={`flex h-full flex-col rounded-lg border p-4 ${current ? "border-primary" : recommendedForCalling ? "border-primary ring-2 ring-primary" : entry.tier === "growth" ? "border-primary/40" : ""}`}
                 >
-                  {addonPhase !== "idle" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  {numberAddon ? "Update" : "Add"}
-                </Button>
-                {numberAddon &&
-                  !numberAddon.cancelAtCycleEnd &&
-                  // Matches cancelNumberAddon's own accepted set backend-side
-                  // (razorpay.service.ts) — showing this for "created" dead-ended
-                  // on a 404, since an abandoned Checkout was never actually
-                  // charged and the backend correctly refuses to "cancel" it.
-                  ["active", "halted"].includes(numberAddon.status) && (
-                    <Button size="sm" variant="outline" onClick={cancelNumberAddonNow}>
-                      Cancel add-on
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <h3 className="text-lg font-medium">{TIER_LABEL[entry.tier]}</h3>
+                    <div className="flex flex-wrap gap-1.5">
+                      {recommendedForCalling && <Badge>Unlocks calling</Badge>}
+                      {entry.tier === "growth" && <Badge variant="secondary">Recommended</Badge>}
+                      {current && <Badge>Current plan</Badge>}
+                    </div>
+                  </div>
+                  <p className="mt-1 text-sm text-muted-foreground">{TIER_BLURB[entry.tier]}</p>
+                  <div className="pt-2">
+                    <span className="text-2xl font-semibold">
+                      {formatMoney(monthlyRate(entry, period), "INR")}
+                    </span>
+                    <span className="text-sm text-muted-foreground">/mo, ex-GST</span>
+                    {entry.pricing[period].taxPercent > 0 && (
+                      <p className="text-xs text-muted-foreground">
+                        +{entry.pricing[period].taxPercent}% GST ={" "}
+                        {formatMoney(monthlyGrossRate(entry, period), "INR")}/mo charged
+                      </p>
+                    )}
+                    {period !== "monthly" && (
+                      <p className="text-xs text-muted-foreground">
+                        billed {formatMoney(entry.pricing[period].grossUnits, "INR")} {period}
+                        {entry.pricing[period].taxPercent > 0 && " incl. GST"}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex-1 py-4">
+                    <ul className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-2 2xl:grid-cols-1">
+                      {featureLines(entry).map((line) => (
+                        <li
+                          key={line.text}
+                          className={`flex items-start gap-2 ${line.included ? "" : "text-muted-foreground"}`}
+                        >
+                          {line.included ? (
+                            <Check className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                          ) : (
+                            <Minus className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground/50" />
+                          )}
+                          <span>{line.text}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    {monthlyExtraNumberRate(entry, period) !== null && (
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        +{formatMoney(monthlyExtraNumberRate(entry, period)!, "INR")}/mo per extra
+                        WhatsApp number beyond the {entry.limits.numbers}
+                      </p>
+                    )}
+                  </div>
+                  {isAgent ? null : accountId ? (
+                    <Button
+                      className="w-full"
+                      variant={current ? "outline" : "default"}
+                      disabled={current || busy || subscriptionUnknown}
+                      onClick={() => subscribe(entry.tier)}
+                    >
+                      {loadingThis && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                      {current ? "Current plan" : actionLabel}
+                    </Button>
+                  ) : (
+                    <Button className="w-full" variant="outline" asChild>
+                      <Link href="/dashboard/whatsapp/new">Connect WhatsApp to subscribe</Link>
                     </Button>
                   )}
-              </CardContent>
-              {numberAddon?.cancelAtCycleEnd && numberAddon.currentEnd && (
-                <CardContent className="pt-0 text-xs text-muted-foreground">
-                  Extra numbers stay active until{" "}
-                  {new Date(numberAddon.currentEnd).toLocaleDateString()}, then drop off.
-                </CardContent>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </DetailSection>
+
+      <DetailSection title="Add-ons" description="Extra features on top of any plan, priced separately.">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <BarChart3 className="h-4.5 w-4.5" />
+            </span>
+            <div>
+              <p className="text-sm font-medium">Revenue Ledger</p>
+              <p className="text-sm text-muted-foreground">
+                See the sales your store or CRM reports, and how much of it your WhatsApp
+                messaging actually touched.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Badge variant="secondary">Coming soon</Badge>
+            <Button variant="outline" size="sm" disabled>
+              Notify me
+            </Button>
+          </div>
+        </div>
+      </DetailSection>
+
+      {!isAgent && subscriptionLive && subscription?.tier === "pro" && (
+        <DetailSection
+          title="Extra WhatsApp numbers"
+          description={
+            <>
+              Pro includes 5 numbers. Add more at{" "}
+              {formatMoney(liveAddon?.amountPerUnit ?? 999, liveAddon?.currency ?? "INR")}
+              /mo each, billed on the same {subscription.billingPeriod} cycle as Pro.
+            </>
+          }
+        >
+          {/* A save sets the whole number, so without knowing today's, "add 1" could take some away. */}
+          {addonFailed && numberAddon === undefined ? (
+            <LoadFailed message="Couldn't load how many extra numbers you have. They are unaffected." onRetry={() => void refetchAddon()} />
+          ) : (
+          <div className="flex flex-wrap items-center gap-3">
+            <input
+              type="number"
+              disabled={numberAddon === undefined}
+              min={0}
+              max={50}
+              value={addonQuantity}
+              onChange={(e) =>
+                setAddonQuantityInput(Math.max(0, Math.min(50, Number(e.target.value) || 0)))
+              }
+              className="w-20 rounded-md border bg-background px-2 py-1 text-sm"
+              aria-label="Extra WhatsApp numbers"
+            />
+            <Button
+              size="sm"
+              disabled={
+                numberAddon === undefined ||
+                addonPhase !== "idle" ||
+                addonQuantity === ownedExtra
+              }
+              onClick={() =>
+                addonQuantity === 0 ? cancelNumberAddonNow() : updateNumberAddon(addonQuantity)
+              }
+            >
+              {addonPhase !== "idle" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {liveAddon ? "Update" : "Add"}
+            </Button>
+            {numberAddon &&
+              !numberAddon.cancelAtCycleEnd &&
+              // Matches cancelNumberAddon's own accepted set backend-side
+              // (razorpay.service.ts) — showing this for "created" dead-ended
+              // on a 404, since an abandoned Checkout was never actually
+              // charged and the backend correctly refuses to "cancel" it.
+              ["active", "halted"].includes(numberAddon.status) && (
+                <Button size="sm" variant="outline" disabled={addonPhase !== "idle"} onClick={cancelNumberAddonNow}>
+                  Cancel add-on
+                </Button>
               )}
-              {addonError && (
-                <CardContent className="pt-0">
-                  <Alert variant="destructive">
-                    <AlertDescription>{addonError}</AlertDescription>
-                  </Alert>
-                </CardContent>
-              )}
-            </Card>
+          </div>
           )}
-
-          {subscription?.status === "active" && !subscription.cancelAtCycleEnd && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Cancel subscription</CardTitle>
-                <CardDescription>
-                  You keep {TIER_LABEL[subscription.tier]} until the period you&apos;ve already
-                  paid for ends, then it drops to Starter. No refund for the current cycle.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="flex flex-wrap gap-2">
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button variant="outline">Cancel subscription</Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Cancel {TIER_LABEL[subscription.tier]}?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        Access continues until{" "}
-                        {subscription.currentEnd
-                          ? new Date(subscription.currentEnd).toLocaleDateString()
-                          : "the end of the current period"}
-                        , then the account drops to Starter. This can&apos;t be undone from here.
-                        You&apos;d need to subscribe again.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Keep it</AlertDialogCancel>
-                      <AlertDialogAction onClick={cancel}>Cancel subscription</AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-
-                {subscription.refundEligibleUntil && (
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                      <Button variant="outline">Request refund</Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>Refund {TIER_LABEL[subscription.tier]}?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                          You&apos;ll be refunded {formatMoney(subscription.total, subscription.currency)}{" "}
-                          in full and access ends immediately. This can only be used once per
-                          account.
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>Keep it</AlertDialogCancel>
-                        <AlertDialogAction onClick={requestRefund}>Request refund</AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
-                )}
-              </CardContent>
-            </Card>
+          {numberAddon?.status === "created" && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              You opened checkout for {numberAddon.quantity} extra {numberAddon.quantity === 1 ? "number" : "numbers"}. If you
+              paid, they turn on shortly, so please don&apos;t pay again. If you closed it, add them again here.
+            </p>
           )}
+          {liveAddon?.cancelAtCycleEnd && liveAddon.currentEnd && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Extra numbers stay active until{" "}
+              {new Date(liveAddon.currentEnd).toLocaleDateString()}, then drop off.
+            </p>
+          )}
+          {addonError && (
+            <Alert variant="destructive" className="mt-3">
+              <AlertDescription>{addonError}</AlertDescription>
+            </Alert>
+          )}
+        </DetailSection>
+      )}
 
+      {!isAgent && subscription?.status === "active" && !subscription.cancelAtCycleEnd && (
+        <DetailSection
+          title="Cancel subscription"
+          description={
+            <>
+              You keep {TIER_LABEL[subscription.tier]} until the period you&apos;ve already
+              paid for ends, then it drops to Starter. No refund for the current cycle.
+            </>
+          }
+        >
+          <div className="flex flex-wrap gap-2">
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="outline">Cancel subscription</Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Cancel {TIER_LABEL[subscription.tier]}?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Access continues until{" "}
+                    {subscription.currentEnd
+                      ? new Date(subscription.currentEnd).toLocaleDateString()
+                      : "the end of the current period"}
+                    , then the account drops to Starter. This can&apos;t be undone from here.
+                    You&apos;d need to subscribe again.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Keep it</AlertDialogCancel>
+                  <AlertDialogAction onClick={cancel}>Cancel subscription</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+
+            {subscription.refundEligibleUntil && (
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="outline">Request refund</Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Refund {TIER_LABEL[subscription.tier]}?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      You&apos;ll be refunded {formatMoney(subscription.total, subscription.currency)}{" "}
+                      in full and access ends immediately. This can only be used once per
+                      account.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Keep it</AlertDialogCancel>
+                    <AlertDialogAction onClick={requestRefund}>Request refund</AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            )}
+          </div>
+        </DetailSection>
+      )}
+
+      {!isAgent && (accountId || !resolved) && (
+        <>
           <SubscriptionInvoicesTable accountId={accountId} />
-
           <TaxProfileCard accountId={accountId} />
-      </>
-    </div>
+        </>
+      )}
+    </SettingsPage>
   )
 }

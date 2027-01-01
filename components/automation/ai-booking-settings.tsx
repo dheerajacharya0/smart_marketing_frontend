@@ -134,7 +134,7 @@ export function AiBookingSettings({
             </Button>
             <span className="text-xs text-muted-foreground">Reads your page for a booking a week from today.</span>
           </div>
-          {testError && <p className="text-xs text-destructive">{testError}</p>}
+          {testError && <p role="alert" className="text-xs text-destructive">{testError}</p>}
           {test &&
             (test.ok ? (
               <div className="space-y-1">

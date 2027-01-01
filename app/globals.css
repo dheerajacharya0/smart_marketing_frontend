@@ -99,7 +99,7 @@
     --ambient-opacity: 0.5;
     --noise-opacity: 0.025;
 
-    /* Text and solid buttons on a `.stage`, the same in every palette. */
+    /* Text on the deep frame, the same in every palette. */
     --stage-paper: 0 0% 100%;
     --stage-ink: 217 35% 12%;
   }
@@ -2124,22 +2124,6 @@
   box-shadow: var(--shadow-sm);
 }
 
-.hud-strip {
-  @apply grid grid-cols-2 sm:grid-cols-4 overflow-hidden;
-  background-color: hsl(var(--card));
-  border: 1px solid hsl(var(--border-subtle));
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-}
-
-.hud-strip > * + * {
-  border-color: hsl(var(--border-subtle));
-}
-
-.hud-stat {
-  @apply flex flex-col gap-1.5 p-4 sm:p-5;
-}
-
 .hud-label {
   font-size: var(--text-xs);
   font-weight: 500;
@@ -2242,26 +2226,12 @@
 
 
 /* ==========================================================================
-   Stage — the one rich surface at the top of a main screen
-   --------------------------------------------------------------------------
-   The palette's own main hue at a fixed, deep lightness, so white text stays
-   readable in every palette and in both modes. Screens that can show wide
-   colour (P3, most phones since 2020) get more of the same hue; the rest get
-   the plain version. One stage per page, never around dense tables.
+   Stream — messages drawn as a bundle of threads, in the palette's own three
+   colours. Screens that can show wide colour (P3, most phones since 2020) get
+   more of the same hue; the rest get the plain version.
    ========================================================================== */
 
 @layer components {
-  .stage {
-    --ring: var(--stage-paper);
-    --stream-1: hsl(142 60% 60%);
-    --stream-2: hsl(180 60% 68%);
-    --stream-3: hsl(var(--stage-paper));
-    color: hsl(var(--stage-paper));
-    /* Browsers without relative colours stop here. */
-    background-color: hsl(var(--whatsapp-dark));
-  }
-
-  /* The same three colours on an ordinary surface: campaign rows. */
   .stream {
     --stream-1: hsl(var(--whatsapp));
     --stream-2: hsl(var(--accent-vivid));
@@ -2271,15 +2241,6 @@
   /* Threads run in from the left once, on arrival. */
   .stream-in {
     animation: stream-in 1100ms var(--ease-out-soft) both;
-  }
-
-  /* A bundle has weight: it casts a soft shadow on what is under it. */
-  .stream-fibre {
-    filter: drop-shadow(0 6px 7px hsl(var(--stage-ink) / 0.55));
-  }
-
-  .stage-muted {
-    color: hsl(var(--stage-paper) / 0.84);
   }
 }
 
@@ -2306,39 +2267,15 @@
     --stream-3: oklch(from hsl(var(--primary)) 0.58 calc(c * 1.15 * var(--stage-chroma)) h);
   }
 
-  .stage {
-    --stage-chroma: 1;
-    --stage-1: oklch(from hsl(var(--primary)) 0.2 calc(c * 0.42 * var(--stage-chroma)) h);
-    --stage-2: oklch(from hsl(var(--primary)) 0.25 calc(c * 0.6 * var(--stage-chroma)) h);
-    --stage-3: oklch(from hsl(var(--primary)) 0.32 calc(c * 0.8 * var(--stage-chroma)) h);
-    --stream-1: oklch(from hsl(var(--whatsapp)) 0.8 calc(c * 1.25 * var(--stage-chroma)) h);
-    --stream-2: oklch(from hsl(var(--accent-vivid)) 0.84 calc(c * 1.05 * var(--stage-chroma)) h);
-    --stream-3: oklch(from hsl(var(--primary)) 0.9 calc(c * 0.5) h);
-    background-color: var(--stage-2);
-    --glow-1: oklch(from hsl(var(--primary)) 0.46 calc(c * 1.1 * var(--stage-chroma)) h / 0.5);
-    --glow-2: oklch(from hsl(var(--accent-vivid)) 0.46 calc(c * 1.1 * var(--stage-chroma)) h / 0.35);
-    background-image:
-      radial-gradient(60% 90% at 100% 0%, var(--glow-1), transparent 70%),
-      radial-gradient(55% 70% at 55% 115%, var(--glow-2), transparent 70%),
-      linear-gradient(112deg in oklab, var(--stage-1), var(--stage-2) 46%, var(--stage-3));
-  }
-
   @media (color-gamut: p3) {
-    .stage,
     .stream {
       --stage-chroma: 1.3;
     }
   }
-
-  /* No gradients in the accessibility palette. */
-  [data-theme="high-contrast"] .stage {
-    background-color: oklch(from hsl(var(--primary)) 0.28 c h);
-    background-image: none;
-  }
 }
 
 /* ==========================================================================
-   Frame — the menu, the top bar and every page's title are one deep surface;
+   Frame — the menu, the top bar and the section tabs are one deep surface;
    what you work on lies on a light sheet in front of it.
    ========================================================================== */
 
@@ -2362,8 +2299,7 @@
 
 /* Ordinary controls (outline, ghost, selects, badges) keep working on the deep
    surface: they read the same tokens, turned light. */
-.on-stage,
-:has(~ .page-band) {
+.on-stage {
   --foreground: var(--stage-paper);
   --foreground-secondary: 212 30% 86%;
   --muted-foreground: 212 24% 80%;
@@ -2385,67 +2321,6 @@
   --primary-soft: 215 26% 28%;
   --primary-emphasis: 142 64% 72%;
   color: hsl(var(--stage-paper));
-}
-
-/* The one main action on the deep surface: the thread's green, dark label. */
-.stage-action,
-.page-band .on-stage .btn-primary {
-  background-color: hsl(142 60% 62%);
-  background-image: none;
-  color: hsl(var(--stage-ink));
-  font-weight: 600;
-  box-shadow: none;
-}
-
-.stage-action:hover,
-.page-band .on-stage .btn-primary:hover {
-  background-color: hsl(142 64% 70%);
-}
-
-/* A page's title band. It runs edge to edge whatever the page's own width, and
-   carries the deep surface up to the top bar, behind a back link above it. */
-.page-band {
-  position: relative;
-  margin-inline: calc(50% - 50cqw);
-  padding: 0.25rem calc(50cqw - 50%) 3rem;
-  color: hsl(var(--stage-paper));
-}
-
-.page-band.stage {
-  background-color: var(--frame);
-  background-image:
-    radial-gradient(48% 74% at 90% 76%, var(--glow-1, transparent), transparent 72%),
-    radial-gradient(44% 62% at 44% 108%, var(--glow-2, transparent), transparent 72%);
-}
-
-[data-theme="high-contrast"] .page-band.stage {
-  background-image: none;
-}
-
-.page-band::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: -12rem 0 100%;
-  background-color: var(--frame);
-}
-
-/* A phone starts the content sooner. Never more than the gap pages leave under
-   the band (`space-y-6` and up), so nothing slides beneath the sheet's edge. */
-@media (max-width: 767px) {
-  .page-band {
-    margin-bottom: -1rem;
-  }
-}
-
-/* The sheet's rounded top edge. */
-.page-band::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 -1px;
-  height: 1.75rem;
-  border-radius: 1.75rem 1.75rem 0 0;
-  background-color: hsl(var(--background));
 }
 
 /* ==========================================================================

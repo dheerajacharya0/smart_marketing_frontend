@@ -1,15 +1,26 @@
 "use client"
 
+import type { ReactNode } from "react"
 import { AlertTriangle } from "lucide-react"
+import { DetailSection } from "@/components/detail-pane"
+import { Figures, SheetPage } from "@/components/sheet-page"
 import { useAiAutoReply } from "@/hooks/use-queries"
 import { strand } from "@/lib/campaign-stage"
 import { formatResetDay } from "./ai-usage-summary"
 
 /**
- * The top of the AI page: whether it is answering, and what came of it this
+ * The AI page, opening with whether it is answering, and what came of it this
  * month, as one stream that parts into answered and handed to the team.
  */
-export function AiStage({ accountId, phoneNumberId }: { accountId: string | null; phoneNumberId?: string }) {
+export function AiSheet({
+  accountId,
+  phoneNumberId,
+  children,
+}: {
+  accountId: string | null
+  phoneNumberId?: string
+  children: ReactNode
+}) {
   const { data, isError } = useAiAutoReply(accountId, phoneNumberId)
   const usage = data?.usage
   const total = usage ? usage.replies + usage.handoffs : 0
@@ -28,35 +39,32 @@ export function AiStage({ accountId, phoneNumberId }: { accountId: string | null
         : "Tell it about your business below, try it as a customer, then switch it on."
 
   return (
-    <section className="page-band stage">
-      <h1 className="text-3xl sm:text-4xl">{headline}</h1>
-      <p className="stage-muted mt-2 max-w-[60ch] text-base">{line}</p>
-
+    <SheetPage narrow title={headline} line={line}>
       {usage && total > 0 && (
-        <div className="mt-6">
+        <DetailSection>
           <Split answered={usage.replies} handed={usage.handoffs} />
-          <dl className="mt-4 flex flex-wrap gap-x-10 gap-y-3">
-            <Figure value={usage.replies} label={usage.replies === 1 ? "answer this month" : "answers this month"} />
-            <Figure value={usage.handoffs} label={usage.handoffs === 1 ? "chat passed to your team" : "chats passed to your team"} />
-          </dl>
-        </div>
+          <Figures
+            className="mt-4"
+            figures={[
+              { value: usage.replies.toLocaleString("en-IN"), label: usage.replies === 1 ? "answer this month" : "answers this month" },
+              {
+                value: usage.handoffs.toLocaleString("en-IN"),
+                label: usage.handoffs === 1 ? "chat passed to your team" : "chats passed to your team",
+              },
+            ]}
+          />
+        </DetailSection>
       )}
       {usage && usage.limit !== null && usage.used >= usage.limit && (
-        <p className="mt-5 flex items-start gap-2 text-sm">
-          <AlertTriangle aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
-          This month&apos;s limit is used up. Messages wait for your team until {formatResetDay(usage.resetsOn)}.
-        </p>
+        <DetailSection>
+          <p className="flex items-start gap-2 text-sm text-warning">
+            <AlertTriangle aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
+            This month&apos;s limit is used up. Messages wait for your team until {formatResetDay(usage.resetsOn)}.
+          </p>
+        </DetailSection>
       )}
-    </section>
-  )
-}
-
-function Figure({ value, label }: { value: number; label: string }) {
-  return (
-    <div className="flex flex-col">
-      <dt className="stage-muted text-sm">{label}</dt>
-      <dd className="order-first font-mono text-2xl font-semibold tabular-nums">{value.toLocaleString("en-IN")}</dd>
-    </div>
+      {children}
+    </SheetPage>
   )
 }
 
@@ -72,7 +80,7 @@ function Split({ answered, handed }: { answered: number; handed: number }) {
       preserveAspectRatio="none"
       aria-hidden
       fill="none"
-      className="stream-in stream-fibre -mx-4 block h-24 w-[calc(100%+2rem)] sm:-mx-6 sm:w-[calc(100%+3rem)] lg:-mx-8 lg:w-[calc(100%+4rem)]"
+      className="stream stream-in block h-20 w-full"
     >
       {Array.from({ length: THREADS }, (_, i) => {
         const y = 24 + i * 1.8

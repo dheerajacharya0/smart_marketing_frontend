@@ -3,8 +3,8 @@
 import Link from "next/link"
 import { Users } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
-import { PageHeader } from "@/components/page-header"
+import { DetailSection } from "@/components/detail-pane"
+import { SettingsPage } from "@/components/settings/settings-page"
 import { EmptyState } from "@/components/empty-state"
 
 /**
@@ -20,26 +20,20 @@ import { EmptyState } from "@/components/empty-state"
  */
 export default function UsersPage() {
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Users"
-        description="Platform-wide user administration."
-      />
-
-      <Card>
-        <CardContent className="p-0">
-          <EmptyState
-            icon={Users}
-            title="User management isn't built yet"
-            description="Administering users across the whole platform is on the roadmap. Inviting teammates to your own account and managing their roles already works today."
-            action={
-              <Button asChild>
-                <Link href="/dashboard/settings/team">Go to team settings</Link>
-              </Button>
-            }
-          />
-        </CardContent>
-      </Card>
-    </div>
+    <SettingsPage title="Users" intro="Platform-wide user administration.">
+      <DetailSection>
+        <EmptyState
+          plain
+          icon={Users}
+          title="User management isn't built yet"
+          description="Administering users across the whole platform is on the roadmap. Inviting teammates to your own account and managing their roles already works today."
+          action={
+            <Button asChild>
+              <Link href="/dashboard/settings/team">Go to team settings</Link>
+            </Button>
+          }
+        />
+      </DetailSection>
+    </SettingsPage>
   )
 }

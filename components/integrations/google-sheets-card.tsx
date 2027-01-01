@@ -6,7 +6,8 @@ import { AlertTriangle, ExternalLink, FileSpreadsheet, Loader2, RefreshCw, Unplu
 import { toast } from "react-hot-toast"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { DetailSection } from "@/components/detail-pane"
+import { LoadFailed } from "@/components/load-failed"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -37,7 +38,7 @@ import {
  */
 export function GoogleSheetsCard({ accountId }: { accountId: string | null }) {
   const queryClient = useQueryClient()
-  const { data, isLoading, error } = useGoogleSheets(accountId)
+  const { data, isLoading, error, refetch } = useGoogleSheets(accountId)
   const [busy, setBusy] = useState<null | "connect" | "resync" | "new_sheet" | "disconnect">(null)
 
   const refresh = () =>
@@ -81,25 +82,28 @@ export function GoogleSheetsCard({ accountId }: { accountId: string | null }) {
   const problem = c ? sheetsProblem(c) : null
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex flex-wrap items-center gap-2">
+    <DetailSection
+      title={
+        <span className="flex flex-wrap items-center gap-2">
           <FileSpreadsheet className="h-5 w-5" /> Google Sheets
           {c && (
             <Badge variant={problem ? "destructive" : "default"}>{problem ? "Stopped" : "Connected"}</Badge>
           )}
-        </CardTitle>
-        <CardDescription>
+        </span>
+      }
+      description={
+        <>
           Keep a copy of your contacts in a Google Sheet: name, phone, labels, consent and attributes, one row per
           contact, updated within a few minutes of any change. The sheet is created in your own Google Drive, and
           this app can open only that sheet. Changes you make in the sheet don&apos;t come back here.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+        </>
+      }
+    >
+      <div className="space-y-4">
         {isLoading || !accountId ? (
           <Loader2 className="h-5 w-5 animate-spin text-primary" />
         ) : error && !data ? (
-          <p className="text-sm text-destructive">{getErrorMessage(error, "Couldn't load Google Sheets")}</p>
+          <LoadFailed message={getErrorMessage(error, "Couldn't load Google Sheets.")} onRetry={() => void refetch()} />
         ) : !data?.configured && !c ? (
           <p className="text-sm text-muted-foreground">Google Sheets isn&apos;t available on this server yet.</p>
         ) : !c ? (
@@ -194,7 +198,7 @@ export function GoogleSheetsCard({ accountId }: { accountId: string | null }) {
             </div>
           </>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </DetailSection>
   )
 }

@@ -1,8 +1,6 @@
 import Link from "next/link"
-import { ArrowLeft } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { PageHeader } from "@/components/page-header"
+import { DetailSection } from "@/components/detail-pane"
+import { SettingsPage } from "@/components/settings/settings-page"
 import {
   AUTOMATION_ACTIONS,
   AUTOMATION_KEY_HEADER,
@@ -51,49 +49,37 @@ const SAMPLE_EVENT = `{
 
 export default function AutomationGuidePage() {
   return (
-    <div className="space-y-6">
-      <div>
-        <Button variant="ghost" size="sm" asChild className="mb-2 -ml-2">
-          <Link href="/dashboard/docs">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to documentation
-          </Link>
-        </Button>
-        <PageHeader
-          title="Connect Zapier, Make, Pabbly or n8n"
-          description="Send WhatsApp events to thousands of apps, and let them send messages and add contacts here. No app to install: every one of these tools has a webhook trigger and an HTTP action, and that is all it takes."
-        />
-      </div>
+    <SettingsPage
+      title="Connect Zapier, Make, Pabbly or n8n"
+      intro="Send WhatsApp events to thousands of apps, and let them send messages and add contacts here. No app to install: every one of these tools has a webhook trigger and an HTTP action, and that is all it takes."
+      back={{ href: "/dashboard/docs", label: "Back to help and guides" }}
+    >
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Where to find things in your tool</CardTitle>
-          <CardDescription>The same two building blocks, named differently in each</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {AUTOMATION_TOOLS.map((tool) => (
-              <div key={tool.id} className="rounded-lg border p-4 text-sm">
-                <h3 className="font-medium">{tool.name}</h3>
-                <p className="mt-2 text-muted-foreground">
-                  <span className="font-medium text-foreground">Trigger:</span> {tool.trigger}
-                </p>
-                <p className="mt-1 text-muted-foreground">
-                  <span className="font-medium text-foreground">Action:</span> {tool.action}
-                </p>
-                {tool.note && <p className="mt-2 text-xs text-muted-foreground">{tool.note}</p>}
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
+      <DetailSection
+        title="Where to find things in your tool"
+        description="The same two building blocks, named differently in each"
+      >
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          {AUTOMATION_TOOLS.map((tool) => (
+            <div key={tool.id} className="rounded-lg border p-4 text-sm">
+              <h3 className="font-medium">{tool.name}</h3>
+              <p className="mt-2 text-muted-foreground">
+                <span className="font-medium text-foreground">Trigger:</span> {tool.trigger}
+              </p>
+              <p className="mt-1 text-muted-foreground">
+                <span className="font-medium text-foreground">Action:</span> {tool.action}
+              </p>
+              {tool.note && <p className="mt-2 text-xs text-muted-foreground">{tool.note}</p>}
+            </div>
+          ))}
+        </div>
+      </DetailSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>When something happens here, start a workflow</CardTitle>
-          <CardDescription>A new message, contact, payment or order runs your Zap, scenario or workflow</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
+      <DetailSection
+        title="When something happens here, start a workflow"
+        description="A new message, contact, payment or order runs your Zap, scenario or workflow"
+      >
+        <div className="space-y-6">
           <ol className="space-y-4">
             <Step n={1} title="Get a webhook URL from your tool">
               Add its webhook trigger (see above) and copy the URL it gives you.
@@ -141,15 +127,14 @@ export default function AutomationGuidePage() {
               ))}
             </div>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </DetailSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Send messages and add contacts from your tool</CardTitle>
-          <CardDescription>A form submission, a paid invoice or a new CRM lead can message the customer here</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
+      <DetailSection
+        title="Send messages and add contacts from your tool"
+        description="A form submission, a paid invoice or a new CRM lead can message the customer here"
+      >
+        <div className="space-y-6">
           <ol className="space-y-4">
             <Step n={1} title="Create an API key">
               In <Link href="/dashboard/api-usage" className="underline">API usage</Link>, choose New key. It is
@@ -190,34 +175,31 @@ export default function AutomationGuidePage() {
               </div>
             ))}
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </DetailSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Example: save every WhatsApp message to Google Sheets</CardTitle>
-          <CardDescription>About five minutes, in any of the four tools</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ol className="space-y-4">
-            <Step n={1} title="Make a sheet">
-              Columns: Time, From, Name, Message.
-            </Step>
-            <Step n={2} title="Trigger">
-              Your tool&apos;s webhook trigger. Add its URL as an endpoint with only{" "}
-              <Code>message.received</Code> ticked.
-            </Step>
-            <Step n={3} title="Send yourself a test">
-              Message your business number from your phone, so your tool has a sample.
-            </Step>
-            <Step n={4} title="Action: add a row in Google Sheets">
-              Map Time to <Code>data.receivedAt</Code>, From to <Code>data.from</Code>, Name to{" "}
-              <Code>data.contactName</Code> and Message to <Code>data.text</Code>. A photo or file sent
-              without a caption has no text; its <Code>data.type</Code> says what it is.
-            </Step>
-          </ol>
-        </CardContent>
-      </Card>
-    </div>
+      <DetailSection
+        title="Example: save every WhatsApp message to Google Sheets"
+        description="About five minutes, in any of the four tools"
+      >
+        <ol className="space-y-4">
+          <Step n={1} title="Make a sheet">
+            Columns: Time, From, Name, Message.
+          </Step>
+          <Step n={2} title="Trigger">
+            Your tool&apos;s webhook trigger. Add its URL as an endpoint with only{" "}
+            <Code>message.received</Code> ticked.
+          </Step>
+          <Step n={3} title="Send yourself a test">
+            Message your business number from your phone, so your tool has a sample.
+          </Step>
+          <Step n={4} title="Action: add a row in Google Sheets">
+            Map Time to <Code>data.receivedAt</Code>, From to <Code>data.from</Code>, Name to{" "}
+            <Code>data.contactName</Code> and Message to <Code>data.text</Code>. A photo or file sent
+            without a caption has no text; its <Code>data.type</Code> says what it is.
+          </Step>
+        </ol>
+      </DetailSection>
+    </SettingsPage>
   )
 }

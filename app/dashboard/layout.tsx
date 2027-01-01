@@ -20,7 +20,8 @@ import { MobileTabBar, showsMobileTabBar } from "@/components/layout/mobile-tab-
 import { AccessGate } from "@/components/access-gate"
 import { useActiveNumber, useNumberEpoch } from "@/hooks/use-active-number"
 import { routeAfterNumberSwitch } from "@/lib/number-switch-route"
-import { isTwoPane } from "@/lib/two-pane-routes"
+import { SettingsShell } from "@/components/settings/settings-shell"
+import { isSettings, isSheet, isTwoPane } from "@/lib/two-pane-routes"
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const isMobile = useIsMobile()
@@ -29,6 +30,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   // Two-pane pages (a list, and what is open beside it) take the full pane and
   // scroll inside it, so they skip the padded container the others use.
   const isFullBleed = isTwoPane(pathname)
+  const sheet = isSheet(pathname)
   // Switching the active number re-mounts the page (see use-active-number),
   // so everything on it reads the new number. Followed across tabs here, once.
   useActiveNumber({ followOtherTabs: true })
@@ -95,14 +97,26 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 ref={mainRef}
                 className={cn(
                   // The light sheet, in front of the frame.
-                  "flex min-h-0 flex-1 flex-col bg-background [&:not(:has(.page-band))]:rounded-t-xl",
+                  "flex min-h-0 flex-1 flex-col bg-background rounded-t-xl",
                   isFullBleed ? "overflow-hidden" : "overflow-auto",
+                  sheet && "bg-muted",
                 )}
               >
                 <PendingInvitesBanner />
                 <WabaPermissionBanner />
                 {isFullBleed ? (
                   <div className="min-h-0 flex-1">
+                    {isSettings(pathname) ? (
+                      // Outside the gate: a page this person can't open still has the list beside it.
+                      <SettingsShell>
+                        <AccessGate key={numberEpoch}>{children}</AccessGate>
+                      </SettingsShell>
+                    ) : (
+                      <AccessGate key={numberEpoch}>{children}</AccessGate>
+                    )}
+                  </div>
+                ) : sheet ? (
+                  <div className="wa-look">
                     <AccessGate key={numberEpoch}>{children}</AccessGate>
                   </div>
                 ) : (

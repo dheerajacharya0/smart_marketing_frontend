@@ -4,7 +4,7 @@ import { useState } from "react"
 import Link from "next/link"
 import { AlertTriangle, ChevronDown, ExternalLink, Info } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { DetailSection } from "@/components/detail-pane"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useTemplateSpend } from "@/hooks/use-queries"
 import { useActiveNumber } from "@/hooks/use-active-number"
@@ -40,15 +40,17 @@ export function TemplateSpendCard({ accountId, from, to }: { accountId: string; 
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Template costs</CardTitle>
-        <CardDescription>
+    <DetailSection
+      wide
+      title="Template costs"
+      description={
+        <>
           How each template&apos;s sends went in this range, and what Meta charged for them.
           Converszio adds nothing on top.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
+        </>
+      }
+    >
+      <div className="space-y-6">
         {isLoading ? (
           <div className="space-y-3">
             <Skeleton className="h-4 w-40" />
@@ -89,8 +91,8 @@ export function TemplateSpendCard({ accountId, from, to }: { accountId: string; 
             </a>
           </p>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </DetailSection>
   )
 }
 

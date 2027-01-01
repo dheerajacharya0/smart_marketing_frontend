@@ -2,16 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import { AlertCircle, Activity, ArrowLeft, BarChart3, RefreshCw } from "lucide-react"
+import { AlertCircle, Activity, BarChart3, RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { DetailSection } from "@/components/detail-pane"
 import { Skeleton } from "@/components/ui/skeleton"
-import { PageHeader } from "@/components/page-header"
+import { SettingsPage } from "@/components/settings/settings-page"
 import { Explain } from "@/components/explain"
 import { describeApiHealth } from "@/lib/metric-reads"
 import { EmptyState } from "@/components/empty-state"
 import { LoadFailed } from "@/components/load-failed"
-import { StatStrip, type Stat } from "@/components/stat-strip"
+import { Figures } from "@/components/sheet-page"
 import { useAccountId } from "@/hooks/use-account-id"
 import { getErrorMessage } from "@/lib/errors"
 import { DataTable, type Column } from "@/components/data-table"
@@ -45,7 +45,7 @@ import { intervalForRange } from "../analytics-utils"
  * says so rather than letting a quiet table read as "nothing is working".
  */
 export default function ApiUsagePage() {
-  const { accountId, resolved } = useAccountId()
+  const { accountId, resolved, error: accountError } = useAccountId()
   const [range, setRange] = useState<AnalyticsRange>(DEFAULT_RANGE)
 
   const [overview, setOverview] = useState<AnalyticsOverview | null>(null)
@@ -111,25 +111,23 @@ export default function ApiUsagePage() {
     fetchUsage()
   }, [fetchUsage])
 
-  if (resolved && !accountId) {
+  if (resolved && !accountId && !accountError) {
     return (
-      <div className="space-y-6">
-        <PageHeader title="Message usage" description="How many messages you've sent and received." />
-        <Card>
-          <CardContent className="p-0">
-            <EmptyState
-              icon={BarChart3}
-              title="No connected account yet"
-              description="Link a WhatsApp account to see your message usage."
-              action={
-                <Button asChild>
-                  <Link href="/dashboard/whatsapp">Connect WhatsApp</Link>
-                </Button>
-              }
-            />
-          </CardContent>
-        </Card>
-      </div>
+      <SettingsPage title="API and message usage">
+        <DetailSection>
+          <EmptyState
+            plain
+            icon={BarChart3}
+            title="No connected account yet"
+            description="Link a WhatsApp account to see your message usage."
+            action={
+              <Button asChild>
+                <Link href="/dashboard/whatsapp">Connect WhatsApp</Link>
+              </Button>
+            }
+          />
+        </DetailSection>
+      </SettingsPage>
     )
   }
 
@@ -142,7 +140,7 @@ export default function ApiUsagePage() {
       card: "title",
       sortValue: (row) => `${row.path} ${row.method}`,
       cell: (row) => (
-        <span className="font-mono text-xs">
+        <span className="break-all font-mono text-xs">
           <span className="text-muted-foreground">{row.method}</span> {row.path}
         </span>
       ),
@@ -198,96 +196,90 @@ export default function ApiUsagePage() {
   // same population rather than a sample of it.
   const apiHealthRead = apiUsage
     ? describeApiHealth({
-        totalRequests: apiUsage.totalRequests,
-        errors: apiUsage.endpoints.reduce((sum, row) => sum + row.errors, 0),
-        rateLimited: apiUsage.endpoints.reduce((sum, row) => sum + row.rateLimited, 0),
-      })
+      totalRequests: apiUsage.totalRequests,
+      errors: apiUsage.endpoints.reduce((sum, row) => sum + row.errors, 0),
+      rateLimited: apiUsage.endpoints.reduce((sum, row) => sum + row.rateLimited, 0),
+    })
     : null
 
   const m = overview?.messaging
-  const stats: Stat[] = m
+  const stats = m
     ? [
-        {
-          label: "Messages sent",
-          value: m.outbound.toLocaleString(),
-          hint: "Campaigns and inbox replies",
-        },
-        {
-          label: "Messages received",
-          value: m.inbound.toLocaleString(),
-          hint: "Inbound from your contacts",
-        },
-        {
-          label: "Total messages",
-          value: (m.inbound + m.outbound).toLocaleString(),
-          hint: range.label.toLowerCase(),
-        },
-      ]
+      {
+        label: "Messages sent",
+        value: m.outbound.toLocaleString(),
+        hint: "Campaigns and inbox replies",
+      },
+      {
+        label: "Messages received",
+        value: m.inbound.toLocaleString(),
+        hint: "Inbound from your contacts",
+      },
+      {
+        label: "Total messages",
+        value: (m.inbound + m.outbound).toLocaleString(),
+        hint: range.label.toLowerCase(),
+      },
+    ]
     : []
 
   return (
-    <div className="space-y-6">
-      <div>
-        <Button variant="ghost" size="sm" asChild className="mb-2 -ml-2">
-          <Link href="/dashboard">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to dashboard
-          </Link>
-        </Button>
-        <PageHeader
-          title="Message usage"
-          description="How many messages you've sent and received."
-          actions={<DateRangePicker range={range} onChange={setRange} />}
-        />
-      </div>
-
-      {error ? (
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-8 text-center">
+    <SettingsPage needsAccount title="API and message usage">
+      <DetailSection
+        title="Messages"
+        description="How many messages you've sent and received."
+        aside={<DateRangePicker range={range} onChange={setRange} />}
+      >
+        {error ? (
+          <div className="flex flex-col items-center justify-center py-8 text-center">
             <AlertCircle className="mb-2 h-6 w-6 text-destructive" />
             <p className="mb-3 text-sm text-muted-foreground">{error}</p>
             <Button variant="outline" size="sm" onClick={fetchUsage}>
               <RefreshCw className="mr-2 h-3.5 w-3.5" /> Retry
             </Button>
-          </CardContent>
-        </Card>
-      ) : loading || !m ? (
-        <div className="hud-strip">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="hud-stat space-y-2">
-              <Skeleton className="h-3 w-20" />
-              <Skeleton className="h-8 w-16" />
-              <Skeleton className="h-3 w-24" />
-            </div>
-          ))}
-        </div>
-      ) : (
-        <StatStrip stats={stats} />
-      )}
+          </div>
+        ) : loading || !m ? (
+          <div className="flex gap-10" aria-hidden>
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="space-y-2">
+                <Skeleton className="h-8 w-16" />
+                <Skeleton className="h-3 w-20" />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <Figures
+            figures={stats.map((s) => ({
+              value: s.value,
+              label: (
+                <>
+                  {s.label}
+                  <span className="block text-xs text-muted-foreground">{s.hint}</span>
+                </>
+              ),
+            }))}
+          />
+        )}
+      </DetailSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Volume over time</CardTitle>
-          <CardDescription>Inbound vs outbound messages</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {error ? null : loading || !messaging ? (
-            <Skeleton className="h-64 w-full" />
-          ) : (
-            <MessagingVolumeChart data={messaging} />
-          )}
-        </CardContent>
-      </Card>
+      <DetailSection title="Volume over time" description="Inbound vs outbound messages">
+        {error ? null : loading || !messaging ? (
+          <Skeleton className="h-64 w-full" />
+        ) : (
+          <MessagingVolumeChart data={messaging} />
+        )}
+      </DetailSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Per-endpoint API metrics</CardTitle>
-          <CardDescription>
+      <DetailSection
+        title="Per-endpoint API metrics"
+        description={
+          <>
             Requests made with your <Explain term="api-key">API keys</Explain>. Calls you make from
             the dashboard aren&apos;t counted.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
+          </>
+        }
+      >
+        <div className="space-y-3">
           {/* Silent while the integration is healthy: a permanent green line is
               one more thing to stop reading. */}
           {apiHealthRead && <p className="text-sm text-muted-foreground">{apiHealthRead}</p>}
@@ -316,6 +308,7 @@ export default function ApiUsagePage() {
               defaultSortDirection="desc"
               empty={
                 <EmptyState
+                  plain
                   icon={Activity}
                   title="No API calls yet"
                   description="Once something calls the API with one of your keys, its requests, errors and response times show up here."
@@ -323,8 +316,8 @@ export default function ApiUsagePage() {
               }
             />
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </DetailSection>
 
       <ApiKeysCard accountId={accountId} onKeysChanged={fetchUsage} />
 
@@ -335,6 +328,6 @@ export default function ApiUsagePage() {
 
       {/* Events flowing the other way: we call the customer, they don't call us. */}
       <WebhookEndpointsCard accountId={accountId} />
-    </div>
+    </SettingsPage>
   )
 }
