@@ -1,6 +1,7 @@
 "use client"
 
 import { AlertTriangle, ChevronDown } from "lucide-react"
+import { StrayBlanks } from "@/components/stray-blanks"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -171,6 +172,7 @@ function Field({
           </DropdownMenu>
         )}
       </div>
+      {allowTokens && <StrayBlanks text={value} />}
       {hint && <p className="break-all text-xs text-muted-foreground">{hint}</p>}
     </div>
   )

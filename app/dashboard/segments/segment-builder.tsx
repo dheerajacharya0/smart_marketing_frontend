@@ -300,7 +300,8 @@ function Builder({ accountId, segment, starter, from, onSaved, onDiscarded }: Bu
         saved = await updateSegment(segment.id, {
           accountId,
           name: name.trim(),
-          description: description.trim() || undefined,
+          // Sent when empty too, or one that was cleared would stay.
+          description: description.trim(),
           // Membership, not rules, defines a static segment — sending rules
           // for one is a 400.
           ...(isStatic ? {} : { rules }),
@@ -378,6 +379,7 @@ function Builder({ accountId, segment, starter, from, onSaved, onDiscarded }: Bu
             <Label htmlFor="segment-name">Name</Label>
             <Input
               id="segment-name"
+              maxLength={200}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="VIPs in Pune"
@@ -387,6 +389,7 @@ function Builder({ accountId, segment, starter, from, onSaved, onDiscarded }: Bu
             <Label htmlFor="segment-description">Description (optional)</Label>
             <Input
               id="segment-description"
+              maxLength={1000}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="High-value customers in Pune, active recently"

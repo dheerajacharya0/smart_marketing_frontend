@@ -3,7 +3,6 @@
 import { Plus, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { DripExitCondition } from "@/services/api"
 
@@ -56,22 +55,19 @@ export function ExitConditionsEditor({
 
   return (
     <div className="space-y-3">
-      <div>
-        <Label>Stop the sequence early when…</Label>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {conditions.length === 0
-            ? "Nothing stops it: every step sends on schedule, even after the contact replies."
-            : "The remaining steps are cancelled as soon as one of these happens."}
-        </p>
-      </div>
+      <p className="text-sm text-muted-foreground">
+        {conditions.length === 0
+          ? "Nothing stops it: every message goes out on time, even after they reply."
+          : "They get no more messages as soon as one of these happens."}
+      </p>
 
       {conditions.map((condition, index) => (
-        <div key={index} className="flex items-start gap-2 rounded-md bg-muted/40 p-2">
+        <div key={index} className="flex flex-wrap items-start gap-2 rounded-md bg-muted/40 p-2">
           <Select
             value={condition.type}
             onValueChange={(v) => update(index, defaultCondition(v as ExitConditionType))}
           >
-            <SelectTrigger className="w-52">
+            <SelectTrigger className="min-w-0 flex-1 basis-40" aria-label={`Stop condition ${index + 1}`}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -83,18 +79,22 @@ export function ExitConditionsEditor({
             </SelectContent>
           </Select>
 
-          <div className="flex-1">
+          <div className="order-last w-full">
             {condition.type === "button_click" && (
               <Input
                 value={condition.buttonId ?? ""}
+                maxLength={256}
                 onChange={(e) =>
                   update(index, {
                     type: "button_click",
                     // Empty means any button, which is a different rule from a
                     // button literally called "" — so drop the key entirely.
-                    ...(e.target.value.trim() ? { buttonId: e.target.value.trim() } : {}),
+                    // Trimmed on save: here it would make "Not now" impossible to type.
+                    ...(e.target.value.trim() ? { buttonId: e.target.value } : {}),
                   })
                 }
+                aria-label="Button id"
+                autoCapitalize="none"
                 placeholder="Any button (or a specific button id)"
               />
             )}
@@ -102,18 +102,28 @@ export function ExitConditionsEditor({
               <Input
                 list="drip-known-tags"
                 value={condition.tag}
+                maxLength={100}
                 onChange={(e) => update(index, { type: condition.type, tag: e.target.value })}
+                aria-label="Label"
+                autoCapitalize="none"
                 placeholder="vip"
               />
             )}
             {condition.type === "reply" && (
-              <p className="pt-2 text-xs text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Any inbound message from them counts.
               </p>
             )}
           </div>
 
-          <Button type="button" variant="ghost" size="sm" onClick={() => remove(index)}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-11 w-11 shrink-0 sm:h-9 sm:w-9"
+            aria-label={`Remove stop condition ${index + 1}`}
+            onClick={() => remove(index)}
+          >
             <X className="h-3.5 w-3.5" />
           </Button>
         </div>

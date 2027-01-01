@@ -98,6 +98,13 @@ describe("templateInputProblems", () => {
     expect(templateInputProblems(spec, EMPTY_TEMPLATE_INPUTS, { type: "image", link: "https://i" })).toEqual([])
   })
 
+  it("doesn't take the image of an earlier template for a video header", () => {
+    const spec = templateSpec({ components: [{ type: "HEADER", format: "VIDEO" }] })
+    expect(templateInputProblems(spec, EMPTY_TEMPLATE_INPUTS, { type: "image", mediaId: "m1" })).toEqual([
+      "The template's header is a video; add one.",
+    ])
+  })
+
   it("refuses unsupported templates", () => {
     const spec = templateSpec({ components: [{ type: "CAROUSEL" }] })
     expect(templateInputProblems(spec, EMPTY_TEMPLATE_INPUTS)[0]).toContain("a carousel")

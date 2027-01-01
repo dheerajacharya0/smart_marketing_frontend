@@ -2,7 +2,7 @@
 
 import { swallow } from "@/lib/observability"
 import { useCallback, useEffect, useState, type ReactNode } from "react"
-import { getErrorMessage, getErrorStatus } from "@/lib/errors"
+import { getErrorMessage, isGone } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format-date"
 import { useParams, useRouter } from "next/navigation"
 import {
@@ -203,7 +203,7 @@ export default function CampaignDetailPage() {
   const isLoading = campaignLoading || contextPending
   // One missed refresh while it sends doesn't take the open campaign away.
   // A 404 is an answer: it isn't there, and trying again won't change that.
-  const loadError = campaignError && !campaign && getErrorStatus(campaignError) !== 404
+  const loadError = campaignError && !campaign && !isGone(campaignError)
     ? getErrorMessage(campaignError, "Failed to load campaign")
     : !campaign && !context && contextError
       ? "Couldn't load your WhatsApp number"
@@ -291,7 +291,7 @@ export default function CampaignDetailPage() {
   // not found." for both, which tells someone their broadcast was deleted when
   // the request merely failed, and a campaign that is mid-send keeps sending
   // either way.
-  if (loadError || !campaign) {
+  if (loadError || !campaign || isGone(campaignError)) {
     return (
       <DetailMissing
         back="/dashboard/campaigns"

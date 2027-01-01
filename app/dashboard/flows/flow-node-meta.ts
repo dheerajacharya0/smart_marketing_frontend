@@ -12,37 +12,37 @@ export const NODE_TYPE_META: Record<
 > = {
   message: {
     label: "Message",
-    badgeClass: "bg-info-soft text-info",
+    badgeClass: "bg-info-soft text-foreground",
     accentClass: "bg-info",
     hint: "Sends text, then moves on",
   },
   buttons: {
     label: "Buttons",
-    badgeClass: "bg-chart-4/10 text-chart-4",
+    badgeClass: "bg-chart-4/10 text-foreground",
     accentClass: "bg-chart-4",
     hint: "Sends up to 3 tappable replies and waits",
   },
   question: {
     label: "Question",
-    badgeClass: "bg-warning-soft text-warning",
+    badgeClass: "bg-warning-soft text-foreground",
     accentClass: "bg-warning",
     hint: "Asks, saves the reply as a variable",
   },
   condition: {
     label: "Branch",
-    badgeClass: "bg-chart-2/10 text-chart-2",
+    badgeClass: "bg-chart-2/10 text-foreground",
     accentClass: "bg-chart-2",
     hint: "Sends nothing, picks a path from an answer",
   },
   delay: {
     label: "Wait",
-    badgeClass: "bg-info-soft text-info",
+    badgeClass: "bg-info-soft text-foreground",
     accentClass: "bg-info",
     hint: "Pauses on a timer, up to 24 hours",
   },
   handoff: {
     label: "Handoff",
-    badgeClass: "bg-destructive-soft text-destructive",
+    badgeClass: "bg-destructive-soft text-foreground",
     accentClass: "bg-destructive",
     hint: "Hands the conversation to an agent",
   },

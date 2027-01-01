@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from "react"
 import { Play, RotateCcw, Send } from "lucide-react"
+import { SceneNote } from "@/components/chat-scene"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import type { FlowDefinition, FlowNode } from "@/services/api"
-import { evaluateBranch, formatDelayMinutes, operatorTakesValue } from "@/lib/flow-validation"
+import { evaluateBranch, fillAnswers, formatDelayMinutes, operatorTakesValue } from "@/lib/flow-validation"
 
 // Client-only walk of the definition — nothing is sent anywhere. Lets authors
 // sanity-check branching before going live.
@@ -24,14 +25,6 @@ interface TranscriptEntry {
 
 type SimStatus = "idle" | "waiting_buttons" | "waiting_text" | "completed" | "handed_off" | "error"
 
-function substituteTokens(text: string, variables: Record<string, string>): string {
-  return text.replace(/\{\{(\w+)\}\}/g, (match, token) => {
-    if (token === "name") return SAMPLE_CONTACT.name
-    if (token === "waId") return SAMPLE_CONTACT.waId
-    return variables[token] ?? match
-  })
-}
-
 export function FlowSimulator({ definition }: { definition: FlowDefinition }) {
   const [transcript, setTranscript] = useState<TranscriptEntry[]>([])
   const [variables, setVariables] = useState<Record<string, string>>({})
@@ -42,7 +35,9 @@ export function FlowSimulator({ definition }: { definition: FlowDefinition }) {
   const bottomRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" })
+    // Only the chat itself: `scrollIntoView` would move the whole builder.
+    const thread = bottomRef.current?.parentElement
+    thread?.scrollTo({ top: thread.scrollHeight, behavior: "smooth" })
   }, [transcript.length])
 
   const byId = new Map(definition.nodes.map((n) => [n.id, n]))
@@ -71,7 +66,7 @@ export function FlowSimulator({ definition }: { definition: FlowDefinition }) {
         break
       }
       visited.push(node.id)
-      const text = "text" in node && node.text ? substituteTokens(node.text, vars) : ""
+      const text = "text" in node && node.text ? fillAnswers(node.text, { ...vars, ...SAMPLE_CONTACT }) : ""
 
       if (node.type === "message") {
         entries.push({ from: "bot", text })
@@ -94,13 +89,13 @@ export function FlowSimulator({ definition }: { definition: FlowDefinition }) {
       if (node.type === "condition") {
         // Nothing is sent — the same reason the engine doesn't: executing a
         // branch node would put an empty message on the contact's phone.
-        const branch = node.branches.find((b) => evaluateBranch(b, vars))
+        const branch = node.branches.find((b) => evaluateBranch(b, { ...vars, ...SAMPLE_CONTACT }))
         const target = branch ? branch.next : node.defaultNext
         entries.push({
           from: "bot",
           text: branch
             ? `↳ ${branch.variable} ${branch.operator.replace(/_/g, " ")}${
-                operatorTakesValue(branch.operator) ? ` “${substituteTokens(branch.value ?? "", vars)}”` : ""
+                operatorTakesValue(branch.operator) ? ` “${fillAnswers(branch.value ?? "", { ...vars, ...SAMPLE_CONTACT })}”` : ""
               } → ${branch.next}`
             : node.defaultNext
               ? `↳ nothing matched → ${node.defaultNext}`
@@ -177,16 +172,9 @@ export function FlowSimulator({ definition }: { definition: FlowDefinition }) {
     }
 
     if (waitingNode.type === "buttons") {
-      // Free text on a buttons node goes to fallbackNext (or ends the flow)
-      const fallback = waitingNode.fallbackNext
-      setWaitingNode(null)
-      if (!fallback) {
-        entries.push({ from: "bot", text: "(no fallback, flow ended)" })
-        setTranscript(entries)
-        setStatus("completed")
-        return
-      }
-      run(fallback, { ...variables }, entries, [...path])
+      // As the engine: a button's own words count as a tap, and with nowhere else to go it asks again.
+      const typed = waitingNode.buttons.find((b) => b.title.toLowerCase() === text.toLowerCase())
+      run(typed?.next ?? waitingNode.fallbackNext ?? waitingNode.id, { ...variables }, entries, [...path])
     }
   }
 
@@ -216,24 +204,21 @@ export function FlowSimulator({ definition }: { definition: FlowDefinition }) {
         {statusBadge()}
       </div>
 
-      <div className="h-72 overflow-y-auto rounded-md border bg-muted/30 p-3 space-y-2">
+      <div className="chat-thread-ground flex h-80 flex-col gap-2 overflow-y-auto rounded-md px-4 py-3">
         {transcript.length === 0 && (
-          <p className="text-xs text-muted-foreground text-center py-8">
-            Runs entirely in your browser, no messages are sent.
-          </p>
+          <SceneNote>Start it, then answer as a customer would</SceneNote>
         )}
         {transcript.map((entry, i) =>
           // Commentary is centred and muted so it can't be mistaken for a
           // message the contact would actually receive.
           entry.meta ? (
-            <div key={i} className="text-center text-xs italic text-muted-foreground">
-              {entry.text}
-            </div>
+            <SceneNote key={i}>{entry.text}</SceneNote>
           ) : (
-          <div key={i} className={`flex ${entry.from === "me" ? "justify-end" : "justify-start"}`}>
+            // The customer on the left, as in your own inbox.
             <div
-              className={`max-w-[85%] rounded-md px-3 py-2 text-sm whitespace-pre-wrap ${
-                entry.from === "me" ? "bg-primary text-primary-foreground" : "bg-background border"
+              key={i}
+              className={`chat-bubble chat-bubble-tail wa-text whitespace-pre-wrap break-words ${
+                entry.from === "me" ? "chat-bubble-in" : "chat-bubble-out"
               }`}
             >
               {entry.text || <span className="opacity-50">(empty text)</span>}
@@ -254,7 +239,6 @@ export function FlowSimulator({ definition }: { definition: FlowDefinition }) {
                 </div>
               )}
             </div>
-          </div>
           )
         )}
         <div ref={bottomRef} />

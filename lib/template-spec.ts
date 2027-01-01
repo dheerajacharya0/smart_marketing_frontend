@@ -179,7 +179,9 @@ export function templateInputProblems(
   if (spec.header.kind === "text" && spec.header.token && !values.headerText.trim()) {
     problems.push(`The template's header has a variable (${label(spec.header.token)}); give it a value.`)
   }
-  if (spec.header.kind === "media" && !headerMedia?.link && !headerMedia?.mediaId) {
+  // A file left from a template with another kind of header would fail for every person.
+  const fits = spec.header.kind === "media" && (!headerMedia?.type || headerMedia.type === spec.header.format)
+  if (spec.header.kind === "media" && !(fits && (headerMedia?.link || headerMedia?.mediaId))) {
     problems.push(`The template's header is ${articled(spec.header.format)}; add one.`)
   }
   const blankBody = spec.body.tokens.findIndex((_, i) => !values.bodyParameters[i]?.trim())

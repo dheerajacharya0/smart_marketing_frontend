@@ -1,4 +1,4 @@
-import type { FlowConditionBranch, FlowDefinition, FlowNode } from "@/services/api"
+import type { Flow, FlowConditionBranch, FlowDefinition, FlowNode } from "@/services/api"
 
 /** One step of a chatbot, numbered in the order a customer can reach it. */
 export interface OutlineStep {
@@ -61,6 +61,35 @@ function exitsOf(node: FlowNode): { label: string | null; next?: string }[] {
 function textOf(node: FlowNode): string | null {
   if (node.type === "delay") return node.minutes === 1 ? "1 minute" : `${node.minutes} minutes`
   return "text" in node ? node.text || null : null
+}
+
+/** "Someone writes hours or open" */
+export function startsWhen(flow: Pick<Flow, "triggerMatchType" | "triggerKeywords">): string {
+  if (flow.triggerMatchType === "any") return "Someone writes anything"
+  return `Someone writes ${flow.triggerMatchType === "exact" ? "only " : ""}${(flow.triggerKeywords ?? []).join(" or ")}`
+}
+
+/** `Taps "Buy"` is what the customer's own bubble says as "Buy". */
+const tappedText = (label: string | null) => label?.match(/^Taps "(.*)"$/)?.[1] ?? null
+
+/** What the buttons under a step say. */
+export function buttonsOf(step: OutlineStep): string[] {
+  return step.type === "buttons" ? step.exits.map((e) => tappedText(e.label)).filter((t): t is string => t !== null) : []
+}
+
+/** The first steps along the first way through, with what the customer tapped to get to each. */
+export function flowOpening(steps: OutlineStep[], most: number): { step: OutlineStep; tapped: string | null }[] {
+  const played: { step: OutlineStep; tapped: string | null }[] = []
+  let next: number | null = steps.length > 0 ? 1 : null
+  let tapped: string | null = null
+  while (next !== null && played.length < most) {
+    const step: OutlineStep | undefined = steps[next - 1]
+    if (!step || played.some((p) => p.step.id === step.id)) break
+    played.push({ step, tapped })
+    tapped = tappedText(step.exits[0]?.label ?? null)
+    next = step.exits[0]?.to ?? null
+  }
+  return played
 }
 
 /** The steps a customer can reach, from the first one. Unreachable steps are left out; loops are fine. */

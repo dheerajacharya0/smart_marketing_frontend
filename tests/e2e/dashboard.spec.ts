@@ -13,7 +13,10 @@ const PAGES = [
   "/dashboard/segments", "/dashboard/segments/start", "/dashboard/segments/new", "/dashboard/segments/sg1", "/dashboard/segments/sg1/edit", "/dashboard/calls", "/dashboard/calls/cl1", "/dashboard/campaigns", "/dashboard/campaigns/g1", "/dashboard/campaigns/g2", "/dashboard/campaigns/start", "/dashboard/campaigns/repeating", 
   "/dashboard/whatsapp/a1/templates?wabaId=w1", "/dashboard/whatsapp/a1/templates/t1?wabaId=w1", "/dashboard/whatsapp/a1/templates/t1/edit?wabaId=w1",
   "/dashboard/whatsapp/a1/templates/new?wabaId=w1", "/dashboard/links", "/dashboard/links/k1", "/dashboard/links/g1", "/dashboard/links/new", "/dashboard/ai",
-  "/dashboard/automation", "/dashboard/flows", "/dashboard/flows/f1", "/dashboard/drips", "/dashboard/drips/d1", "/dashboard/whatsapp-flows",
+  "/dashboard/automation", "/dashboard/automation/r1", "/dashboard/automation/r1/edit", "/dashboard/automation/new",
+  "/dashboard/flows", "/dashboard/flows/start", "/dashboard/flows/f1", "/dashboard/flows/f1/sessions", "/dashboard/flows/f1/edit", "/dashboard/flows/new?starter=welcome-menu",
+  "/dashboard/drips", "/dashboard/drips/d1", "/dashboard/drips/d2", "/dashboard/drips/d1/enrollments", "/dashboard/drips/d1/edit", "/dashboard/drips/new",
+  "/dashboard/whatsapp-flows", "/dashboard/whatsapp-flows/wf1", "/dashboard/whatsapp-flows/wf2", "/dashboard/whatsapp-flows/new",
   "/dashboard/results", "/dashboard/ads", "/dashboard/more", "/dashboard/whatsapp", "/dashboard/whatsapp/a1", "/dashboard/settings",
   "/dashboard/notifications", "/dashboard/integrations", "/dashboard/api-usage", "/dashboard/docs",
 ]

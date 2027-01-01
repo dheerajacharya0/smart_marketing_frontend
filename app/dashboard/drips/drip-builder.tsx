@@ -1,15 +1,15 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useMemo, useState, type ReactNode } from "react"
 import { getErrorMessage } from "@/lib/errors"
 import { toastActionError } from "@/lib/plan-limit-toast"
 import { useRouter } from "next/navigation"
-import { AlertCircle, ArrowLeft, ArrowDown, ArrowUp, Clock, Loader2, Plus, Trash2 } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { useQueryClient } from "@tanstack/react-query"
+import { AlertCircle, ArrowDown, ArrowUp, Clock, Loader2, Plus, Trash2 } from "lucide-react"
+import { DetailHeader, DetailPane } from "@/components/detail-pane"
+import { DraftNote } from "@/components/draft-note"
 import { NoApprovedTemplates } from "@/components/no-approved-templates"
-import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
@@ -27,12 +27,18 @@ import {
   type WhatsappContext,
 } from "@/services/api"
 import { TemplateCategoryBadge } from "@/components/cost-estimate"
+import { useFormDraft, useKeepForm } from "@/hooks/use-form-draft"
+import { useStillHere } from "@/hooks/use-still-here"
+import { dripDraftId } from "@/lib/form-drafts"
+import { whenLabel } from "@/lib/drip-line"
 import {
+  queryKeys,
   useWhatsappTemplates,
   useContactTags,
   useContactAttributeKeys,
   useContacts,
 } from "@/hooks/use-queries"
+import { findTemplate, templateKey, templateOfKey } from "@/lib/template-choice"
 import { TemplateHeaderMediaField } from "@/components/template-header-media-field"
 import { templateHeaderMediaFormat } from "@/lib/whatsapp-template"
 import { ExitConditionsEditor } from "./exit-conditions-editor"
@@ -49,10 +55,10 @@ import {
   MAX_DELAY_HOURS,
   MAX_STEPS,
   cumulativeHours,
-  dayLabel,
   emptyStep,
   formatDelay,
   parseDripErrorStepIndex,
+  tidyExit,
 } from "@/lib/drip-utils"
 
 type DelayUnit = "hours" | "days"
@@ -70,23 +76,57 @@ function stepInputs(spec: ReturnType<typeof templateSpec>, step: DripStep) {
   })
 }
 
-export function DripBuilder({ context, drip }: { context: WhatsappContext; drip?: DripSequence | null }) {
+interface Form {
+  name: string
+  description: string
+  isActive: boolean
+  triggerType: DripSequence["triggerType"]
+  triggerTag: string
+  steps: DripStep[]
+  exitConditions: DripExitCondition[]
+}
+
+interface Props {
+  context: WhatsappContext
+  drip?: DripSequence | null
+}
+
+function formOf(drip: DripSequence | null | undefined): Form {
+  return {
+    name: drip?.name || "",
+    description: drip?.description || "",
+    isActive: drip?.isActive ?? true,
+    triggerType: drip?.triggerType || "manual",
+    triggerTag: drip?.triggerTag || "",
+    steps: drip?.steps?.length ? drip.steps : [emptyStep(0)],
+    exitConditions: drip?.exitConditions ?? [],
+  }
+}
+
+export function DripBuilder(props: Props) {
+  const [discarded, setDiscarded] = useState(0)
+  return <Builder key={discarded} {...props} onDiscarded={() => setDiscarded((n) => n + 1)} />
+}
+
+function Builder({ context, drip, onDiscarded }: Props & { onDiscarded: () => void }) {
   const router = useRouter()
+  const queryClient = useQueryClient()
+  const stillHere = useStillHere()
   const isEdit = !!drip
 
-  const [name, setName] = useState(drip?.name || "")
-  const [description, setDescription] = useState(drip?.description || "")
-  const [isActive, setIsActive] = useState(drip?.isActive ?? true)
-  const [triggerType, setTriggerType] = useState<"manual" | "tag">(drip?.triggerType || "manual")
-  const [triggerTag, setTriggerTag] = useState(drip?.triggerTag || "")
-  const [steps, setSteps] = useState<DripStep[]>(drip?.steps?.length ? drip.steps : [emptyStep(0)])
-  const [units, setUnits] = useState<DelayUnit[]>(
-    (drip?.steps?.length ? drip.steps : [emptyStep(0)]).map((s) => initialUnit(s.delayHours))
-  )
-
-  const [exitConditions, setExitConditions] = useState<DripExitCondition[]>(
-    drip?.exitConditions ?? []
-  )
+  const [base] = useState(() => formOf(drip))
+  const kept = useFormDraft(dripDraftId(context.phoneNumberId, drip?.id), base)
+  const [first] = useState(() => kept.saved ?? base)
+  const [name, setName] = useState(first.name)
+  const [description, setDescription] = useState(first.description)
+  const [isActive, setIsActive] = useState(first.isActive)
+  const [triggerType, setTriggerType] = useState(first.triggerType)
+  const [triggerTag, setTriggerTag] = useState(first.triggerTag)
+  const [steps, setSteps] = useState(first.steps)
+  const [units, setUnits] = useState<DelayUnit[]>(first.steps.map((s) => initialUnit(s.delayHours)))
+  const [exitConditions, setExitConditions] = useState(first.exitConditions)
+  const form: Form = { name, description, isActive, triggerType, triggerTag, steps, exitConditions }
+  useKeepForm(kept, form)
   const [isSaving, setIsSaving] = useState(false)
   const [serverError, setServerError] = useState<{ index: number | null; message: string } | null>(null)
 
@@ -123,7 +163,7 @@ export function DripBuilder({ context, drip }: { context: WhatsappContext; drip?
     return [...keys].sort()
   }, [attributeKeysData, contactSample])
 
-  const templateByName = useMemo(() => new Map(templates.map((t) => [t.name, t])), [templates])
+  const templateOf = (step: DripStep) => findTemplate(templates, step.templateName, step.templateLanguage)
 
   const patchStep = (index: number, patch: Partial<DripStep>) => {
     setServerError(null)
@@ -172,8 +212,8 @@ export function DripBuilder({ context, drip }: { context: WhatsappContext; drip?
     if (serverError?.index === index) return serverError.message
     const step = steps[index]
     if (!step.templateName) return "Pick a template"
-    if (step.delayHours < 0 || step.delayHours > MAX_DELAY_HOURS) return "Delay must be 0–2160 hours (90 days)"
-    const tpl = templateByName.get(step.templateName)
+    if (step.delayHours < 0 || step.delayHours > MAX_DELAY_HOURS) return "The wait can be 90 days at most"
+    const tpl = templateOf(step)
     if (!tpl) return null
     // Header variable, body variables (numbered or named), URL buttons and a
     // media header, checked the way the server checks them on save.
@@ -183,8 +223,9 @@ export function DripBuilder({ context, drip }: { context: WhatsappContext; drip?
 
   const errors = steps.map((_, i) => stepError(i))
   const flowIssues: string[] = []
-  if (!name.trim()) flowIssues.push("Sequence name is required")
+  if (!name.trim()) flowIssues.push("Give the follow-up a name")
   if (triggerType === "tag" && !triggerTag.trim()) flowIssues.push("Pick a trigger label")
+  if (exitConditions.some((c) => "tag" in c && !c.tag.trim())) flowIssues.push("Pick the label that stops it")
   if (steps.length < 1) flowIssues.push("Add at least one step")
   const canSave = flowIssues.length === 0 && errors.every((e) => !e)
 
@@ -195,9 +236,11 @@ export function DripBuilder({ context, drip }: { context: WhatsappContext; drip?
     try {
       // Only send templateParameters when the template actually has variables
       const cleanedSteps: DripStep[] = steps.map((s) => {
-        const tpl = templateByName.get(s.templateName)
-        const language = s.templateLanguage || tpl?.language || "en_US"
-        const headerFormat = tpl ? templateHeaderMediaFormat(tpl) : null
+        const tpl = templateOf(s)
+        // Not read yet, or no longer approved: what it takes isn't known, so nothing is left out.
+        if (!tpl) return s
+        const language = s.templateLanguage || tpl.language || "en_US"
+        const headerFormat = templateHeaderMediaFormat(tpl)
         const spec = templateSpec(tpl)
         return {
           delayHours: s.delayHours,
@@ -216,96 +259,97 @@ export function DripBuilder({ context, drip }: { context: WhatsappContext; drip?
         phoneNumberId: context.phoneNumberId,
         wabaId: context.wabaId,
         name: name.trim(),
-        description: description.trim() || undefined,
+        // Sent when empty too, or one that was cleared would stay.
+        description: description.trim(),
         triggerType,
         ...(triggerType === "tag" ? { triggerTag: triggerTag.trim().toLowerCase() } : {}),
         isActive,
         steps: cleanedSteps,
-        exitConditions,
+        exitConditions: exitConditions.map(tidyExit),
       }
-      if (isEdit && drip) {
-        await updateDrip(drip.id, payload)
-        toast.success("Sequence updated")
-      } else {
-        await createDrip(payload)
-        toast.success("Sequence created")
-      }
-      router.push("/dashboard/drips")
+      const saved = isEdit && drip ? await updateDrip(drip.id, payload) : await createDrip(payload)
+      toast.success(isEdit ? "Follow-up updated" : "Follow-up created")
+      kept.forget(form)
+      // Read anew when it opens, not shown as it was before.
+      queryClient.removeQueries({ queryKey: queryKeys.drip(context.accountId, saved.id) })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.drips(context.accountId) })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.entitlementUsage(context.accountId) })
+      if (stillHere()) router.push(`/dashboard/drips/${saved.id}`)
     } catch (err) {
-      const message = getErrorMessage(err) || "Failed to save sequence"
+      const message = getErrorMessage(err) || "Failed to save this follow-up"
       const index = parseDripErrorStepIndex(message)
       if (index != null) setServerError({ index, message })
-      else toastActionError(err, "Failed to save sequence")
+      else toastActionError(err, "Failed to save this follow-up")
     } finally {
       setIsSaving(false)
     }
   }
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-2">
-        <Button variant="ghost" size="sm" onClick={() => router.push("/dashboard/drips")}>
-          <ArrowLeft className="mr-2 h-4 w-4" /> Back to sequences
-        </Button>
-        <PageHeader
+    <DetailPane
+      header={
+        <DetailHeader
+          alone
+          back={drip ? `/dashboard/drips/${drip.id}` : "/dashboard/drips"}
+          backLabel={drip ? "Back to the follow-up" : "Back to follow-ups"}
           title={isEdit ? "Edit follow-up" : "New follow-up"}
+          line={context.displayPhoneNumber || undefined}
           actions={
-          <Button onClick={handleSave} disabled={!canSave || isSaving}>
-            {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-            {isEdit ? "Save changes" : "Create follow-up"}
-          </Button>
+            <Button className="h-11 shrink-0 sm:h-10" onClick={handleSave} disabled={!canSave || isSaving}>
+              {isSaving && <Loader2 className="animate-spin" />}
+              {isEdit ? "Save changes" : "Create follow-up"}
+            </Button>
           }
         />
-      </div>
+      }
+    >
+      {kept.saved && (
+        <DraftNote
+          outdated={isEdit && kept.outdated}
+          onDiscard={() => {
+            kept.discard()
+            onDiscarded()
+          }}
+        />
+      )}
+      <div className="grid items-start gap-2 lg:grid-cols-[22rem_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-2">
+          <Block>
+            <div className="space-y-4">
+              <div className="grid gap-2">
+                <Label htmlFor="drip-name">Name</Label>
+                <Input id="drip-name" maxLength={200} value={name} onChange={(e) => setName(e.target.value)} placeholder="Welcome series" />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="drip-desc">Description (optional)</Label>
+                <Input id="drip-desc" maxLength={1000} value={description} onChange={(e) => setDescription(e.target.value)} />
+              </div>
+              <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4">
+                <span className="text-base">On</span>
+                <Switch aria-label="On" checked={isActive} onCheckedChange={setIsActive} />
+              </label>
+            </div>
+          </Block>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Details</CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
-          <div className="grid gap-2">
-            <Label htmlFor="drip-name">Name</Label>
-            <Input id="drip-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Welcome series" />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="drip-desc">Description (optional)</Label>
-            <Input id="drip-desc" value={description} onChange={(e) => setDescription(e.target.value)} />
-          </div>
-          <div className="grid gap-2">
-            <Label>Phone number</Label>
-            <Input value={context.displayPhoneNumber || context.phoneNumberId} disabled />
-          </div>
-          <div className="flex items-center justify-between rounded-md border p-3">
-            <Label>Active</Label>
-            <Switch checked={isActive} onCheckedChange={setIsActive} />
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Trigger</CardTitle>
-          <CardDescription>How contacts get enrolled into this sequence.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
+          <Block title="Who joins">
           <RadioGroup value={triggerType} onValueChange={(v) => setTriggerType(v as "manual" | "tag")}>
-            <div className="flex items-center gap-2 rounded-md border p-3">
-              <RadioGroupItem value="manual" id="trigger-manual" />
+            <div className="flex min-h-11 items-start gap-2 py-1">
+              <RadioGroupItem value="manual" id="trigger-manual" className="mt-1" />
               <Label htmlFor="trigger-manual" className="flex-1 cursor-pointer">
-                Enroll manually
+                You add them
                 <span className="block text-xs font-normal text-muted-foreground">
-                  You add contacts yourself from the sequence or a contact list.
+                  From here, or from your customers.
                 </span>
               </Label>
             </div>
-            <div className="flex items-start gap-2 rounded-md border p-3">
+            <div className="flex items-start gap-2 min-h-11 py-1">
               <RadioGroupItem value="tag" id="trigger-tag" className="mt-1" />
               <div className="flex-1">
                 <Label htmlFor="trigger-tag" className="cursor-pointer">
                   When a label is added
                 </Label>
                 <p className="text-xs text-muted-foreground mb-2">
-                  Opted-in contacts are auto-enrolled the moment this label is added to them.
+                  Opted-in people join the moment they get this label.
                 </p>
                 {/* Typed, with the contacts' tags as suggestions: a tag no
                     contact has yet (one AI tags will add, say) must be
@@ -315,13 +359,14 @@ export function DripBuilder({ context, drip }: { context: WhatsappContext; drip?
                     <Input
                       id="trigger-tag-name"
                       value={triggerTag}
+                      maxLength={100}
                       // Trimmed on save: trimming each keystroke made a tag with a
                       // space ("hot lead") impossible to type.
                       onChange={(e) => setTriggerTag(e.target.value.toLowerCase())}
                       placeholder="label name"
                       aria-label="Trigger label"
                       list="drip-known-tags"
-                      className="h-8 w-56"
+                      className="h-11 w-full sm:h-9"
                     />
                     <datalist id="drip-known-tags">
                       {knownTags.map((t) => (
@@ -333,41 +378,18 @@ export function DripBuilder({ context, drip }: { context: WhatsappContext; drip?
               </div>
             </div>
           </RadioGroup>
-        </CardContent>
-      </Card>
+          </Block>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Stop conditions</CardTitle>
-          <CardDescription>
-            What ends someone&apos;s enrollment before the last step.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ExitConditionsEditor
-            conditions={exitConditions}
-            onChange={setExitConditions}
-            knownTags={knownTags}
-          />
-        </CardContent>
-      </Card>
+          <Block title="Stops sooner">
+            <ExitConditionsEditor conditions={exitConditions} onChange={setExitConditions} knownTags={knownTags} />
+          </Block>
+        </div>
 
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle>Steps</CardTitle>
-              <CardDescription>
-                Messages are sent in order, each after its delay. Every step is charged separately
-                for every enrolled contact, and a marketing template costs more than a utility one.
-              </CardDescription>
-            </div>
-            <Badge variant="outline">
-              {steps.length}/{MAX_STEPS} steps
-            </Badge>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-3">
+        <Block
+          title="Messages"
+          hint={`Sent in order, each after its wait. Every message is charged for every person who gets it, and a marketing template costs more than a utility one. ${MAX_STEPS} at most.`}
+        >
+          <div className="space-y-4">
           {/* Every step sends a template, so with none approved the sequence
               can't be built — say how to fix that once, above the steps. */}
           {!templatesLoading && templates.length === 0 && (
@@ -378,36 +400,28 @@ export function DripBuilder({ context, drip }: { context: WhatsappContext; drip?
           )}
           {steps.map((step, i) => {
             const cum = cumulativeHours(steps, i)
-            const tpl = templateByName.get(step.templateName)
+            const tpl = templateOf(step)
             const err = errors[i]
             const unit = units[i] || "hours"
             const displayDelay = unit === "days" ? Math.round(step.delayHours / 24) : step.delayHours
             return (
-              <div key={i} className="flex gap-3">
-                {/* Timeline rail */}
-                <div className="flex flex-col items-center pt-3 w-16 shrink-0">
-                  <Badge variant="secondary" className="text-xs whitespace-nowrap">
-                    {dayLabel(cum)}
-                  </Badge>
-                  {i < steps.length - 1 && <div className="flex-1 w-px bg-border mt-1" />}
-                </div>
-
-                <Card className={`flex-1 ${err ? "border-destructive/50" : ""}`}>
-                  <CardContent className="p-4 space-y-3">
+              <div key={i} className="space-y-3 border-t border-border-subtle pt-4 first:border-t-0 first:pt-0">
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium">Step {i + 1}</span>
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+                        <h3 className="text-base font-medium">Message {i + 1}</h3>
+                        <span className="text-sm text-foreground-secondary">{whenLabel(cum)}</span>
                         {/* The one thing that separates a cheap step from an
                             expensive one, shown where the step is chosen. */}
                         <TemplateCategoryBadge category={tpl?.category} className="text-[10px]" />
                       </div>
                       <div className="flex items-center gap-1">
-                        <Button variant="ghost" size="sm" disabled={i === 0} onClick={() => move(i, -1)}>
+                        <Button variant="ghost" size="icon" className="h-11 w-9 sm:h-9" aria-label={`Move message ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)}>
                           <ArrowUp className="h-3.5 w-3.5" />
                         </Button>
                         <Button
                           variant="ghost"
-                          size="sm"
+                          size="icon" className="h-11 w-9 sm:h-9"
+                          aria-label={`Move message ${i + 1} down`}
                           disabled={i === steps.length - 1}
                           onClick={() => move(i, 1)}
                         >
@@ -415,9 +429,10 @@ export function DripBuilder({ context, drip }: { context: WhatsappContext; drip?
                         </Button>
                         <Button
                           variant="ghost"
-                          size="sm"
+                          size="icon"
+                          aria-label={`Remove message ${i + 1}`}
                           disabled={steps.length === 1}
-                          className="text-destructive hover:text-destructive"
+                          className="h-11 w-9 text-destructive hover:text-destructive sm:h-9"
                           onClick={() => removeStep(i)}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -429,7 +444,7 @@ export function DripBuilder({ context, drip }: { context: WhatsappContext; drip?
                     <div className="flex flex-wrap items-center gap-2">
                       <Clock className="h-4 w-4 text-muted-foreground" />
                       <span className="text-sm text-muted-foreground">
-                        {i === 0 ? "After enrollment, wait" : "After previous step, wait"}
+                        {i === 0 ? "After they join, wait" : "After the message before, wait"}
                       </span>
                       <Input
                         type="number"
@@ -437,6 +452,7 @@ export function DripBuilder({ context, drip }: { context: WhatsappContext; drip?
                         value={displayDelay}
                         onChange={(e) => setDelay(i, e.target.value, unit)}
                         className="h-8 w-20"
+                        aria-label={`Wait before message ${i + 1}`}
                       />
                       <Select
                         value={unit}
@@ -447,7 +463,7 @@ export function DripBuilder({ context, drip }: { context: WhatsappContext; drip?
                           setDelay(i, String(nextUnit === "days" ? step.delayHours / 24 : step.delayHours), nextUnit)
                         }}
                       >
-                        <SelectTrigger className="h-8 w-24">
+                        <SelectTrigger className="h-8 w-24" aria-label="Hours or days">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -461,22 +477,24 @@ export function DripBuilder({ context, drip }: { context: WhatsappContext; drip?
                     </div>
 
                     {/* Template */}
-                    <div className="grid gap-1.5">
+                    <div className="grid grid-cols-1 gap-1.5">
                       <Label className="text-xs">Template</Label>
                       <Select
-                        value={step.templateName}
-                        onValueChange={(nameVal) => {
-                          const t = templateByName.get(nameVal)
+                        value={tpl ? templateKey(tpl) : ""}
+                        onValueChange={(key) => {
+                          const t = templateOfKey(templates, key)
+                          if (!t) return
                           patchStep(i, {
-                            templateName: nameVal,
-                            templateLanguage: t?.language || "en_US",
+                            templateName: t.name,
+                            templateLanguage: t.language || "en_US",
                             templateParameters: [],
                             headerText: undefined,
                             buttonParameters: undefined,
+                            headerMedia: undefined,
                           })
                         }}
                       >
-                        <SelectTrigger className="h-9">
+                        <SelectTrigger className="h-11 sm:h-9" aria-label={`Template for message ${i + 1}`}>
                           <SelectValue placeholder={templatesLoading ? "Loading templates…" : "Select a template"} />
                         </SelectTrigger>
                         <SelectContent>
@@ -486,15 +504,20 @@ export function DripBuilder({ context, drip }: { context: WhatsappContext; drip?
                             </div>
                           ) : (
                             templates.map((t) => (
-                              <SelectItem key={t.name} value={t.name}>
+                              <SelectItem key={templateKey(t)} value={templateKey(t)}>
                                 {t.name} ({t.language})
                               </SelectItem>
                             ))
                           )}
                         </SelectContent>
                       </Select>
+                      {!tpl && step.templateName && Array.isArray(templatesData) && (
+                        <p className="break-words text-xs text-destructive">
+                          &quot;{step.templateName}&quot; isn&apos;t an approved template any more, so this message can&apos;t go out. Pick another one.
+                        </p>
+                      )}
                       {tpl && (
-                        <div className="space-y-1 rounded bg-muted/50 p-2 text-xs text-muted-foreground">
+                        <div className="space-y-1 break-words rounded bg-muted/50 p-2 text-xs text-muted-foreground">
                           {/* The header line too: a variable there is otherwise
                               invisible here, and the step can't send without it. */}
                           {fillHeaderPreview(tpl, "") && (
@@ -508,6 +531,7 @@ export function DripBuilder({ context, drip }: { context: WhatsappContext; drip?
                     {/* Media header, when this step's template was approved with one */}
                     {tpl && templateHeaderMediaFormat(tpl) && (
                       <TemplateHeaderMediaField
+                        key={templateKey(tpl)}
                         format={templateHeaderMediaFormat(tpl)!}
                         value={step.headerMedia}
                         onChange={(headerMedia) => patchStep(i, { headerMedia })}
@@ -543,14 +567,12 @@ export function DripBuilder({ context, drip }: { context: WhatsappContext; drip?
                         <AlertCircle className="h-3 w-3" /> {err}
                       </p>
                     )}
-                  </CardContent>
-                </Card>
               </div>
             )
           })}
 
-          <Button variant="outline" size="sm" disabled={steps.length >= MAX_STEPS} onClick={addStep}>
-            <Plus className="mr-1 h-3.5 w-3.5" /> Add step
+          <Button variant="outline" className="h-11 sm:h-9" disabled={steps.length >= MAX_STEPS} onClick={addStep}>
+            <Plus className="mr-1 h-3.5 w-3.5" /> Add message
           </Button>
 
           {flowIssues.length > 0 && (
@@ -565,8 +587,20 @@ export function DripBuilder({ context, drip }: { context: WhatsappContext; drip?
           {serverError && serverError.index == null && (
             <p className="text-sm text-destructive">{serverError.message}</p>
           )}
-        </CardContent>
-      </Card>
-    </div>
+          </div>
+        </Block>
+      </div>
+    </DetailPane>
+  )
+}
+
+/** As `DetailSection`, as wide as its column. */
+function Block({ title, hint, children }: { title?: string; hint?: string; children: ReactNode }) {
+  return (
+    <section className="min-w-0 bg-card px-4 py-4 sm:px-6">
+      {title && <h2 className="mb-3 text-base font-medium leading-snug">{title}</h2>}
+      {hint && <p className="-mt-2 mb-4 text-sm text-muted-foreground">{hint}</p>}
+      {children}
+    </section>
   )
 }

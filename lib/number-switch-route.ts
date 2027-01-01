@@ -15,9 +15,9 @@ export function routeAfterNumberSwitch(pathname: string | null | undefined): str
   if (!pathname) return null
   if (/^\/dashboard\/whatsapp\/[^/]+\/templates(\/|$)/.test(pathname)) return "/dashboard/templates"
   if (/^\/dashboard\/chat\/(?!new(\/|$))[^/]+/.test(pathname)) return "/dashboard/chat"
-  // Campaigns, calls, drips and chatbot flows each belong to one number; their lists
+  // Campaigns, calls, rules, drips and chatbot flows each belong to one number; their lists
   // now show only the active number's, so an open one goes back to its list.
-  const owned = /^\/dashboard\/(campaigns|calls|drips|flows)\/(?!new(\/|$))[^/]+/.exec(pathname)
+  const owned = /^\/dashboard\/(campaigns|calls|automation|drips|flows)\/(?!new(\/|$))[^/]+/.exec(pathname)
   if (owned) return `/dashboard/${owned[1]}`
   // A form lives on one WABA; the new number may be on another.
   if (/^\/dashboard\/whatsapp-flows\/[^/]+/.test(pathname)) return "/dashboard/whatsapp-flows"

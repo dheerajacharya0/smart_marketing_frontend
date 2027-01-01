@@ -1,304 +1,133 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
-import { getErrorMessage } from "@/lib/errors"
-import Link from "next/link"
-import { useParams, useRouter } from "next/navigation"
-import { ArrowLeft, Clock, Inbox } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
-import { PageHeader } from "@/components/page-header"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { DataTable, type Column } from "@/components/data-table"
+import { useState } from "react"
+import { useParams } from "next/navigation"
+import { Inbox } from "lucide-react"
+import { DetailHeader, DetailPane, DetailSection } from "@/components/detail-pane"
 import { EmptyState } from "@/components/empty-state"
+import { Chip, FilterChips } from "@/components/filter-chips"
+import { ListSkeleton } from "@/components/list-pane"
 import { LoadFailed } from "@/components/load-failed"
+import { openGate } from "@/components/number-gates"
+import { Pager } from "@/components/pager"
+import { Answers, NumberRow } from "@/components/person-row"
 import { useActiveNumber } from "@/hooks/use-active-number"
-import { Explain } from "@/components/explain"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { toast } from "react-hot-toast"
-import {
-  getFlow,
-  listFlowSessions,
-  type Flow,
-  type FlowSession,
-} from "@/services/api"
+import { queryKeys, useFlow, useFlowSessions } from "@/hooks/use-queries"
+import { useRealPage } from "@/hooks/use-real-page"
+import { flowOutline } from "@/lib/flow-outline"
+import type { FlowSession } from "@/services/api"
 
 const PAGE_SIZE = 20
 
-type StatusTab = "all" | FlowSession["status"]
+const FILTERS: { value?: FlowSession["status"]; label: string }[] = [
+  { label: "All" },
+  { value: "active", label: "In it now" },
+  { value: "completed", label: "Finished" },
+  { value: "handed_off", label: "With your team" },
+]
 
 /**
- * When a delayed session picks up again. A due-but-not-yet-resumed timer is
- * normal — the dispatcher scans on an interval — so a past time reads as
- * "any moment now" rather than as something stuck.
+ * When a waiting chat picks up again. A timer that is due but not yet picked up
+ * is normal, since they are looked at every so often, so that reads as "any
+ * moment" rather than as something stuck.
  */
-function resumeLabel(resumeAt: string): string {
-  const at = new Date(resumeAt)
-  if (Number.isNaN(at.getTime())) return "waiting on a timer"
-  const minutes = Math.round((at.getTime() - Date.now()) / 60000)
-  if (minutes <= 0) return "resuming any moment"
-  if (minutes < 60) return `resumes in ${minutes}m`
+function resumeLabel(resumeAt: string): string | null {
+  const minutes = Math.round((new Date(resumeAt).getTime() - Date.now()) / 60_000)
+  if (Number.isNaN(minutes)) return null
+  if (minutes <= 0) return "goes on any moment"
+  if (minutes < 60) return `goes on in ${minutes} min`
   const hours = Math.round(minutes / 60)
-  return `resumes in ${hours}h`
+  return `goes on in ${hours} ${hours === 1 ? "hour" : "hours"}`
 }
 
-function SessionStatusBadge({ status }: { status: FlowSession["status"] }) {
-  switch (status) {
-    case "active":
-      return (
-        <Badge className="bg-info-soft text-info hover:bg-info-soft">
-          Active
-        </Badge>
-      )
-    case "completed":
-      return (
-        <Badge className="bg-success-soft text-success hover:bg-success-soft">
-          Completed
-        </Badge>
-      )
-    case "handed_off":
-      return (
-        <Badge className="bg-warning-soft text-warning hover:bg-warning-soft">
-          Handed off
-        </Badge>
-      )
-    default:
-      return <Badge variant="outline">{status}</Badge>
-  }
-}
-
+/** Everyone who has talked to a chatbot, and what they answered. */
 export default function FlowSessionsPage() {
-  const params = useParams<{ flowId: string }>()
-  const flowId = params.flowId
-  const router = useRouter()
-
-  const {
-    active: context,
-    error: contextError,
-    pending: contextPending,
-    retry: retryContext,
-  } = useActiveNumber()
-  const accountId = context?.accountId
-  const [flow, setFlow] = useState<Flow | null>(null)
-  const [sessions, setSessions] = useState<FlowSession[]>([])
-  const [total, setTotal] = useState(0)
-  const [statusTab, setStatusTab] = useState<StatusTab>("all")
+  const { flowId } = useParams<{ flowId: string }>()
+  const number = useActiveNumber()
+  const accountId = number.active?.accountId
+  const flow = useFlow(accountId, flowId)
+  const [status, setStatus] = useState<FlowSession["status"]>()
   const [offset, setOffset] = useState(0)
-  const [sessionsLoading, setSessionsLoading] = useState(true)
-  const [sessionsError, setSessionsError] = useState<string | null>(null)
+  const sessions = useFlowSessions(accountId, flowId, { status, limit: PAGE_SIZE, offset })
+  const total = sessions.data?.total
+  useRealPage({ offset, setOffset, pageSize: PAGE_SIZE, total }, queryKeys.flowSessions(accountId ?? "", flowId))
 
-  // The flow only feeds the header; a failure there is a toast and the list
-  // below still loads.
-  useEffect(() => {
-    if (!accountId || !flowId) return
-    let cancelled = false
-    getFlow(flowId, accountId)
-      .then((res) => {
-        if (!cancelled) setFlow(res)
-      })
-      .catch((err) => {
-        if (!cancelled) toast.error(getErrorMessage(err) || "Failed to load flow")
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [accountId, flowId])
+  const back = `/dashboard/flows/${flowId}`
+  const gate = openGate({
+    number,
+    // Only its name comes from there: the people are shown even when it can't be read.
+    read: { data: flow.data ?? sessions.data, error: flow.error, retry: flow.refetch },
+    thing: "chatbot",
+    back,
+    backLabel: "Back to the chatbot",
+    title: "People",
+    alone: true,
+  })
+  if (gate) return gate
 
-  // Only the latest request may write: switching tabs while one is in flight
-  // must not let the older answer land under the newer tab.
-  const latestRequest = useRef(0)
-  const fetchSessions = useCallback(async () => {
-    if (!accountId || !flowId) return
-    const requestId = ++latestRequest.current
-    setSessionsLoading(true)
-    setSessionsError(null)
-    try {
-      const res = await listFlowSessions(flowId, accountId, {
-        status: statusTab === "all" ? undefined : statusTab,
-        limit: PAGE_SIZE,
-        offset,
-      })
-      if (requestId !== latestRequest.current) return
-      setSessions(Array.isArray(res.items) ? res.items : [])
-      setTotal(res.total ?? 0)
-    } catch (err) {
-      if (requestId !== latestRequest.current) return
-      // Kept apart from the rows: a failed read rendered as "No sessions yet"
-      // (or as the previous tab's rows under this tab's label).
-      setSessions([])
-      setTotal(0)
-      setSessionsError(getErrorMessage(err) || "Couldn't load sessions")
-    } finally {
-      if (requestId === latestRequest.current) setSessionsLoading(false)
-    }
-  }, [accountId, flowId, statusTab, offset])
-  const isLoading = contextPending || (Boolean(context) && sessionsLoading)
-
-  useEffect(() => {
-    fetchSessions()
-  }, [fetchSessions])
-
-  const formatDateTime = (iso: string) => new Date(iso).toLocaleString()
-
-  // One definition drives the desktop table and the phone card list.
-  const columns: Column<FlowSession>[] = [
-    {
-      key: "contact",
-      header: "Contact",
-      card: "title",
-      className: "whitespace-nowrap",
-      cell: (session) =>
-        session.conversationId ? (
-          <Link
-            href={`/dashboard/chat/${session.conversationId}`}
-            className="font-mono underline-offset-4 hover:underline"
-          >
-            +{session.contactWaId}
-          </Link>
-        ) : (
-          <span className="font-mono">+{session.contactWaId}</span>
-        ),
-    },
-    {
-      key: "status",
-      header: "Status",
-      card: "meta",
-      cell: (session) => (
-        <div className="flex flex-col items-start gap-1">
-          <SessionStatusBadge status={session.status} />
-          {/* A session on a delay timer is still `active` — the status
-              can't tell you it's waiting on a clock rather than on the
-              contact, only `resumeAt` can. */}
-          {session.status === "active" && session.resumeAt && (
-            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-              <Clock className="h-3 w-3" />
-              {resumeLabel(session.resumeAt)}
-            </span>
-          )}
-        </div>
-      ),
-    },
-    {
-      key: "node",
-      header: "Current node",
-      cardLabel: "Node",
-      className: "hide-on-lg",
-      cell: (session) =>
-        session.currentNodeId ? (
-          <Badge variant="outline" className="font-mono text-xs">
-            {session.currentNodeId}
-          </Badge>
-        ) : (
-          <span className="text-muted-foreground">-</span>
-        ),
-    },
-    {
-      key: "variables",
-      header: "Variables",
-      cardLabel: "Answers",
-      cell: (session) => (
-        <div className="flex max-w-64 flex-wrap gap-1">
-          {Object.entries(session.variables || {}).map(([k, v]) => (
-            <Badge key={k} variant="secondary" className="text-xs">
-              {k}: {v}
-            </Badge>
-          ))}
-          {Object.keys(session.variables || {}).length === 0 && (
-            <span className="text-sm text-muted-foreground">-</span>
-          )}
-        </div>
-      ),
-    },
-    {
-      key: "updated",
-      header: "Last updated",
-      cardLabel: "Updated",
-      className: "whitespace-nowrap hide-on-md",
-      cell: (session) => (
-        <span className="text-sm text-muted-foreground">{formatDateTime(session.updatedAt)}</span>
-      ),
-    },
-  ]
+  const steps = flowOutline(flow.data?.definition)
+  const lineOf = (s: FlowSession) => {
+    if (s.status === "completed") return "Finished"
+    if (s.status === "handed_off") return "Passed to your team"
+    const at = steps.find((step) => step.id === s.currentNodeId)
+    const resumes = s.resumeAt && resumeLabel(s.resumeAt)
+    return [at ? `At step ${at.number}, ${at.title.toLowerCase()}` : "In it now", resumes].filter(Boolean).join(", ")
+  }
+  const rows = sessions.data?.items ?? []
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-2">
-        <Button variant="ghost" size="sm" onClick={() => router.push("/dashboard/flows")}>
-          <ArrowLeft className="mr-2 h-4 w-4" /> Back to flows
-        </Button>
-        <PageHeader title={flow ? flow.name : "Chatbot"} description="Everyone who has talked to this chatbot, and what they answered." />
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Flow Sessions</CardTitle>
-          <CardDescription>
-            Every contact who entered this <Explain term="flow">flow</Explain>, with their collected
-            answers. One <Explain term="flow-session">session</Explain> per contact at a time.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <Tabs
-            value={statusTab}
-            onValueChange={(v) => {
-              setStatusTab(v as StatusTab)
-              setOffset(0)
-            }}
-          >
-            <TabsList>
-              <TabsTrigger value="all">All</TabsTrigger>
-              <TabsTrigger value="active">Active</TabsTrigger>
-              <TabsTrigger value="completed">Completed</TabsTrigger>
-              <TabsTrigger value="handed_off">Handed off</TabsTrigger>
-            </TabsList>
-          </Tabs>
-
-          <DataTable
-            columns={columns}
-            rows={sessions}
-            getRowKey={(session) => session.id}
-            isLoading={isLoading}
-            skeletonRows={5}
-            // Paged and filtered server-side: sorting here would only
-            // reorder the current page.
-            disableSorting
-            error={
-              !context && contextError ? (
-                <LoadFailed message="Couldn't load your WhatsApp number." onRetry={() => void retryContext()} />
-              ) : sessionsError ? (
-                <LoadFailed message={sessionsError} onRetry={() => void fetchSessions()} />
-              ) : undefined
-            }
-            empty={
-              !context ? (
-                <p className="py-6 text-center text-sm text-muted-foreground">
-                  No registered WhatsApp number yet. Finish the WhatsApp setup flow first.
-                </p>
-              ) : (
-              <EmptyState
-                plain
-                icon={Inbox}
-                title={
-                  statusTab === "all" ? "No sessions yet" : "Nothing in this status"
-                }
-                description={
-                  statusTab === "all"
-                    ? "A session starts the moment a contact triggers this flow."
-                    : "Try another tab, sessions move between states as contacts reply."
-                }
-              />
-              )
-            }
-            pagination={{
-              offset,
-              pageSize: PAGE_SIZE,
-              total,
-              onOffsetChange: setOffset,
-              noun: "session",
-            }}
-          />
-        </CardContent>
-      </Card>
-    </div>
+    <DetailPane
+      header={
+        <DetailHeader
+          alone
+          back={back}
+          backLabel="Back to the chatbot"
+          title={flow.data ? `People in ${flow.data.name}` : "People"}
+          line="Who talked to it, and what they answered"
+        />
+      }
+    >
+      <DetailSection>
+        <FilterChips label="Which people">
+          {FILTERS.map((f) => (
+            <Chip
+              key={f.label}
+              on={status === f.value}
+              onClick={() => {
+                setStatus(f.value)
+                setOffset(0)
+              }}
+            >
+              {f.label}
+            </Chip>
+          ))}
+        </FilterChips>
+        <div className="mt-2">
+          {!sessions.data ? (
+            sessions.isError ? (
+              <LoadFailed message="Couldn't load the people in this chatbot." onRetry={() => void sessions.refetch()} />
+            ) : (
+              <ListSkeleton label="Loading people" />
+            )
+          ) : rows.length === 0 ? (
+            <EmptyState
+              plain
+              icon={Inbox}
+              title={status ? "Nobody here" : "Nobody yet"}
+              description={status ? "Pick another filter to see the rest." : "People show up here as soon as they start this chatbot."}
+            />
+          ) : (
+            <ul aria-label="People in this chatbot">
+              {rows.map((s) => (
+                <NumberRow key={s.id} waId={s.contactWaId} chatId={s.conversationId} at={s.updatedAt} line={lineOf(s)}>
+                  <Answers of={s.variables} />
+                </NumberRow>
+              ))}
+            </ul>
+          )}
+        </div>
+        <Pager label="Pages of people" offset={offset} pageSize={PAGE_SIZE} total={total ?? 0} onChange={setOffset} />
+      </DetailSection>
+    </DetailPane>
   )
 }

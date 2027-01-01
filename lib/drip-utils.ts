@@ -1,4 +1,4 @@
-import type { DripStep } from "@/services/api"
+import type { DripExitCondition, DripStep } from "@/services/api"
 
 export const MAX_DELAY_HOURS = 2160 // 90 days
 export const MAX_STEPS = 20
@@ -38,6 +38,12 @@ export function dayLabel(cumHours: number): string {
 export function parseDripErrorStepIndex(message: string): number | null {
   const m = message.match(/steps[.[](\d+)/)
   return m ? Number(m[1]) : null
+}
+
+/** As contacts hold their labels: "VIP" or "vip " would never match, and the series would go on. */
+export function tidyExit(condition: DripExitCondition): DripExitCondition {
+  if ("tag" in condition) return { ...condition, tag: condition.tag.trim().toLowerCase() }
+  return condition.type === "button_click" && condition.buttonId ? { ...condition, buttonId: condition.buttonId.trim() } : condition
 }
 
 export function emptyStep(delayHours = 0): DripStep {

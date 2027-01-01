@@ -37,6 +37,7 @@ export function EnrollDialog({
   dripId,
   accountId,
   steps = [],
+  off = false,
   onEnrolled,
 }: {
   open: boolean
@@ -49,6 +50,8 @@ export function EnrollDialog({
    * figure someone is deciding on.
    */
   steps?: DripStep[]
+  /** The series is switched off: whoever joins is dropped when their first message is due. */
+  off?: boolean
   onEnrolled?: () => void
 }) {
   const [search, setSearch] = useState("")
@@ -148,11 +151,16 @@ export function EnrollDialog({
         </DialogHeader>
 
         <div className="space-y-4">
+          {off && (
+            <p className="text-sm text-warning">
+              This series is off. Turn it on first, or the people you add leave when their first message is due, without getting it.
+            </p>
+          )}
           {/* Tag enroll */}
           <div className="grid gap-2">
             <Label>All opted-in contacts with label</Label>
             <Select value={tag} onValueChange={setTag}>
-              <SelectTrigger>
+              <SelectTrigger aria-label="All opted-in contacts with label">
                 <SelectValue placeholder="Select a label (optional)" />
               </SelectTrigger>
               <SelectContent>

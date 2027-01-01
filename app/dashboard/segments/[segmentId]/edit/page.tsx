@@ -4,7 +4,7 @@ import { useParams } from "next/navigation"
 import { useQuery } from "@tanstack/react-query"
 import { DetailMissing, DetailSkeleton } from "@/components/detail-pane"
 import { useAccountId } from "@/hooks/use-account-id"
-import { getErrorStatus } from "@/lib/errors"
+import { isGone } from "@/lib/errors"
 import { getSegment } from "@/services/api"
 import { SegmentBuilder } from "../../segment-builder"
 import { useSegmentSaved } from "../../use-segment-actions"
@@ -25,7 +25,7 @@ export default function EditSegmentPage() {
 
   if (!resolved || (accountId && isPending)) return <DetailSkeleton label="Loading segment…" />
   if (!accountId || !segment) {
-    const failed = accountError || (error && getErrorStatus(error) !== 404)
+    const failed = accountError || (error && !isGone(error))
     return (
       <DetailMissing
         back="/dashboard/segments"

@@ -317,7 +317,7 @@ function answer(path: string, query: URLSearchParams, options: SampleOptions): u
   const matches = (key: "status" | "direction") => (c: (typeof calls)[number]) => !query.get(key) || c[key] === query.get(key)
   const routes: [RegExp, unknown][] = [
     [/^\/automation\/rules/, list(rules)],
-    [/^\/whatsapp-flows\/wf/, forms[0]],
+    [/^\/whatsapp-flows\/wf\d/, forms.find((f) => path.startsWith(`/whatsapp-flows/${f.id}`))],
     [/^\/whatsapp-flows/, list(forms)],
     [/^\/links/, { links: list(links), total: links.length }],
     [/^\/ads$/, list(ads)],

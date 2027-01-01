@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
+import { templateKey, templateOfKey } from "@/lib/template-choice"
 import { getErrorMessage, getFieldError } from "@/lib/errors"
 import { PhoneNumberInput } from "@/components/phone-number-input"
 import { checkRecipient } from "@/lib/phone-number"
@@ -71,7 +72,7 @@ export default function NewChatPage() {
     [allTemplates],
   )
 
-  const template = templates.find((t) => t.name === selectedTemplate)
+  const template = templateOfKey(templates, selectedTemplate)
   // Everything the template takes; see lib/template-spec.ts.
   const spec = useMemo(() => templateSpec(template), [template])
   const problem = template ? (templateInputProblems(spec, inputs, headerMedia)[0] ?? null) : null
@@ -189,9 +190,9 @@ export default function NewChatPage() {
             ) : (
               <Select
                 value={selectedTemplate}
-                onValueChange={(name) => {
-                  setSelectedTemplate(name)
-                  setInputs(fitTemplateInputs(templateSpec(templates.find((t) => t.name === name)), {}))
+                onValueChange={(key) => {
+                  setSelectedTemplate(key)
+                  setInputs(fitTemplateInputs(templateSpec(templateOfKey(templates, key)), {}))
                   setHeaderMedia(undefined)
                 }}
               >
@@ -200,7 +201,7 @@ export default function NewChatPage() {
                 </SelectTrigger>
                 <SelectContent>
                   {templates.map((t) => (
-                    <SelectItem key={t.name} value={t.name}>
+                    <SelectItem key={templateKey(t)} value={templateKey(t)}>
                       {t.name} ({t.language})
                     </SelectItem>
                   ))}
@@ -213,6 +214,7 @@ export default function NewChatPage() {
 
           {template && spec.header.kind === "media" && (
             <TemplateHeaderMediaField
+              key={selectedTemplate}
               format={spec.header.format}
               value={headerMedia}
               onChange={setHeaderMedia}

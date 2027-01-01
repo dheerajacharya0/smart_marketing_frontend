@@ -13,6 +13,7 @@ export const TEXT_MAX = 1024
 export const BUTTON_TITLE_MAX = 20
 export const MAX_BUTTONS = 3
 export const MAX_BRANCHES = 10
+export const MAX_NODES = 100
 export const CONDITION_VALUE_MAX = 1024
 /**
  * A delay can hold a flow for at most a day. Not arbitrary: flow nodes send
@@ -78,6 +79,7 @@ export function validateFlow(definition: FlowDefinition): FlowIssue[] {
     issues.push({ nodeId: null, message: "Add at least one node" })
     return issues
   }
+  if (nodes.length > MAX_NODES) issues.push({ nodeId: null, message: `At most ${MAX_NODES} steps` })
 
   if (!entryNodeId) {
     issues.push({ nodeId: null, message: "Pick an entry node" })
@@ -116,6 +118,8 @@ export function validateFlow(definition: FlowDefinition): FlowIssue[] {
             nodeId: node.id,
             message: `Button titles are limited to ${BUTTON_TITLE_MAX} characters`,
           })
+        if (!b.next)
+          issues.push({ nodeId: node.id, message: "Every button needs a step to go to. To stop there, add an End step" })
       }
     }
 
@@ -139,7 +143,7 @@ export function validateFlow(definition: FlowDefinition): FlowIssue[] {
           issues.push({ nodeId: node.id, message: "Every branch needs an answer to check" })
         }
         if (!branch.next) {
-          issues.push({ nodeId: node.id, message: "Every branch needs somewhere to go" })
+          issues.push({ nodeId: node.id, message: "Every branch needs a step to go to. To stop there, add an End step" })
         }
         // The server rejects both halves of this: a comparison with nothing to
         // compare against, and a value on an operator that ignores it — which
@@ -361,7 +365,7 @@ export function evaluateBranch(
   if (branch.operator === "is_set") return left.length > 0
   if (branch.operator === "is_empty") return left.length === 0
 
-  const right = substituteBranchTokens(branch.value ?? "", variables).trim()
+  const right = fillAnswers(branch.value ?? "", variables).trim()
 
   switch (branch.operator) {
     case "gt":
@@ -400,7 +404,8 @@ export function evaluateBranch(
 }
 
 /** `{{token}}` substitution for a compared value — how one answer is compared to another. */
-function substituteBranchTokens(text: string, variables: Record<string, string>): string {
+/** `{{answer}}` in a chatbot's text. One nobody gave is left out, as the engine does. */
+export function fillAnswers(text: string, variables: Record<string, string>): string {
   return text.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (_m, token: string) => variables[token] ?? "")
 }
 

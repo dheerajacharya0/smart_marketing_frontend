@@ -341,7 +341,8 @@ function CanvasInner({
             </div>
           </div>
         </Panel>
-        <Panel position="top-right">
+        {/* On a phone the steps to add fill the top. */}
+        <Panel position="top-right" className="max-md:!bottom-4 max-md:!top-auto">
           <Button variant="outline" size="sm" className="h-7 text-xs" onClick={onAutoArrange}>
             <LayoutGrid className="mr-1 h-3 w-3" /> Auto arrange
           </Button>

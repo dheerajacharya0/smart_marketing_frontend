@@ -9,7 +9,7 @@
  * `queryClient.invalidateQueries` to refresh affected lists.
  */
 import { useEffect, useState } from "react"
-import { infiniteQueryOptions, keepPreviousData, useInfiniteQuery, useQuery, type QueryClient } from "@tanstack/react-query"
+import { infiniteQueryOptions, keepPreviousData, useInfiniteQuery, useQueries, useQuery, type QueryClient } from "@tanstack/react-query"
 import {
   listSegments,
   listTrackedLinks,
@@ -48,7 +48,10 @@ import {
   listCampaigns,
   listCampaignSeries,
   listDrips,
+  getDrip,
   listFlows,
+  getFlow,
+  listFlowSessions,
   listWhatsappFlows,
   listAutomationRules,
   getCampaign,
@@ -60,6 +63,10 @@ import {
   listDripEnrollments,
   getWhatsappFlow,
   getFlowKeyStatus,
+  listWhatsappFlowResponses,
+  type DripEnrollmentStatus,
+  type DripSequence,
+  type FlowSession,
   getLedgerSummary,
   getLedgerTimeseries,
   getLedgerBreakdown,
@@ -175,12 +182,18 @@ export const queryKeys = {
     offset: number,
   ) => ["drip-enrollments", accountId, dripId, status, limit, offset] as const,
   drips: (accountId: string) => ["drips", accountId] as const,
+  drip: (accountId: string, dripId: string) => ["drip", accountId, dripId] as const,
+  dripCounts: (accountId: string, dripId: string) => ["drip-counts", accountId, dripId] as const,
   flows: (accountId: string) => ["flows", accountId] as const,
+  flow: (accountId: string, flowId: string) => ["flow", accountId, flowId] as const,
+  /** Every page and count of who talked to it. */
+  flowSessions: (accountId: string, flowId: string) => ["flow-sessions", accountId, flowId] as const,
   whatsappFlows: (accountId: string) => ["whatsapp-flows", accountId] as const,
   whatsappFlow: (accountId: string, flowId: string) =>
     ["whatsapp-flow", accountId, flowId] as const,
   flowKeyStatus: (accountId: string, phoneNumberId: string) =>
     ["flow-key-status", accountId, phoneNumberId] as const,
+  whatsappFlowResponses: (accountId: string, metaFlowId: string) => ["whatsapp-flow-responses", accountId, metaFlowId] as const,
   automationRules: (accountId: string) => ["automation-rules", accountId] as const,
   sessionWindow: (accountId: string, phoneNumberId: string, to: string) =>
     ["session-window", accountId, phoneNumberId, to] as const,
@@ -812,11 +825,76 @@ export function useDrips(accountId: string | null | undefined) {
   })
 }
 
+const dripQuery = (accountId: string | null | undefined, dripId: string) => ({
+  queryKey: queryKeys.drip(accountId ?? "", dripId),
+  queryFn: () => getDrip(dripId, accountId as string),
+  enabled: Boolean(accountId),
+})
+
+/** One follow-up series, with how many people are in it. */
+export function useDrip(accountId: string | null | undefined, dripId: string) {
+  return useQuery(dripQuery(accountId, dripId))
+}
+
+const DRIP_STATUSES: DripEnrollmentStatus[] = ["active", "completed", "stopped", "cancelled"]
+
+/** How many people are in it, finished it, or left it. */
+export function useDripPeople(accountId: string | null | undefined, dripId: string) {
+  return useQuery({
+    queryKey: queryKeys.dripCounts(accountId ?? "", dripId),
+    queryFn: async () => {
+      const totals = await Promise.all(
+        DRIP_STATUSES.map((status) => listDripEnrollments(dripId, accountId as string, { status, limit: 1 })),
+      )
+      return Object.fromEntries(DRIP_STATUSES.map((status, i) => [status, totals[i].total ?? 0])) as Record<DripEnrollmentStatus, number>
+    },
+    enabled: Boolean(accountId),
+  })
+}
+
+/** The API takes 120 requests a minute, and each count is one. */
+const MOST_DRIP_COUNTS = 40
+
+/**
+ * `useDrip` for each in the list, which comes without the counts. One that fails leaves only its own row without.
+ * In a very long list the switched-on ones go first and the rest show no count.
+ */
+export function useDripCounts(accountId: string | null | undefined, drips: readonly DripSequence[]) {
+  const counted = [...drips].sort((a, b) => Number(b.isActive) - Number(a.isActive)).slice(0, MOST_DRIP_COUNTS)
+  return useQueries({
+    queries: counted.map((d) => ({ ...dripQuery(accountId, d.id), staleTime: 60_000 })),
+    combine: (results) =>
+      Object.fromEntries(results.flatMap((r, i) => (r.data?.enrollments ? [[counted[i].id, r.data.enrollments] as const] : []))),
+  })
+}
+
 /** Chatbot flows — ours, not Meta's forms. */
 export function useFlows(accountId: string | null | undefined) {
   return useQuery({
     queryKey: queryKeys.flows(accountId ?? ""),
     queryFn: () => listFlows(accountId as string),
+    enabled: Boolean(accountId),
+  })
+}
+
+/** One chatbot, with its steps. */
+export function useFlow(accountId: string | null | undefined, flowId: string) {
+  return useQuery({
+    queryKey: queryKeys.flow(accountId ?? "", flowId),
+    queryFn: () => getFlow(flowId, accountId as string),
+    enabled: Boolean(accountId),
+  })
+}
+
+/** Who talked to a chatbot, a page at a time. */
+export function useFlowSessions(
+  accountId: string | null | undefined,
+  flowId: string,
+  params: { status?: FlowSession["status"]; limit: number; offset: number },
+) {
+  return useQuery({
+    queryKey: [...queryKeys.flowSessions(accountId ?? "", flowId), params],
+    queryFn: () => listFlowSessions(flowId, accountId as string, params),
     enabled: Boolean(accountId),
   })
 }
@@ -839,6 +917,19 @@ export function useWhatsappFlow(
     queryKey: queryKeys.whatsappFlow(accountId ?? "", flowId ?? ""),
     queryFn: () => getWhatsappFlow(flowId as string, accountId as string),
     enabled: Boolean(accountId && flowId),
+  })
+}
+
+/** What people filled in, a page at a time. */
+export function useWhatsappFlowResponses(
+  accountId: string | null | undefined,
+  metaFlowId: string,
+  params: { limit: number; offset: number },
+) {
+  return useQuery({
+    queryKey: [...queryKeys.whatsappFlowResponses(accountId ?? "", metaFlowId), params],
+    queryFn: () => listWhatsappFlowResponses({ accountId: accountId as string, metaFlowId, ...params }),
+    enabled: Boolean(accountId),
   })
 }
 

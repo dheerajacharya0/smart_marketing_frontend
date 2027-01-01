@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { flowOutline } from "./flow-outline"
+import { buttonsOf, flowOpening, flowOutline, startsWhen } from "./flow-outline"
 
 describe("flowOutline", () => {
   it("numbers steps in the order a customer reaches them and names each way on", () => {
@@ -31,5 +31,32 @@ describe("flowOutline", () => {
     ).toHaveLength(1)
     expect(flowOutline({ entryNodeId: "gone", nodes: [] })).toEqual([])
     expect(flowOutline(null)).toEqual([])
+  })
+})
+
+describe("the opening of a chatbot", () => {
+  const steps = flowOutline({
+    entryNodeId: "a",
+    nodes: [
+      { id: "a", type: "buttons", text: "Need?", buttons: [{ title: "Buy", next: "q" }, { title: "Stop" }] },
+      { id: "q", type: "question", text: "Which?", variable: "item", next: "a" },
+    ],
+  })
+
+  it("follows the first way through, with what was tapped, and ends where it would go round", () => {
+    expect(flowOpening(steps, 5).map((p) => [p.step.id, p.tapped])).toEqual([["a", null], ["q", "Buy"]])
+    expect(flowOpening(steps, 1)).toHaveLength(1)
+    expect(flowOpening([], 3)).toEqual([])
+  })
+
+  it("shows only real buttons", () => {
+    expect(buttonsOf(steps[0])).toEqual(["Buy", "Stop"])
+    expect(buttonsOf(steps[1])).toEqual([])
+  })
+
+  it("says what starts it", () => {
+    expect(startsWhen({ triggerMatchType: "any", triggerKeywords: [] })).toBe("Someone writes anything")
+    expect(startsWhen({ triggerMatchType: "exact", triggerKeywords: ["menu"] })).toBe("Someone writes only menu")
+    expect(startsWhen({ triggerMatchType: "contains", triggerKeywords: ["hi", "menu"] })).toBe("Someone writes hi or menu")
   })
 })

@@ -1,13 +1,17 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { useParams, useRouter } from "next/navigation"
-import { ArrowLeft, KeyRound, Loader2, RefreshCw, Send, Upload } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
-import { PageHeader } from "@/components/page-header"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Textarea } from "@/components/ui/textarea"
+import { useState, type ReactNode } from "react"
+import { useParams } from "next/navigation"
+import { useQueryClient } from "@tanstack/react-query"
+import { FileStack, Inbox, Loader2, MoreVertical, Send } from "lucide-react"
+import { toast } from "react-hot-toast"
+import { DetailFacts, DetailHeader, DetailPane, DetailSection } from "@/components/detail-pane"
+import { EmptyState } from "@/components/empty-state"
+import { ListIcon, ListSkeleton } from "@/components/list-pane"
+import { LoadFailed } from "@/components/load-failed"
+import { openGate } from "@/components/number-gates"
+import { Pager } from "@/components/pager"
+import { Answers, NumberRow } from "@/components/person-row"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,82 +23,205 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import { toast } from "react-hot-toast"
-import { getErrorMessage } from "@/lib/errors"
+import { Button } from "@/components/ui/button"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { Textarea } from "@/components/ui/textarea"
+import { useActiveNumber } from "@/hooks/use-active-number"
+import { useFormDraft, useKeepForm } from "@/hooks/use-form-draft"
+import { queryKeys, useFlowKeyStatus, useWhatsappFlow, useWhatsappFlowResponses } from "@/hooks/use-queries"
+import { useRealPage } from "@/hooks/use-real-page"
+import { formDraftId } from "@/lib/form-drafts"
 import { toastActionError } from "@/lib/plan-limit-toast"
+import { cn } from "@/lib/utils"
 import {
   deprecateWhatsappFlow,
   publishWhatsappFlow,
   rotateFlowKey,
-  syncWhatsappFlow,
   uploadWhatsappFlowDefinition,
+  type WhatsappContext,
   type WhatsappFlow,
+  type WhatsappFlowResponseStatus,
 } from "@/services/api"
-import { FlowStatusBadge, flowStatusHint } from "../flow-status-badge"
-import { useQueryClient } from "@tanstack/react-query"
-import { useWhatsappFlow, useFlowKeyStatus, queryKeys } from "@/hooks/use-queries"
-import { useActiveNumber } from "@/hooks/use-active-number"
+import { FormSheet } from "../form-sheet"
+import { categoryNames, formStatus } from "../form-status"
 import { SendFlowDialog } from "../send-flow-dialog"
-import { FlowResponsesTable } from "../flow-responses-table"
-import { BroadcastLoader } from "@/components/broadcast-loader"
+import { useFormActions } from "../use-form-actions"
 
-export default function WhatsappFlowDetailPage() {
-  const params = useParams<{ flowId: string }>()
-  const flowId = params.flowId
-  const router = useRouter()
+const PAGE_SIZE = 20
 
-  // Until the number resolves the form query is disabled, not loading;
-  // `contextPending` holds the spinner so the page doesn't flash "Form not
-  // found." — or keep saying it when the lookup failed.
-  const {
-    active: context,
-    error: contextError,
-    pending: contextPending,
-    retry: retryContext,
-  } = useActiveNumber()
-  const [definitionText, setDefinitionText] = useState("")
-  const [busy, setBusy] = useState<string | null>(null)
-  const [showSend, setShowSend] = useState(false)
+/** Sent, and not filled in yet, is a row of its own: the gap between the two is how many finish it. */
+const ANSWERED: Record<WhatsappFlowResponseStatus, string> = {
+  completed: "Filled in",
+  sent: "Sent, not filled in yet",
+  // Real answers from a real person, that fit no send we know of.
+  orphaned: "Filled in, not from a send we know of",
+}
 
-  const queryClient = useQueryClient()
-  const {
-    data: flow,
-    isLoading: flowLoading,
-    error: flowError,
-    refetch: refetchFlow,
-  } = useWhatsappFlow(context?.accountId, flowId)
-  const isLoading = flowLoading || contextPending
-  const loadError = flowError
-    ? getErrorMessage(flowError, "Couldn't load this form")
-    : !context && contextError
-      ? "Couldn't load your WhatsApp number"
-      : null
+const day = (iso?: string | null) =>
+  iso ? new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : null
 
-  // Only a data_api form needs a keypair, so the query stays disabled for one
-  // that never calls out — asking anyway would put an alarming "not configured"
-  // panel on a form that has no endpoint.
-  const { data: keyStatus } = useFlowKeyStatus(context?.accountId, context?.phoneNumberId, {
-    enabled: Boolean(flow?.endpointUrl),
+/** One form: how it looks on the phone, what people answered, and its design. */
+export default function FormPage() {
+  const { flowId } = useParams<{ flowId: string }>()
+  const number = useActiveNumber()
+  const read = useWhatsappFlow(number.active?.accountId, flowId)
+  const gate = openGate({
+    number,
+    read: { data: read.data, error: read.error, retry: read.refetch },
+    thing: "form",
+    meanwhile: "It keeps working in WhatsApp.",
+    back: "/dashboard/whatsapp-flows",
+    backLabel: "Back to forms",
+    title: "Form",
   })
+  return gate ?? (number.active && read.data && <OpenForm key={read.data.id} form={read.data} context={number.active} />)
+}
 
-  // Seed the definition editor from the loaded form, keyed on the form itself
-  // so a refetch can't overwrite an edit in progress.
-  useEffect(() => {
-    if (!flow) return
-    setDefinitionText(flow.definition ? JSON.stringify(flow.definition, null, 2) : "")
-  }, [flow])
+function OpenForm({ form, context }: { form: WhatsappFlow; context: WhatsappContext }) {
+  const { accountId } = context
+  const queryClient = useQueryClient()
+  const actions = useFormActions(accountId)
+  const [sending, setSending] = useState(false)
+  const status = formStatus(form.status)
+  // A number can only send forms of its own WhatsApp Business account.
+  const elsewhere = Boolean(form.wabaId && context.wabaId && form.wabaId !== context.wabaId)
+  const canSend = (form.status === "PUBLISHED" || form.status === "DRAFT") && !elsewhere
+  const busy = actions.busyId === form.id
 
-  const run = async (label: string, fn: () => Promise<WhatsappFlow>) => {
+  return (
+    <DetailPane
+      header={
+        <DetailHeader
+          back="/dashboard/whatsapp-flows"
+          backLabel="Back to forms"
+          picture={<ListIcon icon={FileStack} className="h-10 w-10" />}
+          title={form.name}
+          line={<span className={cn(status.tone)}>{status.label}</span>}
+          actions={
+            <>
+              {canSend && (
+                <Button className="h-11 shrink-0 px-3 sm:h-10 sm:px-4" onClick={() => setSending(true)}>
+                  <Send aria-hidden /> <span className="sr-only sm:not-sr-only">Send</span>
+                </Button>
+              )}
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0" aria-label="More for this form" disabled={busy}>
+                    {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <MoreVertical className="h-5 w-5" />}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="min-w-48">
+                  {actions.menu(form)}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
+          }
+        />
+      }
+    >
+      <FormSheet form={form} />
+
+      <DetailSection className="py-3">
+        <p className="text-sm">{status.hint}</p>
+        {elsewhere && (
+          <p className="mt-1 text-sm text-foreground-secondary">
+            It belongs to a different WhatsApp Business account than the selected number. Switch to one of its numbers to send it.
+          </p>
+        )}
+      </DetailSection>
+
+      {form.validationErrors && form.validationErrors.length > 0 && (
+        <DetailSection title="Meta rejected this design" description="Fix these and upload it again. It can't be published until Meta accepts it.">
+          <pre className="whitespace-pre-wrap break-words rounded-md bg-destructive-soft p-3 text-xs text-destructive">
+            {JSON.stringify(form.validationErrors, null, 2)}
+          </pre>
+        </DetailSection>
+      )}
+
+      <Submissions accountId={accountId} metaFlowId={form.metaFlowId} />
+      {/* Another design is another thing to edit. What was typed comes back from its draft. */}
+      <Design key={JSON.stringify(form.definition)} form={form} accountId={accountId} />
+      {form.endpointUrl && <EndpointKey url={form.endpointUrl} context={context} />}
+
+      <DetailSection title="Details">
+        <DetailFacts
+          facts={[
+            ["For", categoryNames(form.categories) || "Not said"],
+            ["Published", day(form.publishedAt) ?? "Not yet"],
+            ["Checked with Meta", day(form.lastSyncedAt) ?? "Never"],
+          ]}
+        />
+      </DetailSection>
+
+      <SendFlowDialog
+        open={sending}
+        onOpenChange={(open) => {
+          setSending(open)
+          // One that was sent is a row of its own.
+          if (!open) void queryClient.invalidateQueries({ queryKey: queryKeys.whatsappFlowResponses(accountId, form.metaFlowId) })
+        }}
+        context={context}
+        flow={form}
+      />
+      {actions.dialogs}
+    </DetailPane>
+  )
+}
+
+function Submissions({ accountId, metaFlowId }: { accountId: string; metaFlowId: string }) {
+  const [offset, setOffset] = useState(0)
+  const { data, isError, refetch } = useWhatsappFlowResponses(accountId, metaFlowId, { limit: PAGE_SIZE, offset })
+  useRealPage({ offset, setOffset, pageSize: PAGE_SIZE, total: data?.total }, queryKeys.whatsappFlowResponses(accountId, metaFlowId))
+  const rows = data?.items ?? []
+  return (
+    <DetailSection title="Answers" description="Someone shows up when the form is sent to them, and their answers once they fill it in.">
+      {!data ? (
+        isError ? (
+          <LoadFailed message="Couldn't load the answers." onRetry={() => void refetch()} />
+        ) : (
+          <ListSkeleton label="Loading answers" />
+        )
+      ) : rows.length === 0 ? (
+        <EmptyState plain icon={Inbox} title="No answers yet" description="Send the form to someone and their answers land here." />
+      ) : (
+        <ul aria-label="Answers">
+          {rows.map((r) => (
+            <NumberRow
+              key={r.id}
+              waId={r.contactWaId}
+              chatId={r.conversationId}
+              at={r.submittedAt ?? r.createdAt}
+              line={ANSWERED[r.status] ?? r.status}
+            >
+              <Answers of={r.responseJson} />
+            </NumberRow>
+          ))}
+        </ul>
+      )}
+      <Pager label="Pages of answers" offset={offset} pageSize={PAGE_SIZE} total={data?.total ?? 0} onChange={setOffset} />
+    </DetailSection>
+  )
+}
+
+function Design({ form, accountId }: { form: WhatsappFlow; accountId: string }) {
+  const queryClient = useQueryClient()
+  const [busy, setBusy] = useState<string | null>(null)
+  const isDraft = form.status === "DRAFT"
+  const design = form.definition ? JSON.stringify(form.definition, null, 2) : ""
+  const kept = useFormDraft(formDraftId(form.wabaId, form.id), { text: design })
+  // What was typed, over the design as it is. Reading the form again leaves it.
+  const [draft, setDraft] = useState<string | null>(kept.saved?.text ?? null)
+  const typed = isDraft ? draft : null
+  const text = typed ?? design
+  useKeepForm(kept, { text })
+
+  const run = async (label: string, change: () => Promise<WhatsappFlow>) => {
     setBusy(label)
     try {
-      const updated = await fn()
-      // Written into the cache rather than a local copy: publish, deprecate and
-      // sync all return the authoritative row, and Meta owns the status they
-      // set — refetching to ask again would be slower and no more true.
-      if (context) {
-        queryClient.setQueryData(queryKeys.whatsappFlow(context.accountId, flowId), updated)
-      }
-      setDefinitionText(updated.definition ? JSON.stringify(updated.definition, null, 2) : "")
+      const updated = await change()
+      // The answer is the form as it is now: asking again would be no more true.
+      queryClient.setQueryData(queryKeys.whatsappFlow(accountId, form.id), updated)
+      void queryClient.invalidateQueries({ queryKey: queryKeys.whatsappFlows(accountId) })
       return updated
     } catch (err) {
       toastActionError(err, `${label} failed`)
@@ -104,323 +231,191 @@ export default function WhatsappFlowDetailPage() {
     }
   }
 
-  const handleUpload = async () => {
-    if (!context) return
+  const upload = async () => {
     let definition: Record<string, unknown>
     try {
-      definition = JSON.parse(definitionText)
+      definition = JSON.parse(text)
     } catch (err) {
-      // Parsed here so a typo is caught before the round trip, and so the error
-      // can say where — Meta's own message for malformed JSON names nothing.
+      // Caught here with the place it is at: Meta's own message names nothing.
       toast.error(`That JSON doesn't parse: ${(err as Error).message}`)
       return
     }
-    const updated = await run("Upload", () =>
-      uploadWhatsappFlowDefinition(flowId, context.accountId, definition)
-    )
-    if (updated) {
-      toast.success(
-        updated.validationErrors?.length
-          ? "Uploaded, but Meta reported problems: see below"
-          : "Design uploaded"
+    const updated = await run("Upload", async () => {
+      const saved = await uploadWhatsappFlowDefinition(form.id, accountId, definition)
+      kept.forget({ text })
+      return saved
+    })
+    if (!updated) return
+    if (updated.validationErrors?.length) toast.error("Uploaded, but Meta found problems. They are listed above.")
+    else toast.success("Design uploaded")
+  }
+
+  return (
+    <DetailSection
+      title="Design"
+      description={
+        isDraft
+          ? "Meta's Flow JSON. Replace it as often as you need while this is a draft."
+          : "Publishing locked it for good. A change means a new form."
+      }
+    >
+      <Textarea
+        aria-label="Design as Flow JSON"
+        value={text}
+        onChange={(e) => setDraft(e.target.value === design ? null : e.target.value)}
+        rows={12}
+        readOnly={!isDraft}
+        className="font-mono md:text-xs"
+        placeholder='{"version": "7.0", "screens": [...]}'
+      />
+      {isDraft && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Button className="h-11 sm:h-10" onClick={() => void upload()} disabled={busy !== null || !text.trim()}>
+            {busy === "Upload" && <Loader2 className="animate-spin" />} Upload design
+          </Button>
+          <Ask
+            title="Publish this form?"
+            action="Publish permanently"
+            keep="Not yet"
+            onYes={() => void run("Publish", () => publishWhatsappFlow(form.id, accountId)).then((done) => done && toast.success("Published"))}
+            button={
+              <Button variant="outline" className="h-11 sm:h-10" disabled={busy !== null || !form.definition || typed !== null}>
+                Publish
+              </Button>
+            }
+          >
+            Publishing is permanent: Meta freezes the design and it can never be edited again. Changing anything afterwards means
+            creating a new form. Send it to yourself as a draft first if you haven&apos;t tried it.
+          </Ask>
+          {typed !== null && (
+            <>
+              <Button variant="ghost" className="h-11 sm:h-10" disabled={busy !== null} onClick={() => setDraft(null)}>
+                Undo my change
+              </Button>
+              <p className="text-sm text-foreground-secondary">Not uploaded yet. Upload it before publishing.</p>
+            </>
+          )}
+        </div>
+      )}
+      {form.status === "PUBLISHED" && (
+        <div className="mt-3">
+          <Ask
+            title="Retire this form?"
+            action="Retire"
+            keep="Keep it live"
+            onYes={() => void run("Retire", () => deprecateWhatsappFlow(form.id, accountId)).then((done) => done && toast.success("Retired"))}
+            button={
+              <Button variant="outline" className="h-11 sm:h-10" disabled={busy !== null}>
+                Retire this form
+              </Button>
+            }
+          >
+            It can no longer be sent, and this can&apos;t be undone. Answers already received stay.
+          </Ask>
+        </div>
+      )}
+    </DetailSection>
+  )
+}
+
+function EndpointKey({ url, context }: { url: string; context: WhatsappContext }) {
+  const queryClient = useQueryClient()
+  const [busy, setBusy] = useState(false)
+  const { data: key, isError, refetch } = useFlowKeyStatus(context.accountId, context.phoneNumberId)
+
+  const rotate = async () => {
+    setBusy(true)
+    try {
+      queryClient.setQueryData(
+        queryKeys.flowKeyStatus(context.accountId, context.phoneNumberId),
+        await rotateFlowKey(context.accountId, context.phoneNumberId),
       )
+      toast.success("Key uploaded to Meta")
+    } catch (err) {
+      toastActionError(err, "Key setup failed")
+    } finally {
+      setBusy(false)
     }
   }
 
-  if (isLoading) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <BroadcastLoader />
-      </div>
-    )
-  }
-
-  // Meta holds the form; a read that failed says nothing about whether it is
-  // still published and collecting responses. "Form not found" would.
-  if (loadError) {
-    return (
-      <div className="space-y-4">
-        <Button variant="ghost" size="sm" onClick={() => router.push("/dashboard/whatsapp-flows")}>
-          <ArrowLeft className="mr-2 h-4 w-4" /> Back to forms
-        </Button>
-        <p className="text-muted-foreground">{loadError}</p>
-        <Button variant="outline" onClick={() => void (flowError ? refetchFlow() : retryContext())}>
-          Try again
-        </Button>
-      </div>
-    )
-  }
-
-  if (!flow || !context) {
-    return (
-      <div className="space-y-4">
-        <Button variant="ghost" size="sm" onClick={() => router.push("/dashboard/whatsapp-flows")}>
-          <ArrowLeft className="mr-2 h-4 w-4" /> Back to forms
-        </Button>
-        <p className="text-muted-foreground">Form not found.</p>
-      </div>
-    )
-  }
-
-  const isDraft = flow.status === "DRAFT"
-  // A form can only go out from a number on its own WABA; sending it from the
-  // active number of another one would be rejected by Meta.
-  const onOtherWaba = Boolean(flow.wabaId && context.wabaId && flow.wabaId !== context.wabaId)
-  const canSend = (flow.status === "PUBLISHED" || isDraft) && !onOtherWaba
-
   return (
-    <div className="space-y-6">
-      <div className="space-y-2">
-        <Button variant="ghost" size="sm" onClick={() => router.push("/dashboard/whatsapp-flows")}>
-          <ArrowLeft className="mr-2 h-4 w-4" /> Back to forms
-        </Button>
-        <PageHeader
-          title={flow.name}
-          description={flowStatusHint(flow.status)}
-          actions={
-          <>
-            <FlowStatusBadge status={flow.status} />
-            <Button
-              variant="outline"
-              disabled={busy !== null}
-              onClick={() =>
-                run("Sync", () => syncWhatsappFlow(flow.id, context.accountId)).then(
-                  (updated) => updated && toast.success(`Meta says: ${updated.status.toLowerCase()}`)
-                )
+    <DetailSection
+      title="Endpoint encryption"
+      description={
+        <>
+          This form calls <span className="break-all font-mono text-xs">{url}</span> for each screen. Meta encrypts those requests to
+          a key held for this phone number.
+        </>
+      }
+    >
+      {!key ? (
+        isError ? (
+          <LoadFailed message="Couldn't check the key." onRetry={() => void refetch()} />
+        ) : (
+          <p className="text-sm text-foreground-secondary">Checking the key…</p>
+        )
+      ) : (
+        <>
+          <p className={cn("text-sm", key.configured && !key.uploadedAt && "text-destructive")}>
+            {!key.configured
+              ? "No key set up for this number yet. This form won't work until there is one."
+              : key.uploadedAt
+                ? `Key in place and uploaded to Meta on ${day(key.uploadedAt)}.`
+                : // Meta still holds an older one, so every screen fails.
+                  "A key exists here but Meta hasn't got it. This form fails until it is uploaded. Rotate the key to fix it."}
+          </p>
+          <div className="mt-3">
+            <Ask
+              title={key.configured ? "Rotate the encryption key?" : "Generate a key?"}
+              action={key.configured ? "Rotate" : "Generate"}
+              keep="Cancel"
+              onYes={() => void rotate()}
+              button={
+                <Button variant="outline" className="h-11 sm:h-10" disabled={busy}>
+                  {busy && <Loader2 className="animate-spin" />} {key.configured ? "Rotate key" : "Set up key"}
+                </Button>
               }
             >
-              {busy === "Sync" ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <RefreshCw className="mr-2 h-4 w-4" />
-              )}
-              Sync
-            </Button>
-            {canSend && (
-              <Button onClick={() => setShowSend(true)}>
-                <Send className="mr-2 h-4 w-4" /> Send to a contact
-              </Button>
-            )}
-          </>
-          }
-        />
-        {onOtherWaba && (
-          <p className="text-sm text-muted-foreground">
-            This form belongs to a different WhatsApp Business Account than the selected number.
-            Switch to one of its numbers to send it.
-          </p>
-        )}
-      </div>
-
-      <div className="flex flex-wrap gap-2">
-        {flow.categories.map((c) => (
-          <Badge key={c} variant="outline">
-            {c.replace(/_/g, " ").toLowerCase()}
-          </Badge>
-        ))}
-      </div>
-
-      {flow.validationErrors && flow.validationErrors.length > 0 && (
-        <Card className="border-destructive/40">
-          <CardHeader>
-            <CardTitle className="text-destructive">Meta rejected this design</CardTitle>
-            <CardDescription>
-              Reported when the design was uploaded. Fix these and upload again. It can&apos;t be
-              published until Meta accepts it.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <pre className="overflow-x-auto rounded-md bg-muted p-3 text-xs">
-              {JSON.stringify(flow.validationErrors, null, 2)}
-            </pre>
-          </CardContent>
-        </Card>
+              {key.configured
+                ? "Anyone part-way through this form right now will break, since Meta encrypted their session to the old key. Do this at a quiet time."
+                : "A key pair is made here and the public half is sent to Meta. The private half never leaves the server."}
+            </Ask>
+          </div>
+        </>
       )}
+    </DetailSection>
+  )
+}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Design</CardTitle>
-          <CardDescription>
-            {isDraft
-              ? "Meta's Flow JSON. Replace it as often as you need while this is a draft."
-              : "Frozen. Publishing locks the design permanently. A change means a new form."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <Textarea
-            value={definitionText}
-            onChange={(e) => setDefinitionText(e.target.value)}
-            rows={16}
-            readOnly={!isDraft}
-            className="font-mono md:text-xs"
-            placeholder='{"version": "7.0", "screens": [...]}'
-          />
-          {isDraft && (
-            <div className="flex flex-wrap items-center gap-3">
-              <Button onClick={handleUpload} disabled={busy !== null || !definitionText.trim()}>
-                {busy === "Upload" ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <Upload className="mr-2 h-4 w-4" />
-                )}
-                Upload design
-              </Button>
-
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <Button variant="outline" disabled={busy !== null || !flow.definition}>
-                    Publish
-                  </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>Publish this form?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      Publishing is permanent: Meta freezes the design and it can never be edited
-                      again. Changing anything afterwards means creating a new form and sending
-                      that one instead. Send it to yourself as a draft first if you haven&apos;t
-                      tried it.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>Not yet</AlertDialogCancel>
-                    <AlertDialogAction
-                      onClick={() =>
-                        run("Publish", () => publishWhatsappFlow(flow.id, context.accountId)).then(
-                          (updated) => updated && toast.success("Published")
-                        )
-                      }
-                    >
-                      Publish permanently
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-            </div>
-          )}
-
-          {flow.status === "PUBLISHED" && (
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button variant="outline" disabled={busy !== null}>
-                  Retire this form
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Retire this form?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    It can no longer be sent, and this can&apos;t be undone. Submissions already
-                    received are unaffected.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Keep it live</AlertDialogCancel>
-                  <AlertDialogAction
-                    onClick={() =>
-                      run("Retire", () => deprecateWhatsappFlow(flow.id, context.accountId)).then(
-                        (updated) => updated && toast.success("Retired")
-                      )
-                    }
-                  >
-                    Retire
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          )}
-        </CardContent>
-      </Card>
-
-      {flow.endpointUrl && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <KeyRound className="h-4 w-4" /> Endpoint encryption
-            </CardTitle>
-            <CardDescription>
-              This form calls <span className="font-mono text-xs">{flow.endpointUrl}</span> for each
-              screen. Meta encrypts those requests to a public key held for this phone number.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {keyStatus?.configured ? (
-              <>
-                {keyStatus.uploadedAt ? (
-                  <p className="text-sm">
-                    Key in place and uploaded to Meta on{" "}
-                    {new Date(keyStatus.uploadedAt).toLocaleDateString()}.
-                  </p>
-                ) : (
-                  // The one failure mode worth shouting about: the pair exists
-                  // locally but Meta still holds an older key, so every request
-                  // fails to decrypt and the form dies mid-screen.
-                  <p className="text-sm text-destructive">
-                    A key exists here but Meta hasn&apos;t got it. Every request from this form will
-                    fail to decrypt until it&apos;s uploaded. Rotate to fix it.
-                  </p>
-                )}
-              </>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                No key set up for this number yet. This form won&apos;t work until there is one.
-              </p>
-            )}
-
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button variant="outline" disabled={busy !== null}>
-                  {keyStatus?.configured ? "Rotate key" : "Set up key"}
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>
-                    {keyStatus?.configured ? "Rotate the encryption key?" : "Generate a key?"}
-                  </AlertDialogTitle>
-                  <AlertDialogDescription>
-                    {keyStatus?.configured
-                      ? "Anyone part-way through this form right now will break. Meta encrypted their session to the old key. Do this in a quiet window."
-                      : "A keypair is generated here and the public half is sent to Meta. The private half never leaves the server."}
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction
-                    onClick={async () => {
-                      setBusy("Key")
-                      try {
-                        // The rotate response is the new status; write it
-                        // straight into the cache rather than asking again.
-                        queryClient.setQueryData(
-                          queryKeys.flowKeyStatus(context.accountId, context.phoneNumberId),
-                          await rotateFlowKey(context.accountId, context.phoneNumberId),
-                        )
-                        toast.success("Key uploaded to Meta")
-                      } catch (err) {
-                        toast.error(getErrorMessage(err) || "Key setup failed")
-                      } finally {
-                        setBusy(null)
-                      }
-                    }}
-                  >
-                    {keyStatus?.configured ? "Rotate" : "Generate"}
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          </CardContent>
-        </Card>
-      )}
-
-      <FlowResponsesTable accountId={context.accountId} metaFlowId={flow.metaFlowId} />
-
-      <SendFlowDialog
-        open={showSend}
-        onOpenChange={setShowSend}
-        context={context}
-        flow={flow}
-      />
-    </div>
+/** A button that asks first. */
+function Ask({
+  title,
+  action,
+  keep,
+  onYes,
+  button,
+  children,
+}: {
+  title: string
+  action: string
+  keep: string
+  onYes: () => void
+  button: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>{button}</AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{children}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{keep}</AlertDialogCancel>
+          <AlertDialogAction onClick={onYes}>{action}</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }

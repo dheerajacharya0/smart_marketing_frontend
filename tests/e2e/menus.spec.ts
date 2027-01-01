@@ -8,6 +8,8 @@ const pages: [path: string, trigger: RegExp, item: RegExp][] = [
   ["/dashboard/contacts", /^Actions for/, /^Delete/],
   ["/dashboard/drips", /^(Actions|More|Options)/, /^Add people/],
   ["/dashboard/drips", /^(Actions|More|Options)/, /^Delete/],
+  ["/dashboard/automation", /^Actions for/, /^Delete/],
+  ["/dashboard/whatsapp-flows", /^Actions for Sample feedback/, /^Delete/],
   ["/dashboard/flows", /^(Actions|More|Options)/, /^Delete/],
   ["/dashboard/segments", /^(Actions|More|Options)/, /^Delete/],
   ["/dashboard/campaigns", /^Actions for/, /^Cancel campaign/],

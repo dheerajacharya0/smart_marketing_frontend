@@ -76,10 +76,11 @@ for (const width of [320, 360, 414, 1024]) {
 
 test("tabs too long for the window start at the first one, and the wheel reaches the last", async ({ page }) => {
   await useSampleApi(page)
-  await page.setViewportSize({ width: 340, height: 700 })
-  await page.goto("/dashboard/drips/d1/enrollments")
-  const strip = page.getByRole("tablist")
+  await page.goto("/dashboard/campaigns/g2")
+  const strip = page.getByRole("tablist").filter({ hasText: "Hour" })
   await expect(strip).toBeVisible({ timeout: 20_000 })
+  // No strip is that long today, so this one gets too little room.
+  await strip.evaluate((el) => (el.style.width = "70px"))
   const inside = (which: "first" | "last") =>
     strip.evaluate((el, end) => {
       const tabs = el.querySelectorAll('[role="tab"]')

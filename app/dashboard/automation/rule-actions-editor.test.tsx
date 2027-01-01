@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
-import type { AutomationAction, WhatsappTemplate } from "@/services/api"
+import type { AutomationAction, Flow, WhatsappTemplate } from "@/services/api"
 
 /** The text action's "send a template instead" switch for a closed window. */
 
@@ -15,7 +15,7 @@ const TEMPLATE = {
   components: [{ type: "BODY", text: "Thanks for paying {{1}}" }],
 } as unknown as WhatsappTemplate
 
-function renderWith(action: AutomationAction) {
+function renderWith(action: AutomationAction, flows: Flow[] = []) {
   const onChange = vi.fn()
   render(
     <RuleActionsEditor
@@ -24,7 +24,7 @@ function renderWith(action: AutomationAction) {
       issues={[]}
       templates={[TEMPLATE]}
       allTemplates={[TEMPLATE]}
-      flows={[]}
+      flows={flows}
       agents={[]}
     />
   )
@@ -60,5 +60,24 @@ describe("send_text closed-window template", () => {
     })
     expect(screen.getByText(/Approved templates only/)).toBeTruthy()
     expect(screen.getAllByRole("textbox").length).toBeGreaterThan(1)
+  })
+})
+
+describe("starting a chatbot", () => {
+  const flow = (isActive: boolean) => ({ id: "f1", name: "Sample", isActive }) as Flow
+  const start: AutomationAction = { type: "start_flow", flowId: "f1" }
+
+  it("says so when nothing would start", () => {
+    renderWith(start, [flow(false)])
+    expect(screen.getByText(/This chatbot is off/)).toBeTruthy()
+    cleanup()
+    renderWith({ ...start, flowId: "gone" }, [flow(true)])
+    expect(screen.getByText(/was deleted, or belongs to another number/)).toBeTruthy()
+  })
+
+  it("is quiet when it works, or isn't known yet", () => {
+    renderWith(start, [flow(true)])
+    renderWith(start)
+    expect(screen.queryByText(/This chatbot is off|was deleted/)).toBeNull()
   })
 })

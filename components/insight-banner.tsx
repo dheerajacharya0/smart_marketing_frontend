@@ -87,7 +87,7 @@ export function InsightBanner({
       />
 
       <div className="min-w-0 flex-1 space-y-2">
-        <p className={cn("text-sm leading-relaxed", warning ? "text-warning" : "text-foreground")}>
+        <p className={cn("break-words text-sm leading-relaxed", warning ? "text-warning" : "text-foreground")}>
           {insight.message}
         </p>
         {insight.action && (

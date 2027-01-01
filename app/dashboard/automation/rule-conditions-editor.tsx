@@ -82,14 +82,14 @@ export function RuleConditionsEditor({
   }
 
   return (
-    <div className="space-y-3 rounded-md border p-3">
+    <div className="space-y-3">
       <div className="flex items-center justify-between gap-3">
         <Label>Only when</Label>
         <Select
           value={conditions.combinator}
           onValueChange={(v) => onChange({ ...conditions, combinator: v as "and" | "or" })}
         >
-          <SelectTrigger className="w-40">
+          <SelectTrigger className="w-40" aria-label="How many must match">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -101,12 +101,12 @@ export function RuleConditionsEditor({
 
       {conditions.conditions.map((condition, index) => (
         <div key={index} className="space-y-2 rounded-md bg-muted/40 p-2">
-          <div className="flex items-start gap-2">
+          <div className="flex flex-wrap items-start gap-2">
             <Select
               value={condition.type}
               onValueChange={(v) => update(index, defaultCondition(v as AutomationConditionType))}
             >
-              <SelectTrigger className="w-44">
+              <SelectTrigger className="min-w-0 flex-1 sm:w-44 sm:flex-none" aria-label={`Condition ${index + 1}`}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -118,14 +118,14 @@ export function RuleConditionsEditor({
               </SelectContent>
             </Select>
 
-            <div className="flex flex-1 flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 max-sm:order-last max-sm:w-full sm:min-w-0 sm:flex-1">
               {condition.type === "tag" && (
                 <>
                   <Select
                     value={condition.operator}
                     onValueChange={(v) => update(index, { ...condition, operator: v as TagOperator })}
                   >
-                    <SelectTrigger className="w-32">
+                    <SelectTrigger className="w-32" aria-label={`Condition ${index + 1}: has it or not`}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -158,7 +158,7 @@ export function RuleConditionsEditor({
                       update(index, { ...condition, operator: v as AttributeOperator })
                     }
                   >
-                    <SelectTrigger className="w-36">
+                    <SelectTrigger className="w-36" aria-label={`Condition ${index + 1}: compared how`}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -185,7 +185,7 @@ export function RuleConditionsEditor({
                   value={condition.value ? "true" : "false"}
                   onValueChange={(v) => update(index, { ...condition, value: v === "true" })}
                 >
-                  <SelectTrigger className="w-44">
+                  <SelectTrigger className="w-44" aria-label={`Condition ${index + 1}: opted in or out`}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -201,7 +201,7 @@ export function RuleConditionsEditor({
                     value={condition.operator}
                     onValueChange={(v) => update(index, { ...condition, operator: v as TextOperator })}
                   >
-                    <SelectTrigger className="w-36">
+                    <SelectTrigger className="w-36" aria-label={`Condition ${index + 1}: compared how`}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -220,7 +220,14 @@ export function RuleConditionsEditor({
               )}
             </div>
 
-            <Button type="button" variant="ghost" size="sm" onClick={() => remove(index)}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-11 w-11 shrink-0 sm:h-9 sm:w-9"
+              aria-label={`Remove condition ${index + 1}`}
+              onClick={() => remove(index)}
+            >
               <X className="h-3.5 w-3.5" />
             </Button>
           </div>

@@ -10,9 +10,8 @@ const SHOWN = 4
 export function FormSheet({ form }: { form: WhatsappFlow }) {
   const outline = formOutline(form.definition)
   return (
-    <div className="relative flex h-80 flex-col justify-end overflow-hidden rounded-xl bg-muted px-4 pt-8 sm:px-6">
-      <span aria-hidden className="doodle-wallpaper pointer-events-none absolute inset-0" />
-      <div className="relative flex min-h-0 flex-1 flex-col rounded-t-xl bg-surface-2 px-4 pt-3 shadow-lg">
+    <div role="group" aria-label="How it opens on the phone" className="chat-thread-ground flex h-80 justify-center px-4 pt-8">
+      <div className="flex min-h-0 w-full max-w-sm flex-col rounded-t-xl bg-surface-2 px-4 pt-3 shadow-lg">
         <div className="flex items-center gap-3 border-b border-border-subtle pb-3">
           <X aria-hidden className="h-4 w-4 shrink-0 text-foreground-secondary" />
           <p className="truncate text-sm font-semibold">{outline?.title ?? form.name}</p>
@@ -49,7 +48,7 @@ function Questions({ outline }: { outline: FormOutline }) {
 function NoPreview({ hasDesign }: { hasDesign: boolean }) {
   return (
     <p className="m-auto max-w-[24ch] pb-6 text-center text-sm text-foreground-secondary">
-      {hasDesign ? "This form shows information and asks nothing." : "No design here yet. Open the form to add one."}
+      {hasDesign ? "This form shows information and asks nothing." : "No design here yet. Add one below."}
     </p>
   )
 }

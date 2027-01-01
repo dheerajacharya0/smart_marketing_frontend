@@ -24,6 +24,22 @@ export function resolveTokens(value: string, contact: Pick<Contact, "name" | "wa
   })
 }
 
+/** Blanks a rule can also fill: the order or the payment that started it. */
+const EVENT_TOKEN = /^(order\.(number|total|customer_name|tracking_number|tracking_url)|payment\.(amount|description))$/
+
+/**
+ * `{{…}}` that nothing fills, like {{Name}} or {{city}}: the customer would read it as it stands.
+ * With `known` the text is a chatbot's, which has answers by name and no fallbacks.
+ */
+export function strayBlanks(text: string, known?: readonly string[]): string[] {
+  const stray = (text.match(/\{\{[^{}]*\}\}/g) ?? []).filter((blank) => {
+    const inside = blank.slice(2, -2)
+    if (known) return !known.includes(inside.trim())
+    return blank.replace(TOKEN_PATTERN, "") !== "" && !EVENT_TOKEN.test(inside.split("|")[0].trim())
+  })
+  return [...new Set(stray)]
+}
+
 /** Stands for {{name}} in the coverage keys — matches the backend's NAME_KEY. */
 export const NAME_KEY = "@name"
 

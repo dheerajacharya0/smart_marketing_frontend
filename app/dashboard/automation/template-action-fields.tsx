@@ -5,6 +5,7 @@ import { ConversationChargeNote } from "@/components/cost-estimate"
 import { NoApprovedTemplates } from "@/components/no-approved-templates"
 import { TemplateHeaderMediaField } from "@/components/template-header-media-field"
 import { TemplateInputsFields } from "@/components/whatsapp/template-inputs"
+import { templateKey, templateOfKey } from "@/lib/template-choice"
 import { templateSpec } from "@/lib/template-spec"
 import { templateActionInputs } from "@/lib/automation-rules"
 import type { TemplateActionFields as TemplateFields, WhatsappTemplate } from "@/services/api"
@@ -45,25 +46,31 @@ export function TemplateActionFields({
   return (
     <>
       <Select
-        value={value.templateName}
-        onValueChange={(name) => {
-          const picked = templates.find((t) => t.name === name)
+        value={template ? templateKey(template) : ""}
+        onValueChange={(key) => {
+          const picked = templateOfKey(templates, key)
+          if (!picked) return
           // Values belong to the template they were typed for; a new
           // template starts empty rather than inheriting them.
-          onChange({ templateName: name, templateLanguage: picked?.language ?? "" })
+          onChange({ templateName: picked.name, templateLanguage: picked.language ?? "" })
         }}
       >
-        <SelectTrigger>
+        <SelectTrigger aria-label="Template">
           <SelectValue placeholder={allTemplates ? "Pick a template" : "Loading templates…"} />
         </SelectTrigger>
         <SelectContent>
           {templates.map((t) => (
-            <SelectItem key={`${t.name}:${t.language}`} value={t.name}>
+            <SelectItem key={templateKey(t)} value={templateKey(t)}>
               {t.name} ({t.language})
             </SelectItem>
           ))}
         </SelectContent>
       </Select>
+      {!template && value.templateName && allTemplates && (
+        <p className="break-words text-xs text-destructive">
+          &quot;{value.templateName}&quot; isn&apos;t an approved template any more, so it can&apos;t go out. Pick another one.
+        </p>
+      )}
       <p className="text-xs text-muted-foreground">
         Approved templates only. They&apos;re the only thing that can be sent outside the 24-hour window.
       </p>
@@ -71,10 +78,11 @@ export function TemplateActionFields({
           reply to an incoming message lands inside an open window, while a
           tag change or a no-reply timer does not. */}
       {value.templateName && <ConversationChargeNote category={template?.category} />}
-      {spec && (
+      {template && spec && (
         <>
           {spec.header.kind === "media" && (
             <TemplateHeaderMediaField
+              key={templateKey(template)}
               format={spec.header.format}
               value={value.headerMedia}
               onChange={(headerMedia) => onChange({ ...value, headerMedia })}

@@ -27,7 +27,7 @@ import { useRealPage } from "@/hooks/use-real-page"
 import { queryKeys, useAds, useCampaigns, useSegment, useSegmentContacts } from "@/hooks/use-queries"
 import { AD_PICKER_DAYS, adNameResolver } from "@/lib/ads"
 import { contactLabel } from "@/lib/contact-name"
-import { getErrorMessage, getErrorStatus } from "@/lib/errors"
+import { getErrorMessage, isGone } from "@/lib/errors"
 import { describeCondition } from "@/lib/segment-rules"
 import {
   addSegmentMembers,
@@ -168,8 +168,8 @@ export default function SegmentDetailPage() {
 
   // A load failure and a deleted segment are different answers: a segment is an
   // audience definition someone may be about to rebuild by hand.
-  if (!segment) {
-    const failed = accountError || (segmentError && getErrorStatus(segmentError) !== 404)
+  if (!segment || isGone(segmentError)) {
+    const failed = accountError || (segmentError && !isGone(segmentError))
     return (
       <DetailMissing
         back="/dashboard/segments"

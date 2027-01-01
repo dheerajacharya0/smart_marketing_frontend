@@ -1,11 +1,12 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useId, useRef, useState } from "react"
 import { FileUp, Loader2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useStillHere } from "@/hooks/use-still-here"
 import { getErrorMessage } from "@/lib/errors"
 import { checkMediaFile, formatBytes } from "@/lib/media-upload"
 import { uploadWhatsappMedia, type TemplateHeaderMedia } from "@/services/api"
@@ -23,10 +24,13 @@ import { uploadWhatsappMedia, type TemplateHeaderMedia } from "@/services/api"
  * The link form also accepts `{{name}}` / `{{attributes.key}}` tokens, which is
  * the only way to make the header differ per recipient — a campaign freezes
  * them at creation, a drip resolves them at send time.
+ *
+ * Give it the template as `key`: a file still uploading when another template is
+ * picked belongs to neither.
  */
 export function TemplateHeaderMediaField({
   format,
-  value,
+  value: saved,
   onChange,
   accountId,
   phoneNumberId,
@@ -41,11 +45,20 @@ export function TemplateHeaderMediaField({
   /** Show the personalisation hint — only true where tokens are resolved. */
   allowTokens?: boolean
 }) {
-  const [tab, setTab] = useState<"upload" | "link">(value?.link ? "link" : "upload")
+  // One left from a template with another kind of header is none for this one.
+  const value = saved?.type === format ? saved : undefined
+  const [emptyTab, setTab] = useState<"upload" | "link">(value?.link ? "link" : "upload")
+  // Read from the value, as rows that hold this field can change places.
+  const tab = value?.link ? "link" : value?.mediaId ? "upload" : emptyTab
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [uploadedName, setUploadedName] = useState<string | null>(null)
+  const [uploaded, setUploaded] = useState<{ id: string; name: string } | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const filenameId = useId()
+  const stillHere = useStillHere()
+  // The form goes on changing while a file uploads, so its newest `onChange` gets the result.
+  const latest = useRef(onChange)
+  latest.current = onChange
 
   const handleFile = async (file: File | null) => {
     setError(null)
@@ -72,8 +85,9 @@ export function TemplateHeaderMediaField({
     setUploading(true)
     try {
       const { id } = await uploadWhatsappMedia({ accountId, phoneNumberId, type: format, file })
-      setUploadedName(file.name)
-      onChange({
+      if (!stillHere()) return
+      setUploaded({ id, name: file.name })
+      latest.current({
         type: format,
         mediaId: id,
         ...(format === "document" ? { filename: file.name } : {}),
@@ -86,10 +100,9 @@ export function TemplateHeaderMediaField({
   }
 
   const clear = () => {
-    setUploadedName(null)
+    setUploaded(null)
     setError(null)
     onChange(undefined)
-    if (inputRef.current) inputRef.current.value = ""
   }
 
   return (
@@ -119,8 +132,8 @@ export function TemplateHeaderMediaField({
         <TabsContent value="upload" className="pt-3">
           {value?.mediaId ? (
             <div className="flex items-center justify-between rounded-md border p-2">
-              <span className="truncate text-sm">{uploadedName ?? "Uploaded"}</span>
-              <Button variant="ghost" size="sm" onClick={clear}>
+              <span className="truncate text-sm">{uploaded?.id === value.mediaId ? uploaded.name : (value.filename || "Uploaded")}</span>
+              <Button variant="ghost" size="sm" aria-label={`Remove the ${format}`} onClick={clear}>
                 <X className="h-3.5 w-3.5" />
               </Button>
             </div>
@@ -144,21 +157,28 @@ export function TemplateHeaderMediaField({
             ref={inputRef}
             type="file"
             className="hidden"
-            onChange={(e) => handleFile(e.target.files?.[0] ?? null)}
+            onChange={(e) => {
+              void handleFile(e.target.files?.[0] ?? null)
+              // Or picking the same file again, after it failed, would do nothing.
+              e.target.value = ""
+            }}
           />
           {/* Meta's own ceiling for this category — the server enforces it too,
               and a deployment-level cap can be lower still. */}
           <p className="mt-2 text-xs text-muted-foreground">
             Up to {formatBytes(format === "image" ? 5 * 1024 * 1024 : format === "video" ? 16 * 1024 * 1024 : 100 * 1024 * 1024)}.
+            {allowTokens ? " Meta keeps an upload for 30 days. For anything that runs longer, use a URL." : ""}
           </p>
         </TabsContent>
 
         <TabsContent value="link" className="space-y-2 pt-3">
           <Input
+            aria-label={`Link to the ${format}`}
             value={value?.link ?? ""}
             onChange={(e) => {
               const link = e.target.value
-              onChange(link.trim() ? { type: format, link: link.trim() } : undefined)
+              setTab("link")
+              onChange(link.trim() ? { ...value, type: format, link: link.trim() } : undefined)
             }}
             placeholder={`https://cdn.example.com/header.${format === "image" ? "jpg" : format === "video" ? "mp4" : "pdf"}`}
           />
@@ -171,11 +191,12 @@ export function TemplateHeaderMediaField({
 
       {format === "document" && (value?.link || value?.mediaId) && (
         <div className="grid gap-1">
-          <Label htmlFor="header-filename">Filename shown to the recipient</Label>
+          <Label htmlFor={filenameId}>Filename shown to the recipient</Label>
           <Input
-            id="header-filename"
+            id={filenameId}
             value={value?.filename ?? ""}
-            onChange={(e) => onChange({ ...(value as TemplateHeaderMedia), filename: e.target.value })}
+            maxLength={240}
+            onChange={(e) => onChange({ ...(value as TemplateHeaderMedia), filename: e.target.value || undefined })}
             placeholder="invoice.pdf"
           />
         </div>

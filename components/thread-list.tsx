@@ -1,6 +1,3 @@
-import type { ReactNode } from "react"
-import { cn } from "@/lib/utils"
-
 /** The stretch of thread between two knots: strands that twist and meet again. */
 export function Fibre() {
   return (
@@ -25,34 +22,5 @@ export function Fibre() {
         )
       })}
     </svg>
-  )
-}
-
-/** One knot on a vertical thread, on a card. */
-export function ThreadKnot({
-  mark,
-  tone = "bg-primary-soft text-primary-emphasis",
-  last,
-  children,
-}: {
-  /** Icon or number inside the knot. */
-  mark: ReactNode
-  tone?: string
-  last: boolean
-  children: ReactNode
-}) {
-  return (
-    <li className="relative flex gap-3 pb-5">
-      {!last && <Fibre />}
-      <span
-        className={cn(
-          "relative z-10 mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold tabular-nums shadow-sm ring-4 ring-card",
-          tone,
-        )}
-      >
-        {mark}
-      </span>
-      <div className="min-w-0 flex-1 pt-1.5">{children}</div>
-    </li>
   )
 }
