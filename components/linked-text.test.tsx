@@ -16,6 +16,12 @@ describe("LinkedText", () => {
     expect(document.body.textContent).toBe("Google Maps: https://maps.google.com/?cid=17221193504094640807.")
   })
 
+  it("shows *bold* as WhatsApp does, and leaves other asterisks alone", () => {
+    const { container } = render(<LinkedText text={"*Our plans*\n• *Basic*: 2*3*4 * 5, * not this *"} />)
+    expect([...container.querySelectorAll("strong")].map((el) => el.textContent)).toEqual(["Our plans", "Basic"])
+    expect(container.textContent).toBe("Our plans\n• Basic: 2*3*4 * 5, * not this *")
+  })
+
   it("renders text with no link as plain text", () => {
     render(<LinkedText text="javascript:alert(1)" />)
     expect(screen.queryByRole("link")).toBeNull()

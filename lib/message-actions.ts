@@ -1,6 +1,7 @@
 import type { ConversationMessage } from "@/hooks/use-chat-messages"
 import { mapUrl } from "@/lib/map-link"
 import { readablePreview } from "@/lib/message-preview"
+import { withoutBold } from "@/lib/whatsapp-bold"
 import { isTerminalFailure } from "@/lib/message-status"
 
 /** The row WhatsApp shows first. */
@@ -36,4 +37,4 @@ export function copyTextOf(m: ConversationMessage, shown: string): string {
 
 /** One line for a quote: "Photo: the blue one". */
 export const quoteText = (m: ConversationMessage, shown: string) =>
-  m.media ? readablePreview(`[${m.media.voice ? "voice" : m.media.type}] ${m.media.caption || m.media.filename || ""}`) : shown
+  m.media ? readablePreview(`[${m.media.voice ? "voice" : m.media.type}] ${m.media.caption || m.media.filename || ""}`) : withoutBold(shown)

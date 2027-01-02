@@ -1,3 +1,5 @@
+import { withoutBold } from "@/lib/whatsapp-bold"
+
 /** The backend's placeholder for a message without plain text, in words. */
 const WORDS: Record<string, string> = {
   image: "Photo",
@@ -28,9 +30,10 @@ export const isReactionPreview = (text: string | null | undefined) => /^\[reacti
 /**
  * `[image] Lunch menu` becomes `Photo: Lunch menu`. Only the placeholders we
  * know: a customer may have typed anything else in brackets themselves.
+ * A preview is one plain line, so *bold* loses its asterisks.
  */
 export function readablePreview(text: string | null | undefined): string {
-  const clean = (text ?? "").trim()
+  const clean = withoutBold((text ?? "").trim())
   const match = /^\[([a-z_]+)\]\s*([\s\S]*)$/.exec(clean)
   const word = match && Object.hasOwn(WORDS, match[1]) ? WORDS[match[1]] : null
   if (!match || !word) return clean

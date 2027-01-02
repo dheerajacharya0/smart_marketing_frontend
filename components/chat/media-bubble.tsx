@@ -1,5 +1,6 @@
 "use client"
 
+import { LinkedText } from "@/components/linked-text"
 import { swallow } from "@/lib/observability"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Download, FileText, ImageOff, Loader2, Play, RefreshCw } from "lucide-react"
@@ -120,7 +121,7 @@ function LoadingPlaceholder({ className }: { className: string }) {
 
 function Caption({ media }: { media: MessageMedia }) {
   if (!media.caption) return null
-  return <p className="text-sm whitespace-pre-wrap break-words mt-1">{media.caption}</p>
+  return <p className="text-sm whitespace-pre-wrap break-words mt-1"><LinkedText text={media.caption} /></p>
 }
 
 function ImageBubble({ media, accountId, expiredDays }: BubbleProps) {
