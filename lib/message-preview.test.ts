@@ -14,4 +14,9 @@ describe("readablePreview", () => {
     expect(readablePreview("[constructor]")).toBe("[constructor]")
     expect(readablePreview(null)).toBe("")
   })
+
+  it("shows an AI reply's bold words without the asterisks", () => {
+    expect(readablePreview("*Our plans* • *Basic*: ₹499")).toBe("Our plans • Basic: ₹499")
+    expect(readablePreview("[image] *New* menu")).toBe("Photo: New menu")
+  })
 })

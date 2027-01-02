@@ -1,6 +1,7 @@
 "use client"
 
 import { ExternalLink, List } from "lucide-react"
+import { LinkedText } from "@/components/linked-text"
 import type { MessageInteractive } from "@/hooks/use-chat-messages"
 
 // Read-only rendering of an outbound interactive message so agents can see
@@ -10,7 +11,7 @@ export function InteractiveBubble({ interactive }: { interactive: MessageInterac
     <div className="space-y-2">
       {interactive.headerText && <p className="text-sm font-semibold">{interactive.headerText}</p>}
       {interactive.bodyText && (
-        <p className="text-sm whitespace-pre-wrap break-words">{interactive.bodyText}</p>
+        <p className="text-sm whitespace-pre-wrap break-words"><LinkedText text={interactive.bodyText} /></p>
       )}
       {interactive.footerText && <p className="text-xs opacity-70">{interactive.footerText}</p>}
 

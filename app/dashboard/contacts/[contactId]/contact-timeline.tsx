@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query"
 import { MessageSquare } from "lucide-react"
+import { LinkedText } from "@/components/linked-text"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -125,7 +126,7 @@ export function ContactTimeline({
                     )}
                     <StatusBadge message={message} />
                   </div>
-                  <p className="mt-1 whitespace-pre-wrap break-words text-sm">{message.content}</p>
+                  <p className="mt-1 whitespace-pre-wrap break-words text-sm"><LinkedText text={message.content} /></p>
                 </div>
               </li>
             ))}
