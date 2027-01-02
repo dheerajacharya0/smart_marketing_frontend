@@ -6,6 +6,7 @@ import { AlertTriangle, ChevronDown, ExternalLink, TrendingDown, TrendingUp } fr
 import { Button } from "@/components/ui/button"
 import { DetailSection } from "@/components/detail-pane"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { ShareBar } from "@/components/share-bar"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useMetaSpend } from "@/hooks/use-queries"
 import { useActiveNumber } from "@/hooks/use-active-number"
@@ -18,6 +19,8 @@ import { META_BILLING_URL, metaFixUrl } from "@/lib/meta-errors"
 import type { WabaMetaSpend } from "@/services/api"
 
 /** Spend worth a full breakdown, vs. a number that just sits there this range. */
+const msgs = (n: number) => `${n.toLocaleString()} ${n === 1 ? "msg" : "msgs"}`
+
 const hasActivity = (w: WabaMetaSpend) => w.status === "error" || w.total.volume > 0
 
 /** Meta's pricing categories, in the words a business uses. */
@@ -269,7 +272,8 @@ function WabaSpend({
   const costKnown = spend.status === "ok"
   // Bars scale to cost; where Meta reports no cost, to volume.
   const measure = (b: { cost: number; volume: number }) => (costKnown ? b.cost : b.volume)
-  const max = Math.max(...spend.byCategory.map(measure), 0)
+  // Each bar is its part of the total, as the percent beside it says.
+  const all = spend.byCategory.reduce((sum, c) => sum + measure(c), 0)
   const avgCost = costKnown && charged > 0 ? spend.total.cost / charged : null
 
   // Up/down vs. the same-length period right before this one. Only shown
@@ -314,26 +318,22 @@ function WabaSpend({
 
       <ul className="space-y-2.5" aria-label="By message category">
         {spend.byCategory.map((c) => {
-          // A sliver keeps a tiny non-zero value visible; zero stays empty.
-          const width = max > 0 && measure(c) > 0 ? Math.max(2, (measure(c) / max) * 100) : 0
-          const value = costKnown ? money(c.cost) : `${c.volume.toLocaleString()} msgs`
+          const value = costKnown ? money(c.cost) : msgs(c.volume)
           const share = costKnown && spend.total.cost > 0 ? Math.round((c.cost / spend.total.cost) * 100) : null
           return (
-            <li key={c.category} className="space-y-1" title={`${categoryLabel(c.category)}: ${value}, ${c.volume.toLocaleString()} messages`}>
+            <li key={c.category} className="space-y-1" title={`${categoryLabel(c.category)}: ${value}, ${c.volume.toLocaleString()} ${c.volume === 1 ? "message" : "messages"}`}>
               <div className="flex items-baseline justify-between gap-3 text-sm">
                 <span className="min-w-0 truncate">{categoryLabel(c.category)}</span>
                 <span className="shrink-0 tabular-nums">
                   {value}
                   {costKnown && (
                     <span className="ml-1.5 text-xs text-muted-foreground">
-                      · {c.volume.toLocaleString()} msgs{share !== null && ` · ${share}%`}
+                      · {msgs(c.volume)}{share !== null && ` · ${share === 0 && c.cost > 0 ? "<1" : share}%`}
                     </span>
                   )}
                 </span>
               </div>
-              <div className="h-1.5 rounded-full bg-muted">
-                <div className="h-1.5 rounded-full bg-[hsl(var(--chart-1))]" style={{ width: `${width}%` }} />
-              </div>
+              <ShareBar value={measure(c)} max={all} />
             </li>
           )
         })}
@@ -350,7 +350,7 @@ function WabaSpend({
                   <span className="tabular-nums text-muted-foreground">+{n.phoneNumber}</span>
                 </span>
                 <span className="shrink-0 tabular-nums">
-                  {costKnown ? money(n.cost) : `${n.volume.toLocaleString()} msgs`}
+                  {costKnown ? money(n.cost) : msgs(n.volume)}
                 </span>
               </li>
             ))}
@@ -366,7 +366,7 @@ function WabaSpend({
               <li key={c.country} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
                 <span className="min-w-0 truncate">{countryLabel(c.country)}</span>
                 <span className="shrink-0 tabular-nums">
-                  {costKnown ? money(c.cost) : `${c.volume.toLocaleString()} msgs`}
+                  {costKnown ? money(c.cost) : msgs(c.volume)}
                 </span>
               </li>
             ))}
@@ -418,23 +418,20 @@ function DailySpend({
       <CollapsibleContent className="mt-2">
         <ul className="divide-y rounded-md border" aria-label="By day">
           {daily.map((d) => {
-            const width = max > 0 && measure(d) > 0 ? Math.max(2, (measure(d) / max) * 100) : 0
             return (
               <li key={d.date} className="space-y-1 px-3 py-2">
                 <div className="flex items-baseline justify-between gap-3 text-sm">
                   <span className="shrink-0 text-muted-foreground">{dayLabel(d.date)}</span>
                   <span className="shrink-0 tabular-nums">
-                    {costKnown ? money(d.cost) : `${d.volume.toLocaleString()} msgs`}
+                    {costKnown ? money(d.cost) : msgs(d.volume)}
                     {costKnown && (
                       <span className="ml-1.5 text-xs text-muted-foreground">
-                        · {d.volume.toLocaleString()} msgs
+                        · {msgs(d.volume)}
                       </span>
                     )}
                   </span>
                 </div>
-                <div className="h-1.5 rounded-full bg-muted">
-                  <div className="h-1.5 rounded-full bg-[hsl(var(--chart-1))]" style={{ width: `${width}%` }} />
-                </div>
+                <ShareBar value={measure(d)} max={max} />
               </li>
             )
           })}

@@ -9,7 +9,7 @@ import {
   type ChartConfig,
 } from "@/components/ui/chart"
 import { joinBuckets } from "@/lib/analytics-utils"
-import { BarGradient, BarNote, ChartSummary, SERIES, axisProps, barCursor, gridProps } from "@/components/charts/chart-fx"
+import { BarGradient, BarNote, ChartSummary, SERIES, axisProps, barCursor, gridProps, scaleLabel } from "@/components/charts/chart-fx"
 import { formatMoney } from "@/lib/money"
 import type { LedgerTimeseries } from "@/services/api"
 
@@ -58,6 +58,7 @@ export function LedgerChart({
     [points]
   )
   const bars = useMemo(() => joinBuckets(points, "day", MOST_BARS, "day", ["attributed", "spend"]), [points])
+  const top = Math.max(...bars.points.flatMap((p) => [p.attributed, p.spend]), 0)
   const money = (v: number) => formatMoney(v, currency)
 
   return (
@@ -87,10 +88,8 @@ export function LedgerChart({
           <CartesianGrid {...gridProps} />
           <XAxis dataKey="day" tickFormatter={dayTick} minTickGap={24} {...axisProps} />
           <YAxis
-            width={44}
-            tickFormatter={(v: number) =>
-              new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(v)
-            }
+            width={48}
+            tickFormatter={scaleLabel(top)}
             {...axisProps}
           />
           <ChartTooltip

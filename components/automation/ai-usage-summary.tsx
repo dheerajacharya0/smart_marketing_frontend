@@ -35,7 +35,7 @@ export function AiUsageSummary({ usage }: { usage: AiAutoReplyUsage }) {
         <p className="font-medium">
           {limit !== null
             ? `${count(usage.used)} of ${count(limit)} AI messages used this month`
-            : `${count(usage.used)} AI messages this month`}
+            : `${count(usage.used)} AI ${usage.used === 1 ? "message" : "messages"} this month`}
         </p>
         <p className="text-xs text-muted-foreground">Resets {resets}</p>
       </div>
