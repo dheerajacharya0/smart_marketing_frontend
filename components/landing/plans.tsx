@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { Check } from "lucide-react"
+import { SignupLink } from "@/components/landing/signup-link"
 import { useEarlyInput } from "@/hooks/use-early-input"
 import { cn } from "@/lib/utils"
 import { TRIAL_DAYS } from "@/lib/landing-faq"
@@ -83,8 +84,7 @@ export function Plans() {
               {plan.id === "pro" && (
                 <p className="mt-4 text-sm text-lp-subtle">Extra numbers: {formatInr(EXTRA_NUMBER_PER_MONTH)} a month each.</p>
               )}
-              <a
-                href="/login?mode=signup"
+              <SignupLink
                 aria-label={`Start free trial, ${plan.name}`}
                 className={cn(
                   "mt-7 flex min-h-12 items-center justify-center rounded-full px-5 text-sm font-semibold transition",
@@ -94,7 +94,7 @@ export function Plans() {
                 )}
               >
                 Start free trial
-              </a>
+              </SignupLink>
             </article>
           )
         })}

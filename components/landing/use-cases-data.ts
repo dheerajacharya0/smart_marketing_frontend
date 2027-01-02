@@ -22,8 +22,7 @@ export interface UseCase {
 }
 
 /**
- * Real campaign shapes Indian businesses run on WhatsApp. Conversations are
- * illustrative; the category on each is how Meta actually bills that template.
+ * Example campaigns. Businesses, people and prices are made up; the category on each is how Meta actually bills that template.
  *
  * Order matters here: this drives both the default-selected card in
  * UseCases (`useState(0)`) and the list order itself, so it leads with

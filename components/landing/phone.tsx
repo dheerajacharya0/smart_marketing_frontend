@@ -2,36 +2,37 @@
 
 import { useEffect, useRef, useState } from "react"
 import { BadgeCheck, CheckCheck, ChevronLeft, Phone as PhoneIcon, Video } from "lucide-react"
+import { chatInitials } from "@/lib/chat-initials"
 import { cn } from "@/lib/utils"
 import type { ChatMessage } from "@/components/landing/use-cases-data"
 
 const TYPING_MS = 1000
 const GAP_MS = 1150
-const HOLD_MS = 4200
 
 /**
- * A WhatsApp chat that plays its script message by message — typing dots
- * before each business reply — then holds and loops (or stops, with
- * `loop={false}`, calling `onDone`). Remount (via `key`) to switch scripts.
+ * A WhatsApp chat. Shows the whole script, so it reads without any script
+ * running; with `play` the messages arrive one by one, typing dots before each
+ * business reply, then `onDone` is called. Remount (via `key`) to play again.
  */
 export function PhoneChat({
   business,
   script,
   className,
-  loop = true,
+  play = false,
   onDone,
 }: {
   business: string
   script: ChatMessage[]
   className?: string
-  loop?: boolean
+  play?: boolean
   onDone?: () => void
 }) {
-  const [count, setCount] = useState(0)
+  const [count, setCount] = useState(play ? 0 : script.length)
   const [typing, setTyping] = useState(false)
   const scroller = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
+    if (!play) return
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
       setCount(script.length)
       onDone?.()
@@ -39,12 +40,10 @@ export function PhoneChat({
     }
     let timer: ReturnType<typeof setTimeout>
     if (count >= script.length) {
-      if (!loop) {
-        onDone?.()
-        return
-      }
-      timer = setTimeout(() => setCount(0), HOLD_MS)
-    } else if (script[count].from === "biz") {
+      onDone?.()
+      return
+    }
+    if (script[count].from === "biz") {
       setTyping(true)
       timer = setTimeout(() => {
         setTyping(false)
@@ -57,24 +56,18 @@ export function PhoneChat({
     // `script` and `onDone` are fixed per mount (callers remount via `key`);
     // listing them would restart playback whenever a parent re-renders.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [count, loop])
+  }, [count, play])
 
   useEffect(() => {
     const el = scroller.current
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" })
-  }, [count, typing])
-
-  const initials = business
-    .split(" ")
-    .map((w) => w[0])
-    .slice(0, 2)
-    .join("")
+    if (el && play) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" })
+  }, [count, typing, play])
 
   return (
     <div
       className={cn(
         "relative aspect-[296/600] w-[min(296px,calc(100vw-2rem))] shrink-0 rounded-[3rem] border border-white/15 bg-[#0d0f14] p-2.5",
-        "shadow-[0_0_0_1px_rgba(255,255,255,0.04),0_50px_100px_-30px_rgba(0,0,0,0.9),0_0_80px_-20px_rgba(37,99,235,0.35)]",
+        "shadow-[0_0_0_1px_rgba(255,255,255,0.04),0_30px_50px_-30px_rgba(0,0,0,0.5)]",
         className,
       )}
     >
@@ -90,22 +83,22 @@ export function PhoneChat({
         {/* WhatsApp header */}
         <div className="relative z-10 flex items-center gap-2 bg-[var(--wa-head)] px-3 pb-2.5 pt-10">
           <ChevronLeft className="size-5 text-[color:var(--wa-meta)]" />
-          <span className="grid size-8 place-items-center rounded-full bg-gradient-to-br from-blue-500 to-teal-500 text-[0.7rem] font-bold text-white">
-            {initials}
+          <span className="grid size-8 place-items-center rounded-full bg-lp-btn text-[0.7rem] font-bold text-white">
+            {chatInitials(business)}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="flex items-center gap-1 truncate text-[0.8rem] font-semibold text-[color:var(--wa-text)]">
-              {business}
+            <p className="flex items-center gap-1 text-[0.8rem] font-semibold text-[color:var(--wa-text)]">
+              <span className="truncate">{business}</span>
               <BadgeCheck className="size-3.5 shrink-0 fill-emerald-500 text-[color:var(--wa-head)]" />
             </p>
             <p className="text-[0.65rem] text-[color:var(--wa-meta)]">{typing ? "typing…" : "Business account"}</p>
           </div>
-          <Video className="size-4 text-[color:var(--wa-meta)]" />
-          <PhoneIcon className="ml-3 size-4 text-[color:var(--wa-meta)]" />
+          <Video className="size-4 shrink-0 text-[color:var(--wa-meta)]" />
+          <PhoneIcon className="ml-3 size-4 shrink-0 text-[color:var(--wa-meta)]" />
         </div>
 
         {/* Messages */}
-        <div ref={scroller} className="lp-wa-wall flex-1 space-y-2 overflow-hidden px-2.5 py-3" aria-live="polite">
+        <div ref={scroller} tabIndex={0} role="group" aria-label={`Example chat with ${business}`} className="lp-wa-wall flex-1 space-y-2 overflow-y-auto px-2.5 [scrollbar-width:none] py-3" aria-live="polite">
           <p className="mx-auto w-fit rounded-md bg-[var(--wa-chip)] px-2 py-0.5 text-[0.6rem] font-medium text-[color:var(--wa-meta)] shadow-sm">TODAY</p>
           {script.slice(0, count).map((m, i) => (
             <Bubble key={i} message={m} />
@@ -136,7 +129,7 @@ export function PhoneChat({
 function Bubble({ message: m }: { message: ChatMessage }) {
   if (m.from === "user") {
     return (
-      <div className="lp-pop ml-auto w-fit max-w-[78%] rounded-xl rounded-tr-sm bg-[var(--wa-out)] px-2.5 py-1.5 text-[0.74rem] leading-snug text-[color:var(--wa-text)] shadow-sm">
+      <div className="lp-pop ml-auto w-fit max-w-[78%] rounded-xl rounded-tr-sm bg-[var(--wa-out)] px-2.5 py-1.5 text-[0.74rem] leading-snug [overflow-wrap:anywhere] text-[color:var(--wa-text)] shadow-sm">
         {m.text}
         <span className="ml-2 inline-flex translate-y-0.5 items-center gap-0.5 text-[0.55rem] text-[color:var(--wa-meta)]">
           {m.time}
@@ -155,7 +148,7 @@ function Bubble({ message: m }: { message: ChatMessage }) {
             <p className="relative mt-0.5 text-[0.62rem] font-medium text-white/90">{m.media.subtitle}</p>
           </div>
         )}
-        <p className="px-2.5 pb-1 pt-1.5 text-[0.74rem] leading-snug text-[color:var(--wa-text)]">{m.text}</p>
+        <p className="px-2.5 pb-1 pt-1.5 text-[0.74rem] leading-snug [overflow-wrap:anywhere] text-[color:var(--wa-text)]">{m.text}</p>
         <p className="px-2.5 pb-1.5 text-right text-[0.55rem] text-[color:var(--wa-meta)]">{m.time}</p>
       </div>
       {m.buttons?.map((b) => (

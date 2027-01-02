@@ -57,7 +57,7 @@ export function ThemeToggle() {
       onClick={toggle}
       data-ready={ready}
       aria-label="Switch light or dark theme"
-      className="group relative grid size-9 place-items-center overflow-hidden rounded-full border border-lp-line-strong bg-lp-card text-lp-fg transition hover:border-lp-accent-line"
+      className="group relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-full border border-lp-line-strong bg-lp-card text-lp-fg transition hover:border-lp-accent-line"
     >
       <Sun className="lp-show-dark size-4 transition-transform duration-500 group-hover:rotate-90" />
       <Moon className="lp-show-light size-4 transition-transform duration-500 group-hover:-rotate-12" />

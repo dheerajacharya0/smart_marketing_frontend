@@ -1,10 +1,9 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { CheckCheck, CornerDownLeft, Send } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useEarlyInput } from "@/hooks/use-early-input"
-import { useInView } from "@/components/landing/effects"
 import { PhoneChat } from "@/components/landing/phone"
 import { SignupStart } from "@/components/landing/signup-start"
 import type { ChatMessage } from "@/components/landing/use-cases-data"
@@ -86,13 +85,11 @@ export function Playground() {
   const [moment, setMoment] = useState<Moment>("sale")
   const [run, setRun] = useState(0)
   const [done, setDone] = useState(false)
-  // The chat starts when the phone scrolls into view, not on page load.
-  const { ref, shown } = useInView<HTMLDivElement>()
+  const phoneRef = useRef<HTMLDivElement>(null)
 
   const nameRef = useEarlyInput<HTMLInputElement>((el) => setName(el.value))
 
   const biz = name.trim() || "Your Brand"
-  const script = shown ? buildScript(moment, biz) : []
 
   function send(next: Moment = moment) {
     setMoment(next)
@@ -100,13 +97,16 @@ export function Playground() {
     setRun((r) => r + 1)
     // Stacked layout: the phone sits below the controls, out of sight.
     if (window.matchMedia("(max-width: 1023px)").matches) {
-      ref.current?.scrollIntoView({ behavior: "smooth", block: "center" })
+      phoneRef.current?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        block: "center",
+      })
     }
   }
 
   return (
-    <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[1fr_auto] lg:gap-20">
-      <div className="max-w-xl">
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_auto] lg:gap-x-20 lg:gap-y-10">
+      <div className="max-w-xl lg:self-end">
         <form
           onSubmit={(e) => {
             e.preventDefault()
@@ -126,7 +126,7 @@ export function Playground() {
               maxLength={40}
               autoComplete="organization"
               placeholder="e.g. Saanjh Ethnic"
-              className="mt-2 h-12 w-full rounded-xl border border-lp-line-strong bg-lp-input px-4 text-[0.95rem] text-lp-fg outline-none transition placeholder:text-lp-subtle focus-visible:border-lp-accent-line focus-visible:ring-4 focus-visible:ring-blue-500/15"
+              className="mt-2 h-12 w-full rounded-xl border border-lp-line-strong bg-lp-input px-4 text-base text-lp-fg outline-none transition placeholder:text-lp-subtle focus-visible:border-lp-accent-line focus-visible:ring-4 focus-visible:ring-blue-500/15"
             />
           </div>
 
@@ -143,9 +143,9 @@ export function Playground() {
                   aria-checked={moment === m.id}
                   onClick={() => send(m.id)}
                   className={cn(
-                    "rounded-full border px-4 py-2.5 text-sm font-semibold transition",
+                    "min-h-11 rounded-full border px-4 py-2.5 text-sm font-semibold transition",
                     moment === m.id
-                      ? "border-transparent bg-gradient-to-r from-blue-600 to-blue-500 text-white shadow-[0_6px_20px_-6px_rgba(37,99,235,0.6)]"
+                      ? "border-transparent bg-lp-btn text-white"
                       : "border-lp-line bg-lp-card text-lp-text hover:border-lp-line-strong",
                   )}
                 >
@@ -157,14 +157,34 @@ export function Playground() {
 
           <button
             type="submit"
-            className="lp-shine group relative inline-flex h-12 items-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-blue-600 via-blue-500 to-teal-500 px-6 text-[0.95rem] font-semibold text-white shadow-[0_8px_30px_-8px_rgba(37,99,235,0.6)] transition active:scale-[0.98]"
+            className="group inline-flex h-12 items-center gap-2 rounded-xl bg-lp-btn px-6 text-[0.95rem] font-semibold text-white transition hover:bg-lp-btn-hover active:scale-[0.98]"
           >
             <Send className="size-4 transition-transform group-hover:-rotate-12 group-hover:translate-x-0.5" />
             3 · Send it to Priya
           </button>
         </form>
+      </div>
 
-        <div data-done={done} className={cn("mt-10 transition-all duration-700", done ? "opacity-100" : "pointer-events-none translate-y-3 opacity-0")} inert={!done}>
+      <div ref={phoneRef} className="mx-auto lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <PhoneChat
+          key={`${moment}-${run}`}
+          business={biz}
+          script={buildScript(moment, biz)}
+          play={run > 0}
+          onDone={() => setDone(true)}
+          className="max-lg:aspect-[296/520]"
+        />
+        <p className="mt-3 text-center text-xs text-lp-subtle">Example chat, no message is sent.</p>
+      </div>
+
+      {/* Under the chat on phones, where the visitor is looking by then. On
+          computers its space is kept, so nothing moves when it appears. */}
+      <div
+        data-done={done}
+        className={cn("max-w-xl transition-opacity duration-500", done ? "opacity-100" : "pointer-events-none opacity-0 max-lg:hidden")}
+        inert={!done}
+      >
+        <div>
           <div className="flex flex-wrap gap-2 text-xs font-semibold">
             <Receipt icon={<CheckCheck className="size-3.5 text-lp-subtle" />} label="Delivered" />
             <Receipt icon={<CheckCheck className="size-3.5 text-sky-500" />} label="Read" />
@@ -178,11 +198,6 @@ export function Playground() {
             <SignupStart cta="Send this for real" />
           </div>
         </div>
-      </div>
-
-      <div ref={ref} className="mx-auto">
-        <PhoneChat key={`${moment}-${run}-${shown}`} business={biz} script={script} loop={false} onDone={() => shown && setDone(true)} />
-        <p className="mt-4 text-center text-xs text-lp-subtle">Illustrative chat, no message is sent.</p>
       </div>
     </div>
   )

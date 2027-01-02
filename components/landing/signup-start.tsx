@@ -3,6 +3,7 @@
 import { useId, useState, type FormEvent } from "react"
 import { ArrowRight } from "lucide-react"
 import { useEarlyInput } from "@/hooks/use-early-input"
+import { useOpening } from "@/components/landing/signup-link"
 import { cn } from "@/lib/utils"
 import { TRIAL_DAYS } from "@/lib/landing-faq"
 
@@ -24,11 +25,13 @@ export function signupHref(email?: string): string {
 export function SignupStart({ cta = "Get started", className }: { cta?: string; className?: string }) {
   const id = useId()
   const [email, setEmail] = useState("")
+  const [opening, startOpening] = useOpening()
 
   const emailRef = useEarlyInput<HTMLInputElement>((el) => setEmail(el.value))
 
   function submit(event: FormEvent) {
     event.preventDefault()
+    startOpening()
     window.location.assign(signupHref(email))
   }
 
@@ -49,21 +52,24 @@ export function SignupStart({ cta = "Get started", className }: { cta?: string; 
           placeholder="you@company.com"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="h-12 w-full min-w-0 rounded-xl border border-lp-line-strong sm:flex-1 bg-lp-input px-4 text-[0.95rem] text-lp-fg shadow-sm outline-none transition placeholder:text-lp-subtle focus-visible:border-lp-accent-line focus-visible:ring-4 focus-visible:ring-blue-500/15"
+          className="h-12 w-full min-w-0 rounded-xl border border-lp-line-strong sm:flex-1 bg-lp-input px-4 text-base text-lp-fg shadow-sm outline-none transition placeholder:text-lp-subtle focus-visible:border-lp-accent-line focus-visible:ring-4 focus-visible:ring-blue-500/15"
         />
         <button
           type="submit"
-          className="lp-shine group relative inline-flex h-12 items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-blue-600 via-blue-500 to-blue-600 bg-[length:200%_100%] px-6 text-[0.95rem] font-semibold text-white shadow-[0_8px_30px_-8px_rgba(37,99,235,0.6)] transition-[background-position,transform] duration-500 hover:bg-[position:100%_0] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/30"
+          className="group inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-lp-btn px-6 text-[0.95rem] font-semibold text-white transition hover:bg-lp-btn-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/30"
         >
-          {cta}
-          <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
+          {opening ? "Opening…" : cta}
+          {!opening && <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />}
         </button>
       </div>
-      <p className="mt-2.5 text-[0.8rem] text-lp-subtle">
-        <span className="font-medium text-lp-text">{TRIAL_DAYS}-day free trial, no card needed.</span> Already have an account?{" "}
-        <a href="/login" className="font-medium text-lp-accent underline-offset-4 hover:underline">
-          Log in
-        </a>
+      <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-sm text-lp-subtle">
+        <span className="mt-2 font-medium text-lp-text sm:mt-0">{TRIAL_DAYS}-day free trial, no card needed.</span>
+        <span>
+          Already have an account?{" "}
+          <a href="/login" className="inline-flex min-h-11 items-center px-1 font-medium text-lp-accent underline-offset-4 hover:underline">
+            Log in
+          </a>
+        </span>
       </p>
     </form>
   )

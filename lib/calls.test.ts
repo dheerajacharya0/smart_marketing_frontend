@@ -72,6 +72,7 @@ describe("callerInitials", () => {
   it("takes the first and last word", () => {
     expect(callerInitials({ customerName: "asha rani devi" })).toBe("AD")
     expect(callerInitials({ customerName: "  Ravi " })).toBe("R")
+    expect(callerInitials({ customerName: "🎉 Sample" })).toBe("🎉S")
   })
 
   it("is empty with no name, so the avatar falls back to an icon", () => {
