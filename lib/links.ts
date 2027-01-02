@@ -7,7 +7,8 @@
 
 export type TextPart = { kind: "text"; text: string } | { kind: "link"; text: string; href: string }
 
-const LINK = /https?:\/\/[^\s<>"'`]+|(?<![\w./@])www\.[^\s<>"'`]+/gi
+/** Takes in the character before a "www.": iPhones before iOS 16.4 can't look behind, and the whole page would fail. */
+const LINK = /https?:\/\/[^\s<>"'`]+|(^|[^\w./@])www\.[^\s<>"'`]+/gi
 /** What a sentence puts after a link: not part of it. */
 const TRAILING = /[.,!?;:)\]'"*_।]+$/u
 /** A "www." link needs a name after it, like www.example.com. */
@@ -41,8 +42,9 @@ export function splitLinks(text: string): TextPart[] {
   const parts: TextPart[] = []
   let last = 0
   for (const match of text.matchAll(LINK)) {
-    const start = match.index ?? 0
-    const link = trimEnd(match[0])
+    const before = match[1]?.length ?? 0
+    const start = (match.index ?? 0) + before
+    const link = trimEnd(match[0].slice(before))
     const www = /^www\./i.test(link)
     if (www && !WWW_LINK.test(link)) continue
     const href = safeHref(www ? `https://${link}` : link)

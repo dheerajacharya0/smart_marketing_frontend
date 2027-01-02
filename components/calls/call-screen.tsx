@@ -459,7 +459,7 @@ function DeclineReplies({ onCancel, onSend }: { onCancel: () => void; onSend: (m
             placeholder="Write a message…"
             aria-label="Write your own message"
             maxLength={1000}
-            className="h-11 flex-1 rounded-full bg-surface-2 px-4 text-[15px] placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+            className="h-11 min-w-0 flex-1 rounded-full bg-surface-2 px-4 text-[15px] placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
           />
           <button
             type="submit"
