@@ -26,8 +26,8 @@ function BrandMark({ className = "" }: { className?: string }) {
 const HIGHLIGHTS = [
   {
     icon: Zap,
-    title: "Launch campaigns in minutes",
-    body: "Reach thousands of opted-in customers on WhatsApp with approved templates and live delivery tracking.",
+    title: "Campaigns to the right people",
+    body: "Message opted-in customers with templates Meta has approved, and see who received, read and replied.",
   },
   {
     icon: Users,

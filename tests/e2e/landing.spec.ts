@@ -224,3 +224,77 @@ test("privacy notice is public", async ({ page }) => {
   await page.goto("/privacy")
   await expect(page.getByRole("heading", { name: /privacy policy/i })).toBeVisible()
 })
+
+test("every word is readable before any script runs", async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, baseURL: test.info().project.use.baseURL })
+  const page = await context.newPage()
+  await page.goto("/")
+  // Past the hero chat's entrance, which is CSS only.
+  await page.waitForTimeout(2000)
+  const faint = await page.locator("main :is(h1, h2, h3, p, li, dt, dd)").evaluateAll((els) =>
+    els
+      .filter((el) => (el as HTMLElement).offsetParent && !el.closest("[inert], details:not([open]), [role=tab]"))
+      .filter((el) => {
+        for (let e: Element | null = el; e; e = e.parentElement) if (Number(getComputedStyle(e).opacity) < 0.99) return true
+        return false
+      })
+      .map((el) => el.textContent?.slice(0, 60)),
+  )
+  expect(faint).toEqual([])
+  await expect(page.locator("#use-cases .lp-wa-wall").getByText(/your appointment with Dr\. Mehta/i)).toBeVisible()
+  await context.close()
+})
+
+test("nothing on the page keeps moving by itself", async ({ page }) => {
+  await gotoReady(page, "/")
+  const endless = await page.evaluate(() =>
+    document
+      .getAnimations()
+      .filter((a) => a.effect?.getComputedTiming().iterations === Infinity)
+      .map((a) => (a as CSSAnimation).animationName),
+  )
+  expect(endless).toEqual([])
+})
+
+test("signup says it is opening, and is usable again after going back", async ({ page }) => {
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await gotoReady(page, "/")
+  await page.route("**/login?mode=signup*", async (route) => {
+    await held
+    await route.continue()
+  })
+  const hero = page.getByRole("button", { name: /get started/i }).first()
+  // Playwright can't look at a page that is on its way out, so the page notes
+  // what its own button said.
+  await hero.evaluate((button) => {
+    new MutationObserver(() => sessionStorage.setItem("button-said", button.textContent ?? "")).observe(button, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    })
+  })
+  await hero.click({ noWaitAfter: true })
+  setTimeout(release, 1000)
+  await expect(page).toHaveURL(/\/login\?mode=signup/)
+  expect(await page.evaluate(() => sessionStorage.getItem("button-said"))).toBe("Opening…")
+  await page.goBack()
+  await expect(hero).toBeVisible()
+})
+
+test.describe("demo on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test("shows the result and the signup box under the chat", async ({ page }) => {
+    await gotoReady(page, "/")
+    await page.getByRole("link", { name: /try a campaign first/i }).click()
+    await expect(page).toHaveURL(/#try$/)
+    await page.getByRole("button", { name: /send it to priya/i }).click()
+    const result = page.locator('#try [data-done="true"]')
+    await expect(result).toBeAttached({ timeout: 15_000 })
+    const chat = await page.locator("#try .lp-wa-wall").boundingBox()
+    const box = await result.boundingBox()
+    expect(box!.y).toBeGreaterThan(chat!.y + chat!.height)
+    await expect(result.getByText("Replied")).toBeInViewport()
+  })
+})

@@ -18,12 +18,10 @@ const ICONS: Record<string, LucideIcon> = {
 
 const CATEGORY_LABEL = { marketing: "Marketing", utility: "Utility", authentication: "Authentication" } as const
 
-/** Seconds each story plays before the next one takes over (until someone picks one). */
-const AUTO_ADVANCE_S = 13
-
 export function UseCases() {
   const [active, setActive] = useState(0)
-  const [auto, setAuto] = useState(true)
+  // The first chat stands complete; a picked one plays.
+  const [picked, setPicked] = useState(false)
   const current = USE_CASES[active]
 
   return (
@@ -45,13 +43,13 @@ export function UseCases() {
                 aria-selected={on}
                 onClick={(e) => {
                   setActive(i)
-                  setAuto(false)
+                  setPicked(true)
                   e.currentTarget.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" })
                 }}
                 className={cn(
-                  "flex shrink-0 snap-center items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-semibold transition",
+                  "flex min-h-11 shrink-0 snap-center items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-semibold transition",
                   on
-                    ? "border-transparent bg-gradient-to-r from-blue-600 to-blue-500 text-white shadow-[0_6px_20px_-6px_rgba(37,99,235,0.6)]"
+                    ? "border-transparent bg-lp-btn text-white"
                     : "border-lp-line bg-lp-card text-lp-text",
                 )}
               >
@@ -61,7 +59,7 @@ export function UseCases() {
             )
           })}
         </div>
-        <div key={current.id} className="lp-pop mt-4 rounded-2xl border border-lp-line bg-lp-card p-4">
+        <div key={current.id} className={cn(picked && "lp-pop", "mt-4 rounded-2xl border border-lp-line bg-lp-card p-4")}>
           <p className="text-[0.7rem] font-medium uppercase tracking-[0.14em] text-lp-subtle">{current.industry}</p>
           <p className="mt-1 text-sm leading-relaxed text-lp-muted">{current.pitch}</p>
           <p className="mt-3 inline-flex items-center gap-2 rounded-full border border-lp-line bg-lp-card px-2.5 py-1 text-[0.7rem] text-lp-text">
@@ -83,13 +81,13 @@ export function UseCases() {
               aria-selected={on}
               onClick={() => {
                 setActive(i)
-                setAuto(false)
+                setPicked(true)
               }}
               className={cn(
                 "group relative overflow-hidden rounded-2xl border p-4 text-left transition-all duration-300",
                 on
-                  ? "border-lp-accent-line bg-lp-accent-soft shadow-[0_0_40px_-12px_rgba(37,99,235,0.4)]"
-                  : "border-lp-line bg-lp-card hover:-translate-y-0.5 hover:border-lp-line-strong hover:bg-lp-card-hover",
+                  ? "border-lp-accent-line bg-lp-accent-soft"
+                  : "border-lp-line bg-lp-card hover:border-lp-line-strong hover:bg-lp-card-hover",
               )}
             >
               <div className="flex items-center gap-3">
@@ -97,7 +95,7 @@ export function UseCases() {
                   className={cn(
                     "grid size-10 shrink-0 place-items-center rounded-xl transition duration-300",
                     on
-                      ? "rotate-[-6deg] scale-110 bg-gradient-to-br from-blue-500 to-teal-500 text-white shadow-[0_8px_20px_-6px_rgba(37,99,235,0.6)]"
+                      ? "bg-lp-btn text-white"
                       : "bg-lp-card-hover text-lp-muted group-hover:text-lp-fg",
                   )}
                 >
@@ -122,22 +120,14 @@ export function UseCases() {
                   </p>
                 </div>
               </div>
-              {on && auto && (
-                <span
-                  aria-hidden="true"
-                  className="absolute bottom-0 left-0 h-0.5 bg-gradient-to-r from-blue-600 to-teal-500"
-                  style={{ animation: `lp-progress ${AUTO_ADVANCE_S}s linear forwards` }}
-                  onAnimationEnd={() => setActive((a) => (a + 1) % USE_CASES.length)}
-                />
-              )}
             </button>
           )
         })}
       </div>
 
       <div className="relative mx-auto">
-        <div aria-hidden="true" className="absolute inset-0 -z-10 scale-110 rounded-full bg-gradient-to-br from-blue-500/25 via-blue-400/10 to-teal-400/25 blur-3xl" />
-        <PhoneChat key={current.id} business={current.business} script={current.script} />
+        <PhoneChat key={current.id} business={current.business} script={current.script} play={picked} />
+        <p className="mt-3 text-center text-xs text-lp-subtle">Example chat. Names and prices are made up.</p>
       </div>
     </div>
   )

@@ -190,7 +190,7 @@ export default function IndiaApiPricingPage() {
             that, each reply costs the utility rate. Unused free replies don&apos;t roll over.
           </li>
           <li>Utility templates are charged even when you send them inside the 24-hour customer service window.</li>
-          <li>India&apos;s rates themselves did not change on 1 October 2026.</li>
+          <li>India&apos;s rates in rupees did not change then, or on 1 January 2027.</li>
         </ul>
         <p>
           Since 1 July 2025 Meta has billed per delivered template message, priced by category and the recipient&apos;s

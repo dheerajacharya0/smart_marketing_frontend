@@ -26,7 +26,7 @@ export interface FaqItem {
  * Questions and wording come from docs/research/reports/WhatsApp SaaS FAQ
  * research.md (Nov 2026): the phrasing Indian buyers search with, answer
  * first, facts near the start, since that is what AI answer engines cite.
- * Meta pricing facts are as of 1 Oct 2026 and Meta revises them on the first
+ * Meta pricing facts are as of 1 Jan 2027 and Meta revises them on the first
  * day of each quarter (1 Jan / 1 Apr / 1 Jul / 1 Oct): re-check
  * developers.facebook.com/docs/whatsapp/pricing then, along with
  * META_RATES_INR and META_PRICING_CHECKED (lib/meta-pricing.ts).

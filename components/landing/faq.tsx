@@ -38,7 +38,7 @@ export function Faq() {
   return (
     <div className="overflow-hidden rounded-3xl border border-lp-line bg-lp-elev shadow-[var(--lp-shadow)]">
       <div className="flex items-center gap-3 border-b border-lp-line bg-[var(--wa-head)] px-5 py-3.5">
-        <span className="grid size-9 place-items-center rounded-full bg-gradient-to-br from-blue-500 to-teal-500 text-xs font-bold text-white">CZ</span>
+        <span className="grid size-9 place-items-center rounded-full bg-lp-btn text-xs font-bold text-white">CZ</span>
         <div>
           <p className="text-sm font-semibold text-[color:var(--wa-text)]">Converszio</p>
           <p className="text-xs text-[color:var(--wa-meta)]">{typing ? "typing…" : "Replies instantly"}</p>
@@ -72,7 +72,7 @@ export function Faq() {
               type="button"
               disabled={typing}
               onClick={() => ask(i)}
-              className="rounded-full border border-lp-accent-line bg-lp-accent-soft px-3.5 py-2 text-left text-sm font-medium text-lp-accent transition hover:-translate-y-0.5 hover:bg-lp-card-hover disabled:opacity-50"
+              className="min-h-11 rounded-3xl border border-lp-accent-line bg-lp-accent-soft px-4 py-2 text-left text-sm font-medium text-lp-accent transition hover:-translate-y-0.5 hover:bg-lp-card-hover disabled:opacity-50"
             >
               {QUESTIONS[i].q}
             </button>

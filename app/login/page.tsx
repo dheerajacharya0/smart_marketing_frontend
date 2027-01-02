@@ -40,7 +40,7 @@ export default function LoginPage() {
       subtitle={
         tab === "login"
           ? "Sign in to manage campaigns, conversations, and your team."
-          : "Start reaching customers on WhatsApp in minutes. No credit card required."
+          : "Then connect your WhatsApp number. No card needed."
       }
     >
       <Suspense fallback={null}>

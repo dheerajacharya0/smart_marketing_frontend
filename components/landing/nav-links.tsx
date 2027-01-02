@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils"
 const LINKS = [
   { id: "try", label: "Try it" },
   { id: "product", label: "Product" },
+  { id: "ai", label: "AI assistant" },
   { id: "use-cases", label: "Use cases" },
   { id: "pricing", label: "Pricing" },
   { id: "faq", label: "FAQ" },
@@ -56,7 +57,7 @@ export function NavLinks() {
   }, [])
 
   return (
-    <nav className="hidden items-center gap-6 text-sm text-lp-muted md:flex lg:gap-8">
+    <nav className="hidden items-center gap-6 whitespace-nowrap text-sm text-lp-muted lg:flex xl:gap-8">
       {LINKS.map((l) => (
         <a
           key={l.id}

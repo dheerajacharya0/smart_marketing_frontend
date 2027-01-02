@@ -6,14 +6,15 @@ import { META_RATES_INR } from "@/lib/savings"
  * every page (and its JSON-LD) truthful.
  *
  * Source: developers.facebook.com/docs/whatsapp/pricing and
- * .../pricing/updates-to-pricing, checked 2026-11-19. The ₹ rates themselves
+ * .../pricing/updates-to-pricing, checked 2027-01-02 (its 1 January 2027 notice:
+ * "No change to rates for messages to India in INR"). The ₹ rates themselves
  * live in META_RATES_INR (lib/savings.ts). Meta revises rates only on the
  * first day of a quarter (1 Jan / 1 Apr / 1 Jul / 1 Oct) with a month's
  * notice: re-check then and bump META_PRICING_CHECKED.
  */
 
 /** When these facts were last checked against Meta's docs. Shown on the pages. */
-export const META_PRICING_CHECKED = { label: "19 November 2026", iso: "2026-11-19", month: "November 2026" }
+export const META_PRICING_CHECKED = { label: "2 January 2027", iso: "2027-01-02", month: "January 2027" }
 
 /** Customer-service replies Meta delivers free per business number per month, since 1 Oct 2026. */
 export const FREE_SERVICE_REPLIES_PER_MONTH = 1000

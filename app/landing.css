@@ -30,11 +30,7 @@
   --lp-btn-hover: #1d4ed8;
   --lp-teal: #0f766e;
   --lp-input: #ffffff;
-  --lp-grid-line: rgba(13, 15, 20, 0.045);
   --lp-shadow: 0 30px 60px -30px rgba(13, 15, 20, 0.25);
-  --lp-orb-opacity: 0.55;
-  --lp-glow: rgba(37, 99, 235, 0.1);
-  --lp-grad: linear-gradient(100deg, #2563eb 0%, #0d9488 25%, #2563eb 50%, #0d9488 75%, #2563eb 100%);
 
   /* WhatsApp (light) */
   --wa-wall: #efeae2;
@@ -43,18 +39,14 @@
   --wa-in: #ffffff;
   --wa-out: #d9fdd3;
   --wa-text: #111b21;
-  --wa-meta: #667781;
-  --wa-btn: #027eb5;
+  --wa-meta: #54656f;
+  --wa-btn: #0273a5;
+  --wa-by: #0f766e;
+  --wa-tick: #0b7fab;
   --wa-chip: #ffffff;
 
   /* Calculator body */
-  --calc-from: #ffffff;
-  --calc-to: #eef2f8;
   --calc-seg: rgba(13, 15, 20, 0.06);
-  --key-from: #ffffff;
-  --key-to: #f3f6fb;
-  --key-hi: rgba(255, 255, 255, 1);
-  --key-text: #0d0f14;
 
   background: var(--lp-bg);
   color: var(--lp-text);
@@ -81,11 +73,7 @@ html[data-lp-theme="dark"] .lp {
   --lp-btn-hover: #1d4ed8;
   --lp-teal: #2dd4bf;
   --lp-input: rgba(255, 255, 255, 0.05);
-  --lp-grid-line: rgba(148, 163, 184, 0.06);
   --lp-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.9);
-  --lp-orb-opacity: 1;
-  --lp-glow: rgba(96, 165, 250, 0.14);
-  --lp-grad: linear-gradient(100deg, #60a5fa 0%, #2dd4bf 25%, #60a5fa 50%, #2dd4bf 75%, #60a5fa 100%);
 
   --wa-wall: #0b141a;
   --wa-dot: rgba(255, 255, 255, 0.035);
@@ -93,17 +81,13 @@ html[data-lp-theme="dark"] .lp {
   --wa-in: #202c33;
   --wa-out: #005c4b;
   --wa-text: #e9edef;
-  --wa-meta: #8696a0;
+  --wa-meta: #c9d3d8;
   --wa-btn: #53bdeb;
+  --wa-by: #7ff0df;
+  --wa-tick: #53bdeb;
   --wa-chip: #182229;
 
-  --calc-from: #161b26;
-  --calc-to: #0f131b;
   --calc-seg: rgba(0, 0, 0, 0.4);
-  --key-from: rgba(255, 255, 255, 0.09);
-  --key-to: rgba(255, 255, 255, 0.03);
-  --key-hi: rgba(255, 255, 255, 0.12);
-  --key-text: #f1f5f9;
 
   color-scheme: dark;
 }
@@ -135,254 +119,9 @@ html[data-lp-theme="dark"] .lp-logo {
   border-radius: 0.6rem;
 }
 
-/* ================= Backdrop ================= */
+/* ================= Motion ================= */
 
-.lp-grid {
-  background-image:
-    linear-gradient(var(--lp-grid-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--lp-grid-line) 1px, transparent 1px);
-  background-size: 64px 64px;
-  mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 40%, transparent 100%);
-}
-
-.lp-noise {
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='0.5'/></svg>");
-  opacity: 0.035;
-}
-
-/* Soft glow via a radial mask, not filter: blur(90px). A big blur is
-   re-rasterised whenever it moves or scales — it was the single largest
-   rendering cost on the page (idle fps more than doubled without it). */
-.lp-orb {
-  position: absolute;
-  border-radius: 999px;
-  -webkit-mask-image: radial-gradient(closest-side, #000 0%, rgba(0, 0, 0, 0.45) 45%, transparent 100%);
-  mask-image: radial-gradient(closest-side, #000 0%, rgba(0, 0, 0, 0.45) 45%, transparent 100%);
-  will-change: transform;
-  pointer-events: none;
-  opacity: var(--lp-orb-opacity);
-}
-
-@keyframes lp-drift-a {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(8%, 6%, 0) scale(1.15); }
-}
-@keyframes lp-drift-b {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1.1); }
-  50% { transform: translate3d(-10%, 4%, 0) scale(0.9); }
-}
-.lp-drift-a { animation: lp-drift-a 18s ease-in-out infinite; }
-.lp-drift-b { animation: lp-drift-b 22s ease-in-out infinite; }
-
-/* Cursor spotlight (hero) */
-.lp-cursor-glow {
-  background: radial-gradient(500px circle at var(--cx, 70%) var(--cy, 40%), var(--lp-glow), transparent 60%);
-  transition: background 120ms linear;
-}
-
-/* Rising particles */
-@keyframes lp-float-up {
-  0% { transform: translate3d(0, 0, 0) scale(0.8); opacity: 0; }
-  12% { opacity: 1; }
-  80% { opacity: 0.9; }
-  100% { transform: translate3d(var(--dx, 0px), -460px, 0) scale(1.05); opacity: 0; }
-}
-.lp-particle {
-  position: absolute;
-  bottom: -20px;
-  animation: lp-float-up var(--dur, 9s) linear infinite;
-  animation-delay: var(--delay, 0s);
-  will-change: transform, opacity;
-}
-
-/* Scroll progress beam (no JS; browsers without scroll timelines skip it) */
-.lp-progress-beam { display: none; }
-@supports (animation-timeline: scroll()) {
-  .lp-progress-beam {
-    display: block;
-    transform-origin: 0 50%;
-    animation: lp-beam linear both;
-    animation-timeline: scroll(root);
-  }
-}
-@keyframes lp-beam {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
-}
-
-/* ================= Text ================= */
-
-/* Accent words: royal blue → teal. */
-.lp-gradient-text {
-  background: var(--lp-grad);
-  background-size: 200% auto;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-/* Moving gradient repaints the text every frame — kept to the hero word. */
-.lp-shimmer { animation: lp-shimmer 6s linear infinite; }
-@keyframes lp-shimmer {
-  to { background-position: 200% center; }
-}
-
-/* Word-by-word heading reveal (SplitHeading) */
-.lp-word {
-  display: inline-block;
-  opacity: 0;
-  transform: translateY(0.45em) rotate(3deg);
-  filter: blur(10px);
-  transition: opacity 700ms ease, transform 800ms cubic-bezier(0.2, 0.8, 0.2, 1), filter 700ms ease;
-}
-[data-shown="true"] .lp-word {
-  opacity: 1;
-  transform: none;
-  filter: blur(0);
-}
-
-/* ================= Borders & cards ================= */
-
-@property --lp-angle {
-  syntax: "<angle>";
-  initial-value: 0deg;
-  inherits: false;
-}
-
-.lp-glow-border { position: relative; isolation: isolate; }
-.lp-glow-border::before {
-  content: "";
-  position: absolute;
-  inset: -1px;
-  border-radius: inherit;
-  padding: 1px;
-  background: conic-gradient(from var(--lp-angle), transparent 0deg, #2563eb 60deg, #14b8a6 120deg, transparent 180deg, transparent 360deg);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  animation: lp-spin 5s linear infinite;
-  z-index: -1;
-}
-@keyframes lp-spin {
-  to { --lp-angle: 360deg; }
-}
-
-.lp-spotlight {
-  background:
-    radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), var(--lp-glow), transparent 45%),
-    var(--lp-card);
-}
-
-/* ================= Reveal ================= */
-
-.lp-reveal {
-  opacity: 0;
-  transform: translateY(24px);
-  transition: opacity 700ms cubic-bezier(0.2, 0.7, 0.2, 1), transform 700ms cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-.lp-reveal[data-shown="true"] { opacity: 1; transform: none; }
-.lp-reveal-bare[data-shown] { opacity: 1; transform: none; }
-
-@keyframes lp-rise {
-  from { opacity: 0; transform: translateY(18px); filter: blur(6px); }
-  to { opacity: 1; transform: none; filter: blur(0); }
-}
-.lp-rise { animation: lp-rise 900ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-
-/* ================= Marquee ================= */
-
-@keyframes lp-marquee {
-  to { transform: translate3d(-50%, 0, 0); }
-}
-.lp-marquee { animation: lp-marquee 38s linear infinite; }
-.lp-marquee-rev { animation-direction: reverse; animation-duration: 44s; }
-.lp-marquee-mask { mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); }
-.lp-marquee-mask:hover .lp-marquee { animation-play-state: paused; }
-
-/* ================= Phone ================= */
-
-.lp-tilt {
-  transform: perspective(1200px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-  transition: transform 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  transform-style: preserve-3d;
-}
-
-@keyframes lp-float {
-  0%, 100% { transform: translate3d(0, 0, 0) rotate(-2deg); }
-  50% { transform: translate3d(0, -14px, 0) rotate(-1deg); }
-}
-.lp-float { animation: lp-float 7s ease-in-out infinite; }
-
-@keyframes lp-float-chip {
-  0%, 100% { transform: translate3d(0, 0, 0); }
-  50% { transform: translate3d(0, -10px, 0); }
-}
-.lp-chip { animation: lp-float-chip 5s ease-in-out infinite; }
-
-/* ================= Marketing motion (marketing-motion.tsx) ================= */
-
-/* Broadcast waves from the hero phone; three rings 1.2s apart. */
-@keyframes lp-ring {
-  0% { transform: scale(0.55); opacity: 0.75; }
-  100% { transform: scale(1.7); opacity: 0; }
-}
-.lp-ring { animation: lp-ring 3.6s cubic-bezier(0.2, 0.6, 0.3, 1) infinite; }
-
-/* A customer receives the message: avatar bumps, ✓✓ badge pops, fades. */
-@keyframes lp-receive {
-  0%, 40%, 70%, 100% { transform: scale(1); }
-  50% { transform: scale(1.14); }
-}
-.lp-receive { animation: lp-receive 3.6s ease-in-out infinite; }
-@keyframes lp-receive-badge {
-  0%, 42% { opacity: 0; transform: scale(0.4); }
-  52% { opacity: 1; transform: scale(1.15); }
-  58%, 88% { opacity: 1; transform: scale(1); }
-  100% { opacity: 0; transform: scale(0.8); }
-}
-.lp-receive-badge { animation: lp-receive-badge 3.6s ease-out infinite; }
-
-/* Reach: a segment of contacts lights up, holds, clears. */
-@keyframes lp-target {
-  0%, 12% { opacity: 0; transform: scale(0.6); }
-  24%, 76% { opacity: 1; transform: scale(1.15); }
-  88%, 100% { opacity: 0; transform: scale(0.6); }
-}
-.lp-target { animation: lp-target 4.5s ease-in-out infinite; }
-@keyframes lp-target-label {
-  0%, 22% { opacity: 0; transform: translateY(6px); }
-  32%, 78% { opacity: 1; transform: none; }
-  90%, 100% { opacity: 0; transform: translateY(-4px); }
-}
-.lp-target-label { animation: lp-target-label 4.5s ease-in-out infinite; }
-
-/* Follow-up: a message travels the journey. The wrapper spans the line and
-   slides from -100% to 0, carrying the dot on its right edge. */
-@keyframes lp-travel {
-  0% { transform: translateX(-100%); opacity: 0; }
-  6% { opacity: 1; }
-  80% { transform: translateX(0); opacity: 1; }
-  92%, 100% { transform: translateX(0); opacity: 0; }
-}
-.lp-travel { animation: lp-travel 4s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
-.lp-travel-slow { animation-duration: 6s; animation-timing-function: linear; }
-
-/* Journey node flashes as the message reaches it (keeps its centring). */
-@keyframes lp-node {
-  0% { transform: translate(-50%, -50%) scale(1.5); box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.25); }
-  18%, 100% { transform: translate(-50%, -50%) scale(1); box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
-}
-.lp-node { animation: lp-node 4s ease-out infinite; }
-.lp-node-slow { animation-duration: 6s; }
-
-/* Clarity: campaign bars grow in, hold, reset. */
-@keyframes lp-grow {
-  0% { transform: scaleY(0.12); }
-  28%, 86% { transform: scaleY(1); }
-  100% { transform: scaleY(0.12); }
-}
-.lp-grow { animation: lp-grow 5s cubic-bezier(0.2, 0.8, 0.2, 1) infinite; }
-
-/* Easter egg (delights.tsx): diyas fall the full viewport, spinning. */
+/* Easter egg (delights.tsx): emoji fall the full viewport, spinning. */
 @keyframes lp-fall {
   0% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
   10% { opacity: 1; }
@@ -408,115 +147,12 @@ html[data-lp-theme="dark"] .lp-logo {
   background-size: 14px 14px;
 }
 
-/* ================= Calculator ================= */
-
-.lp-calc {
-  background: linear-gradient(180deg, var(--calc-from), var(--calc-to));
+/* Example chats (story-chat.tsx): messages arrive in order, once. */
+@keyframes lp-arrive {
+  from { opacity: 0; transform: translateY(8px); }
 }
-.lp-lcd {
-  background: linear-gradient(180deg, #03140f 0%, #041a14 100%);
-  box-shadow: inset 0 2px 12px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(45, 212, 191, 0.18), 0 0 40px -12px rgba(45, 212, 191, 0.35);
-}
-.lp-lcd-text {
-  color: #7ff5df;
-  text-shadow: 0 0 12px rgba(45, 212, 191, 0.75), 0 0 2px rgba(127, 245, 223, 0.9);
-}
-.lp-scanlines {
-  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 3px);
-}
-
-.lp-key {
-  background: linear-gradient(180deg, var(--key-from), var(--key-to));
-  color: var(--key-text);
-  box-shadow: inset 0 1px 0 var(--key-hi), 0 6px 14px -8px rgba(13, 15, 20, 0.45), 0 0 0 1px var(--lp-line);
-  transition: transform 90ms ease, filter 150ms ease, box-shadow 150ms ease;
-}
-.lp-key:hover { filter: brightness(1.08); }
-.lp-key:active,
-.lp-key[data-pressed="true"] {
-  transform: translateY(2px) scale(0.97);
-  box-shadow: inset 0 1px 0 var(--key-hi), 0 0 18px -2px rgba(37, 99, 235, 0.55), 0 0 0 1px rgba(37, 99, 235, 0.5);
-}
-.lp-key-accent {
-  background: linear-gradient(180deg, #3b82f6, #2563eb);
-  color: #ffffff;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 8px 24px -8px rgba(37, 99, 235, 0.7);
-}
-
-.lp-bar { transition: width 700ms cubic-bezier(0.2, 0.8, 0.2, 1); }
-
-@keyframes lp-pulse-ring {
-  0% { transform: scale(0.9); opacity: 0.7; }
-  100% { transform: scale(1.6); opacity: 0; }
-}
-.lp-pulse-ring { animation: lp-pulse-ring 2.4s ease-out infinite; }
-
-@keyframes lp-progress {
-  from { width: 0%; }
-  to { width: 100%; }
-}
-
-/* ================= Scratch invoice ================= */
-
-.lp-receipt {
-  background: #fffdf7;
-  color: #1f2937;
-  --tooth: 10px;
-  -webkit-mask:
-    radial-gradient(circle at 50% 0, transparent 6px, #000 6.5px) top / var(--tooth) 51% repeat-x,
-    radial-gradient(circle at 50% 100%, transparent 6px, #000 6.5px) bottom / var(--tooth) 51% repeat-x;
-  mask:
-    radial-gradient(circle at 50% 0, transparent 6px, #000 6.5px) top / var(--tooth) 51% repeat-x,
-    radial-gradient(circle at 50% 100%, transparent 6px, #000 6.5px) bottom / var(--tooth) 51% repeat-x;
-}
-
-@keyframes lp-stamp {
-  0% { opacity: 0; transform: rotate(-14deg) scale(2.4); }
-  60% { opacity: 1; transform: rotate(-14deg) scale(0.92); }
-  100% { opacity: 1; transform: rotate(-14deg) scale(1); }
-}
-.lp-stamp { animation: lp-stamp 520ms cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
-
-@keyframes lp-wiggle {
-  0%, 100% { transform: rotate(0); }
-  20% { transform: rotate(-1.2deg); }
-  40% { transform: rotate(1.2deg); }
-  60% { transform: rotate(-0.6deg); }
-}
-.lp-wiggle { animation: lp-wiggle 2.8s ease-in-out infinite; transform-origin: 50% 0; }
+.lp-arrive { animation: lp-arrive 450ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 
 @media (prefers-reduced-motion: reduce) {
-  .lp-drift-a, .lp-drift-b, .lp-shimmer, .lp-glow-border::before, .lp-marquee,
-  .lp-float, .lp-chip, .lp-pop, .lp-dot, .lp-rise, .lp-pulse-ring, .lp-particle, .lp-stamp, .lp-wiggle,
-  .lp-ring, .lp-receive, .lp-receive-badge, .lp-travel, .lp-node, .lp-grow {
-    animation: none !important;
-  }
-  /* Settle the loops on their "result" frame instead of their first. */
-  .lp-ring, .lp-travel { display: none; }
-  .lp-target, .lp-target-label, .lp-receive-badge { animation: none !important; opacity: 1; transform: none; }
-  .lp-particle { display: none; }
-  .lp-reveal { opacity: 1; transform: none; transition: none; }
-  .lp-word { opacity: 1; transform: none; filter: none; transition: none; }
-  .lp-tilt { transform: none; }
+  .lp-arrive, .lp-pop, .lp-dot, .lp-fall { animation: none; }
 }
-
-/* Light sweep across primary buttons */
-.lp-shine::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.45) 50%, transparent 70%);
-  transform: translateX(-120%);
-  animation: lp-shine 3.6s ease-in-out infinite;
-  pointer-events: none;
-}
-@keyframes lp-shine {
-  0%, 55% { transform: translateX(-120%); }
-  85%, 100% { transform: translateX(120%); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .lp-shine::after { animation: none; display: none; }
-}
-
-/* FAQ answer eases in when its <details> opens */
-details[open] .lp-faq-answer { animation: lp-rise 450ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
