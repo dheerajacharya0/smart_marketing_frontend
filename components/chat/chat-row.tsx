@@ -2,7 +2,8 @@ import { memo } from "react"
 import Link from "next/link"
 import { Archive, ArchiveRestore, BellOff, CheckCheck, ChevronDown, MessageCircleMore, Pin } from "lucide-react"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { chatInitials } from "@/lib/chat-initials"
+import { avatarHue, chatInitials } from "@/lib/chat-initials"
+import { UnreadBadge } from "@/components/list-pane"
 import { SwipeableRow } from "@/components/swipeable-row"
 import { statusLabelOf, Tick, tickStateOf } from "@/components/status-pill"
 import type { ChatActions } from "@/hooks/use-chat-actions"
@@ -13,10 +14,16 @@ import { replyWindow, windowEndOfRow } from "@/lib/reply-window"
 import { displayLabel } from "@/lib/team-display"
 import { cn } from "@/lib/utils"
 
+/** Each customer in a colour of their own, the same one everywhere. */
 export function ChatAvatar({ name, className }: { name: string; className?: string }) {
   return (
     <Avatar className={cn("h-12 w-12 shrink-0", className)}>
-      <AvatarFallback className="bg-border/60 text-sm font-semibold text-foreground">{chatInitials(name)}</AvatarFallback>
+      <AvatarFallback
+        className="chat-avatar text-sm font-semibold"
+        style={{ "--hue": avatarHue(name) } as React.CSSProperties}
+      >
+        {chatInitials(name)}
+      </AvatarFallback>
     </Avatar>
   )
 }
@@ -119,12 +126,7 @@ export const ChatRow = memo(function ChatRow({
               <span className="ml-1 flex shrink-0 items-center gap-1.5 text-muted-foreground transition-[margin] duration-fast lg:group-focus-within:mr-6 lg:group-hover:mr-6">
                 {muted && <BellOff className="h-4 w-4" role="img" aria-label="Muted" />}
                 {chat.pinnedAt && <Pin className="h-4 w-4 rotate-45" role="img" aria-label="Pinned" />}
-                {unread && (
-                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary-emphasis px-1.5 text-xs font-semibold tabular-nums text-card">
-                    {chat.unreadCount > 0 ? chat.unreadCount : null}
-                    <span className="sr-only">{chat.unreadCount > 0 ? " unread" : "Marked unread"}</span>
-                  </span>
-                )}
+                {unread && <UnreadBadge count={chat.unreadCount > 0 ? chat.unreadCount : null} />}
               </span>
             </div>
             <RowNote chat={chat} currentUserId={currentUserId} now={now} />

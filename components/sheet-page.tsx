@@ -53,7 +53,8 @@ export function Figures({ figures, className }: { figures: { value: ReactNode; l
 
 export function SheetSkeleton() {
   return (
-    <div aria-busy="true" aria-live="polite">
+    <div role="status" aria-busy="true">
+      <span className="sr-only">Loading</span>
       <div className="border-b border-border-subtle bg-card px-4 py-4 sm:px-6">
         <div className="mx-auto max-w-6xl space-y-2">
           <Skeleton className="h-5 w-40" />
@@ -68,7 +69,6 @@ export function SheetSkeleton() {
           </div>
         </div>
       ))}
-      <span className="sr-only">Loading…</span>
     </div>
   )
 }

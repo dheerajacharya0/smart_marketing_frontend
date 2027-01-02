@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/empty-state"
 import { LoadFailed } from "@/components/load-failed"
 import { DetailSection } from "@/components/detail-pane"
-import { StreamPicture } from "@/components/stream-picture"
+import { BarRows } from "@/components/share-bar"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
@@ -170,26 +170,17 @@ export default function RevenuePage() {
               ]}
             />
             {cur.revenue.units > 0 && (
-              <>
-                <StreamPicture
-                  stages={[
-                    { label: "All sales", value: cur.revenue.units, share: 100 },
-                    { label: "From WhatsApp", value: cur.attributedRevenue.units, share: (cur.attributedRevenue.units / cur.revenue.units) * 100 },
-                  ]}
-                  className="stream mt-5 h-20 sm:h-24"
-                />
-                <dl className="mt-2 grid grid-cols-2 gap-4">
-                  {[
-                    ["All sales", cur.revenue.units],
-                    ["From WhatsApp", cur.attributedRevenue.units],
-                  ].map(([label, units]) => (
-                    <div key={label}>
-                      <dt className="text-foreground-secondary text-sm">{label}</dt>
-                      <dd className="font-semibold tabular-nums">{formatMoney(Number(units), currency)}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </>
+              <BarRows
+                className="mt-5"
+                rows={[
+                  { label: "All sales", value: formatMoney(cur.revenue.units, currency), share: 100 },
+                  {
+                    label: "From WhatsApp",
+                    value: formatMoney(cur.attributedRevenue.units, currency),
+                    share: (cur.attributedRevenue.units / cur.revenue.units) * 100,
+                  },
+                ]}
+              />
             )}
             <p className="mt-4 max-w-[80ch] text-sm text-foreground-secondary">
               {[
@@ -225,7 +216,7 @@ export default function RevenuePage() {
             ) : null}
             <DetailSection
               wide
-              title="Day by day"
+              title="Spend and sales over time"
               description="Spend lands on the day a message is charged. Revenue lands on the day of the sale."
             >
               {series.data ? (
@@ -239,7 +230,7 @@ export default function RevenuePage() {
 
             <DetailSection wide>
               <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
-                <TabsList>
+                <TabsList className="max-sm:flex max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:px-0.5">
                   <TabsTrigger value="sources">By source</TabsTrigger>
                   <TabsTrigger value="senders">By sender</TabsTrigger>
                   <TabsTrigger value="customers">Customers</TabsTrigger>

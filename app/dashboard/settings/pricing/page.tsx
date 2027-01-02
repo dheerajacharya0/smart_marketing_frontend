@@ -69,7 +69,8 @@ export default function PricingSettingsPage() {
           />
         </DetailSection>
       ) : loading ? (
-        <DetailSection><div className="grid gap-4 sm:grid-cols-3">
+        <DetailSection><div className="grid gap-4 sm:grid-cols-3" role="status" aria-busy="true">
+            <span className="sr-only">Loading pricing</span>
           {Array.from({ length: 3 }).map((_, i) => (
             <div key={i} className="space-y-2">
               <Skeleton className="h-3 w-24" />

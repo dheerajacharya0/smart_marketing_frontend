@@ -2,8 +2,6 @@
 
 import { useEffect, useState } from "react"
 import { Megaphone } from "lucide-react"
-import { StreamPicture } from "@/components/stream-picture"
-import { streamStages } from "@/lib/campaign-stage"
 import { cn } from "@/lib/utils"
 import { useInView } from "@/components/landing/effects"
 
@@ -24,15 +22,8 @@ const FUNNEL = [
   { label: "Replied", value: 408 },
 ]
 
-const STAGES = streamStages({
-  sentCount: FUNNEL[0].value,
-  deliveredCount: FUNNEL[1].value,
-  readCount: FUNNEL[2].value,
-  repliedCount: FUNNEL[3].value,
-})
-
 /**
- * Campaign card whose threads fall away and numbers count up the first time it
+ * Campaign card whose bars fill and numbers count up the first time it
  * scrolls into view: Sent, Delivered, Read, Replied.
  */
 export function CampaignFunnel({ className }: { className?: string }) {
@@ -79,21 +70,22 @@ export function CampaignFunnel({ className }: { className?: string }) {
           <span className="relative size-2 rounded-full bg-teal-500" />
         </span>
       </div>
-      {/* The same threads the product draws from a real campaign. */}
-      {shown && (
-        <div className="-mx-4 mt-2 [--stream-1:theme(colors.teal.500)] [--stream-2:theme(colors.sky.500)] [--stream-3:theme(colors.blue.600)]">
-          <StreamPicture stages={STAGES} className="h-24 drop-shadow-[0_6px_7px_hsl(var(--stage-ink)/0.55)]" />
-        </div>
-      )}
-      <div className="-mx-2 mt-2 grid grid-cols-4 text-center">
+      {/* The same bars Results shows for a real campaign. */}
+      <div className="mt-3 space-y-1.5">
         {FUNNEL.map((row, i) => {
-          // Each number starts a beat after the one before it.
+          // Each bar starts a beat after the one before it.
           const p = Math.max(0, Math.min(1, (progress - i * 0.18) / 0.46))
           const eased = 1 - Math.pow(1 - p, 3)
           return (
-            <div key={row.label}>
-              <p className="font-lcd font-bold tabular-nums text-lp-fg">{grouped.format(Math.round(row.value * eased))}</p>
-              <p className="text-[0.65rem] text-lp-muted">{row.label}</p>
+            <div key={row.label} className="grid grid-cols-[3.5rem_1fr_2.25rem] items-center gap-2">
+              <span className="text-lp-muted">{row.label}</span>
+              <span className="h-1.5 overflow-hidden rounded-full bg-lp-line">
+                <span
+                  className="block h-full origin-left rounded-full bg-blue-500"
+                  style={{ width: `${(row.value / FUNNEL[0].value) * 100}%`, transform: `scaleX(${eased})` }}
+                />
+              </span>
+              <span className="text-right font-semibold tabular-nums text-lp-fg">{grouped.format(Math.round(row.value * eased))}</span>
             </div>
           )
         })}

@@ -372,7 +372,7 @@ export function WebhookEndpointsCard({ accountId }: { accountId: string | null |
                           className="h-11 text-destructive hover:text-destructive sm:h-9"
                         >
                           {busyId === endpoint.id ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            <Loader2 className="h-4 w-4 animate-spin" />
                           ) : (
                             "Remove"
                           )}

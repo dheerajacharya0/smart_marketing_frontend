@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 import { ExternalLink, FileText, Image as ImageIcon, PhoneCall, Reply, Video } from "lucide-react"
+import { LinesSkeleton } from "@/components/ui/skeleton"
 import { splitTemplateText, templateHeaderMediaFormat, type TemplateComponent } from "@/lib/whatsapp-template"
 
 const MEDIA = {
@@ -62,7 +63,7 @@ export function TemplateBubble({
   return (
     <div className="chat-bubble chat-bubble-out chat-bubble-tail relative min-w-40">
       {loading ? (
-        <p className="wa-text text-foreground-secondary">Loading the message…</p>
+        <LinesSkeleton label="Loading the message" className="w-56 max-w-full" />
       ) : !body?.text ? (
         <p className="wa-text text-foreground-secondary">{missing}</p>
       ) : (

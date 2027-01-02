@@ -1,18 +1,18 @@
 "use client"
 
-import { useState } from "react"
 import Link from "next/link"
-import { Check, ChevronRight, X } from "lucide-react"
+import { Check, ChevronRight, ListChecks } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { DetailSection } from "@/components/detail-pane"
+import { DetailHeader, DetailPane, DetailSection } from "@/components/detail-pane"
+import { ListIcon } from "@/components/list-pane"
 import { Progress } from "@/components/ui/progress"
 import { ConnectWhatsAppButton } from "@/components/connect-whatsapp-button"
-import { useSetupChecklist, type SetupStep } from "@/hooks/use-setup-checklist"
+import type { SetupStep, useSetupChecklist } from "@/hooks/use-setup-checklist"
 import { cn } from "@/lib/utils"
 
-function StepRow({ step, index, className }: { step: SetupStep; index: number; className?: string }) {
+function StepRow({ step, index }: { step: SetupStep; index: number }) {
   return (
-    <li className={cn("flex items-start gap-3 py-3 border-b border-border/40 last:border-0", className)}>
+    <li className="flex items-start gap-3 border-b border-border-subtle py-3 last:border-0">
       <span
         className={cn(
           "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular-nums",
@@ -106,105 +106,42 @@ function StepRow({ step, index, className }: { step: SetupStep; index: number; c
   )
 }
 
-/** Completion as a ring — the phone header, where a full-width bar reads as a divider. */
-function ProgressRing({ completed, total }: { completed: number; total: number }) {
-  const radius = 18
-  const circumference = 2 * Math.PI * radius
-  const fraction = total > 0 ? completed / total : 0
-  return (
-    <div className="relative h-12 w-12 shrink-0" aria-hidden>
-      <svg viewBox="0 0 44 44" className="h-12 w-12 -rotate-90">
-        <circle cx="22" cy="22" r={radius} fill="none" strokeWidth="4" className="stroke-secondary" />
-        <circle
-          cx="22"
-          cy="22"
-          r={radius}
-          fill="none"
-          strokeWidth="4"
-          strokeLinecap="round"
-          className="stroke-primary transition-[stroke-dashoffset] duration-slow ease-out-soft"
-          strokeDasharray={circumference}
-          strokeDashoffset={circumference * (1 - fraction)}
-        />
-      </svg>
-      <span className="absolute inset-0 flex items-center justify-center text-xs font-semibold tabular-nums">
-        {completed}/{total}
-      </span>
-    </div>
-  )
-}
-
 /**
- * First-run guided setup (§"newbie mode" #1): the path from an empty account to
- * a first sent message, with every step's done-state read from a real backend
- * signal rather than local progress tracking.
- *
- * Renders nothing once all steps pass or the user dismisses it, so it costs an
- * established account no space — and nothing while it is still finding out.
- * It used to show a skeleton meanwhile, which on an account that turned out to
- * be fully set up meant a big card that appeared, loaded, then vanished and
- * pulled the analytics up the page. Arriving a moment late beats that.
+ * First-run guided setup: the path from an empty account to a first sent
+ * message, with every step's done-state read from a real backend signal.
+ * Home shows its next step above the list; this is all of them.
  */
-export function SetupChecklist({ accountId }: { accountId: string | null | undefined }) {
-  const { steps, completed, total, loading, hidden, dismiss } = useSetupChecklist(accountId)
-  // Phones show only the next step until asked: seven rows of mostly-done
-  // setup is a screen and a half of scrolling before any real content.
-  const [expanded, setExpanded] = useState(false)
-
-  if (hidden || loading) return null
-
-  const nextIndex = steps.findIndex((step) => !step.done)
-
+export function SetupPane({ setup }: { setup: Pick<ReturnType<typeof useSetupChecklist>, "steps" | "completed" | "total" | "dismiss"> }) {
+  const { steps, completed, total, dismiss } = setup
   return (
-    <DetailSection wide>
-      <div className="mb-3 flex items-start justify-between gap-4">
-        <div className="sm:hidden">
-          <ProgressRing completed={completed} total={total} />
-        </div>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-base font-medium leading-snug">Finish setting up</h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            {completed} of {total} done. These get you to your first message.
-          </p>
-        </div>
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={dismiss}
-          aria-label="Dismiss setup checklist"
-          className="-mr-2 -mt-2 h-11 w-11 shrink-0 text-muted-foreground"
-        >
-          <X className="h-4 w-4" />
-        </Button>
-      </div>
-
-      <div className="space-y-4 max-sm:space-y-0">
+    <DetailPane
+      header={
+        <DetailHeader
+          back="/dashboard"
+          backLabel="Back to Home"
+          titleBelow
+          picture={<ListIcon icon={ListChecks} className="h-10 w-10 bg-primary-soft text-primary-emphasis" />}
+          title="Finish setting up"
+          line={`${completed} of ${total} done`}
+          actions={
+            <Button variant="ghost" className="h-11 shrink-0 px-3 sm:h-10" onClick={dismiss}>
+              Hide setup
+            </Button>
+          }
+        />
+      }
+    >
+      <DetailSection>
         <Progress
-          className="max-sm:hidden"
           value={total > 0 ? (completed / total) * 100 : 0}
           aria-label={`Setup progress: ${completed} of ${total} steps complete`}
         />
-
-        <ul>
+        <ul className="mt-2">
           {steps.map((step, i) => (
-            <StepRow
-              key={step.id}
-              step={step}
-              index={i}
-              className={cn(!expanded && i !== nextIndex && "max-sm:hidden")}
-            />
+            <StepRow key={step.id} step={step} index={i} />
           ))}
         </ul>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="w-full sm:hidden"
-          onClick={() => setExpanded((open) => !open)}
-          aria-expanded={expanded}
-        >
-          {expanded ? "Show less" : `Show all ${total} steps`}
-        </Button>
-      </div>
-    </DetailSection>
+      </DetailSection>
+    </DetailPane>
   )
 }

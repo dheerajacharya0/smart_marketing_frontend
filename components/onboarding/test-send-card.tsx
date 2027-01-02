@@ -4,6 +4,7 @@ import { useRef, useState } from "react"
 import Link from "next/link"
 import { useQueryClient } from "@tanstack/react-query"
 import { Loader2, Send } from "lucide-react"
+import { LinesSkeleton } from "@/components/ui/skeleton"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { PhoneNumberInput } from "@/components/phone-number-input"
@@ -106,9 +107,7 @@ export function TestSendCard({
       />
 
       {templatesLoading ? (
-        <div className="flex items-center py-2 text-sm text-muted-foreground">
-          <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading your templates…
-        </div>
+        <LinesSkeleton label="Loading your templates" rows={2} />
       ) : templatesFailed ? (
         <StatusNote tone="warning" title="Couldn't load your templates">
           Try again in a moment, or send a test later from your inbox.

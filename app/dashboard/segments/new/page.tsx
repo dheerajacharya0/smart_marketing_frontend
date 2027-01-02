@@ -9,7 +9,7 @@ import { getSegmentStarter, readNoReplyStarter } from "@/lib/segment-starters"
 import { SegmentBuilder } from "../segment-builder"
 import { useSegmentSaved } from "../use-segment-actions"
 
-const LOADING = <DetailSkeleton label="Loading the segment builder…" />
+const LOADING = <DetailSkeleton label="Loading the segment builder…" plain />
 
 function NewSegmentContent() {
   const { accountId, resolved, error, retry } = useAccountId()

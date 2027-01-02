@@ -66,7 +66,7 @@ export function CampaignResults({ rows }: { rows: ResultRow[] }) {
                 </PopoverContent>
               </Popover>
             ) : (
-              <span className="w-10 shrink-0" />
+              rows.some((r) => r.info) && <span className="w-10 shrink-0" />
             )}
           </li>
         )

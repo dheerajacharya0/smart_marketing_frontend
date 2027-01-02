@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
+import { LinesSkeleton } from "@/components/ui/skeleton"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -67,7 +68,7 @@ function AdKeysPicker({
     <div className="grid gap-2">
       <Label>Which ads</Label>
       {isLoading ? (
-        <p className="text-xs text-muted-foreground">Loading your ads…</p>
+        <LinesSkeleton label="Loading your ads" rows={2} />
       ) : error ? (
         <p className="text-xs text-destructive">
           Couldn&apos;t load your ads. The rule still works for any ad; reopen this to pick one.

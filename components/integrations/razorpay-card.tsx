@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useQueryClient } from "@tanstack/react-query"
 import { AlertTriangle, CheckCircle2, Copy, Eye, EyeOff, IndianRupee, Loader2, Unplug } from "lucide-react"
 import { toast } from "react-hot-toast"
+import { LinesSkeleton } from "@/components/ui/skeleton"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { LoadFailed } from "@/components/load-failed"
@@ -298,7 +299,7 @@ export function RazorpayCard({ accountId }: { accountId: string | null }) {
     >
       <div className="space-y-4">
         {isLoading || !accountId ? (
-          <Loader2 className="h-5 w-5 animate-spin text-primary" />
+          <LinesSkeleton label="Loading Razorpay" />
         ) : isError && !data ? (
           <LoadFailed message="Couldn't check your Razorpay connection. If it is connected, it keeps working." onRetry={() => void refetch()} />
         ) : !data?.connected ? (

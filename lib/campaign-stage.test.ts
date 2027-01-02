@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { Campaign } from "@/services/api"
-import { campaignSentence, featuredCampaign, sortCampaigns, streamStages, streamThreads } from "./campaign-stage"
+import { campaignSentence, featuredCampaign, sortCampaigns, campaignStages } from "./campaign-stage"
 
 const c = (over: Partial<Campaign>) =>
   ({ id: "x", status: "completed", sentCount: 10, startedAt: null, completedAt: null, ...over }) as Campaign
@@ -28,43 +28,18 @@ describe("featuredCampaign", () => {
   })
 })
 
-describe("streamStages", () => {
+describe("campaignStages", () => {
   it("gives each stage as a share of sent, never above 100", () => {
-    const stages = streamStages({ sentCount: 200, deliveredCount: 210, readCount: 100, repliedCount: 5 })
+    const stages = campaignStages({ sentCount: 200, deliveredCount: 210, readCount: 100, repliedCount: 5 })
     expect(stages.map((s) => s.share)).toEqual([100, 100, 50, 3])
   })
 
   it("leaves replies out when unknown, rather than showing zero", () => {
-    expect(streamStages({ sentCount: 1, deliveredCount: 1, readCount: 1 }).map((s) => s.label)).toEqual([
+    expect(campaignStages({ sentCount: 1, deliveredCount: 1, readCount: 1 }).map((s) => s.label)).toEqual([
       "Sent",
       "Delivered",
       "Read",
     ])
-  })
-})
-
-describe("streamThreads", () => {
-  const through = (shares: number[]) => streamThreads(shares, 50, 400, 100).filter((t) => !t.fall).length
-
-  it("carries each step's share of threads to the end", () => {
-    expect(through([100, 90, 60, 20])).toBe(10)
-    const falls = streamThreads([100, 90, 60, 20], 50, 400, 100).map((t) => t.fall?.join)
-    expect(falls.filter((j) => j === 0)).toHaveLength(5)
-    expect(falls.filter((j) => j === 1)).toHaveLength(15)
-    expect(falls.filter((j) => j === 2)).toHaveLength(20)
-  })
-
-  it("keeps one thread for a tiny share and none for zero", () => {
-    expect(through([100, 0.1])).toBe(1)
-    expect(through([100, 0])).toBe(0)
-  })
-
-  it("stays inside its box", () => {
-    const ys = streamThreads([100, 50, 10], 50, 300, 100).flatMap((t) =>
-      [...(t.path + " " + (t.fall?.path ?? "")).matchAll(/,(-?[\d.]+)/g)].map((m) => Number(m[1])),
-    )
-    expect(Math.min(...ys)).toBeGreaterThanOrEqual(0)
-    expect(Math.max(...ys)).toBeLessThanOrEqual(100)
   })
 })
 

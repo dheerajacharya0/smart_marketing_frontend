@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { History, Loader2, Mails, Megaphone } from "lucide-react"
+import { LinesSkeleton } from "@/components/ui/skeleton"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -95,9 +96,7 @@ export function ContactActivity({
       </CardHeader>
       <CardContent>
         {loading && items.length === 0 ? (
-          <div className="flex justify-center py-6">
-            <Loader2 className="h-5 w-5 animate-spin text-primary" />
-          </div>
+          <LinesSkeleton label="Loading messages sent" />
         ) : error ? (
           <p className="py-4 text-sm text-destructive">{error}</p>
         ) : items.length === 0 ? (
@@ -152,7 +151,7 @@ export function ContactActivity({
                 disabled={loading}
                 onClick={() => setShown((n) => n + PAGE_SIZE)}
               >
-                {loading ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : null}
+                {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                 Show more ({total - items.length} older)
               </Button>
             )}

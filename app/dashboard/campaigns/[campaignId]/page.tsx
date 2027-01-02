@@ -1,7 +1,7 @@
 "use client"
 
 import { swallow } from "@/lib/observability"
-import { useCallback, useEffect, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { getErrorMessage, isGone } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format-date"
 import { useParams, useRouter } from "next/navigation"
@@ -143,6 +143,14 @@ export default function CampaignDetailPage() {
   // null = not yet resolved; defaults to hour for campaigns started <48h ago
   const [chartInterval, setChartInterval] = useState<"hour" | "day" | null>(null)
   const [statusTab, setStatusTab] = useState<StatusTab>("all")
+  // Home's "Read" and "Replied" open this page at those people. After mount: the server can't see the address.
+  const wantsPeople = useRef(false)
+  useEffect(() => {
+    const people = STATUS_TABS.find((t) => t.value === new URLSearchParams(window.location.search).get("people"))
+    if (!people) return
+    wantsPeople.current = true
+    setStatusTab(people.value)
+  }, [])
   const [offset, setOffset] = useState(0)
   const [isCancelling, setIsCancelling] = useState(false)
   const [isPausing, setIsPausing] = useState(false)
@@ -169,6 +177,12 @@ export default function CampaignDetailPage() {
   // names that campaign. Null id disables the query for everything else.
   const { data: followedCampaignRow } = useCampaign(accountId, campaign?.followUpCampaignId)
 
+  const shown = Boolean(campaign)
+  useEffect(() => {
+    if (!shown || !wantsPeople.current) return
+    wantsPeople.current = false
+    document.getElementById("campaign-people")?.scrollIntoView()
+  }, [shown])
   const { data: templates, isLoading: templatesLoading } = useWhatsappTemplates(accountId, campaign?.wabaId)
   const template = templates?.find((t) => t.name === campaign?.templateName && t.language === campaign?.templateLanguage)
 

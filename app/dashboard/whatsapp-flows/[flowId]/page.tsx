@@ -5,6 +5,7 @@ import { useParams } from "next/navigation"
 import { useQueryClient } from "@tanstack/react-query"
 import { FileStack, Inbox, Loader2, MoreVertical, Send } from "lucide-react"
 import { toast } from "react-hot-toast"
+import { LinesSkeleton } from "@/components/ui/skeleton"
 import { DetailFacts, DetailHeader, DetailPane, DetailSection } from "@/components/detail-pane"
 import { EmptyState } from "@/components/empty-state"
 import { ListIcon, ListSkeleton } from "@/components/list-pane"
@@ -352,7 +353,7 @@ function EndpointKey({ url, context }: { url: string; context: WhatsappContext }
         isError ? (
           <LoadFailed message="Couldn't check the key." onRetry={() => void refetch()} />
         ) : (
-          <p className="text-sm text-foreground-secondary">Checking the key…</p>
+          <LinesSkeleton label="Checking the key" rows={2} />
         )
       ) : (
         <>

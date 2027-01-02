@@ -19,7 +19,7 @@ export const EmojiGrid = dynamic(() => import("@/components/chat/emoji-grid"), {
           Couldn&apos;t load. Try again
         </Button>
       ) : (
-        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label="Loading emoji" />
+        <Loader2 className="h-5 w-5 animate-spin text-primary" aria-label="Loading emoji" />
       )}
     </div>
   ),

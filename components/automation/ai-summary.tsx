@@ -5,12 +5,11 @@ import { AlertTriangle } from "lucide-react"
 import { DetailSection } from "@/components/detail-pane"
 import { Figures, SheetPage } from "@/components/sheet-page"
 import { useAiAutoReply } from "@/hooks/use-queries"
-import { strand } from "@/lib/campaign-stage"
 import { formatResetDay } from "./ai-usage-summary"
 
 /**
  * The AI page, opening with whether it is answering, and what came of it this
- * month, as one stream that parts into answered and handed to the team.
+ * month: how many it answered and how many it passed to the team.
  */
 export function AiSheet({
   accountId,
@@ -42,9 +41,7 @@ export function AiSheet({
     <SheetPage narrow title={headline} line={line}>
       {usage && total > 0 && (
         <DetailSection>
-          <Split answered={usage.replies} handed={usage.handoffs} />
           <Figures
-            className="mt-4"
             figures={[
               { value: usage.replies.toLocaleString("en-IN"), label: usage.replies === 1 ? "answer this month" : "answers this month" },
               {
@@ -65,37 +62,5 @@ export function AiSheet({
       )}
       {children}
     </SheetPage>
-  )
-}
-
-const THREADS = 28
-
-/** Threads that run on were answered; those that rise away went to a person. */
-function Split({ answered, handed }: { answered: number; handed: number }) {
-  const total = answered + handed
-  const up = handed === 0 ? 0 : Math.max(1, Math.round((handed / total) * THREADS))
-  return (
-    <svg
-      viewBox="0 0 400 80"
-      preserveAspectRatio="none"
-      aria-hidden
-      fill="none"
-      className="stream stream-in block h-20 w-full"
-    >
-      {Array.from({ length: THREADS }, (_, i) => {
-        const y = 24 + i * 1.8
-        const toPerson = i < up
-        const end = toPerson ? 4 + i * 1.8 : y + 4
-        return (
-          <path
-            key={i}
-            {...strand(i, THREADS)}
-            d={`M0,${y} L140,${y} C200,${y} 220,${end} 280,${end} L400,${end}`}
-            style={{ stroke: toPerson ? "var(--stream-3)" : "var(--stream-1)" }}
-            vectorEffect="non-scaling-stroke"
-          />
-        )
-      })}
-    </svg>
   )
 }

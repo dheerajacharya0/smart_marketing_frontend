@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useQueryClient } from "@tanstack/react-query"
 import { AlertTriangle, CheckCircle2, Loader2, RefreshCw, Store, Unplug } from "lucide-react"
 import { toast } from "react-hot-toast"
+import { LinesSkeleton } from "@/components/ui/skeleton"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DetailSection } from "@/components/detail-pane"
@@ -95,7 +96,7 @@ function StoreRow({ store, accountId }: { store: StoreConnection; accountId: str
               disabled={busy !== null || backfilling}
             >
               {busy === "resync" ? (
-                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
               ) : (
                 <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
               )}
@@ -140,7 +141,7 @@ function StoreRow({ store, accountId }: { store: StoreConnection; accountId: str
           <dt className="text-xs text-muted-foreground">Orders synced</dt>
           <dd className="font-mono tabular-nums">
             {store.ordersSynced.toLocaleString()}
-            {backfilling && <Loader2 className="ml-1.5 inline h-3 w-3 animate-spin text-muted-foreground" />}
+            {backfilling && <Loader2 className="ml-1.5 inline h-4 w-4 animate-spin text-primary" />}
           </dd>
         </div>
         <div>
@@ -306,7 +307,7 @@ function PlatformCard({
     >
       <div className="space-y-4">
         {loading ? (
-          <Loader2 className="h-5 w-5 animate-spin text-primary" />
+          <LinesSkeleton label="Loading your stores" />
         ) : available === false ? (
           <p className="text-sm text-muted-foreground">
             {PLATFORM_NAME[platform]} isn&apos;t set up on this server yet. Contact support to enable

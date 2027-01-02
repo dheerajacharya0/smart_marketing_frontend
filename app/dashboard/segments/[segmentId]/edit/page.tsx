@@ -23,7 +23,7 @@ export default function EditSegmentPage() {
     staleTime: Infinity,
   })
 
-  if (!resolved || (accountId && isPending)) return <DetailSkeleton label="Loading segment…" />
+  if (!resolved || (accountId && isPending)) return <DetailSkeleton label="Loading segment…" plain />
   if (!accountId || !segment) {
     const failed = accountError || (error && !isGone(error))
     return (

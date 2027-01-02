@@ -8,19 +8,19 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart"
-import { BarGradient, ChartSummary, axisProps, barCursor, gridProps } from "@/components/charts/chart-fx"
+import { BarGradient, BarNote, ChartSummary, SERIES, axisProps, barCursor, gridProps } from "@/components/charts/chart-fx"
 import type { CampaignTimelinePoint } from "@/services/api"
-import { bucketLabelFormatter, bucketTickFormatter, fillBuckets } from "../../analytics-utils"
+import { bucketLabelFormatter, bucketTickFormatter, fillBuckets, joinBuckets } from "@/lib/analytics-utils"
 
-// Categorical slots of the active palette, so the chart restyles with the rest
-// of the interface. Series are also named by the summary chips and tooltip, not
+// Palette colours, so the chart restyles with the rest of the interface. Sent is
+// what the others are measured against, so it stays grey. Series are also named by the summary chips and tooltip, not
 // colour alone.
 const chartConfig = {
-  sent: { label: "Sent", color: "hsl(var(--chart-1))" },
-  delivered: { label: "Delivered", color: "hsl(var(--chart-2))" },
-  read: { label: "Read", color: "hsl(var(--chart-3))" },
-  replied: { label: "Replied", color: "hsl(var(--chart-5))" },
-} satisfies ChartConfig
+  sent: { label: "Sent", color: SERIES.base },
+  delivered: { label: "Delivered" },
+  read: { label: "Read", color: SERIES.main },
+  replied: { label: "Replied", color: SERIES.other },
+} satisfies Record<string, { label: string; color?: string }> & ChartConfig
 
 const TOTALS = ["sent", "delivered", "read", "replied"] as const
 /**
@@ -29,6 +29,8 @@ const TOTALS = ["sent", "delivered", "read", "replied"] as const
  * crowded every bucket; it stays in the totals and the tooltip.
  */
 const PLOTTED = ["sent", "read", "replied"] as const
+/** Three bars each: more groups than this are too thin to see on a phone. */
+const MOST_GROUPS = 24
 
 export function CampaignTimelineChart({
   timeline,
@@ -42,6 +44,7 @@ export function CampaignTimelineChart({
     () => fillBuckets(timeline || [], interval, { sent: 0, delivered: 0, read: 0, replied: 0 }),
     [timeline, interval]
   )
+  const bars = useMemo(() => joinBuckets(points, interval, MOST_GROUPS, "bucket", TOTALS), [points, interval])
   const totals = useMemo(() => {
     const sum = { sent: 0, delivered: 0, read: 0, replied: 0 }
     for (const p of points) for (const key of TOTALS) sum[key] += Number(p[key] ?? 0)
@@ -63,34 +66,37 @@ export function CampaignTimelineChart({
           key,
           label: chartConfig[key].label,
           value: totals[key].toLocaleString(),
-          color: chartConfig[key].color,
+          color: key === "delivered" ? undefined : chartConfig[key].color,
         }))}
       />
       <ChartContainer config={chartConfig} className="h-60 w-full aspect-auto">
-        <BarChart data={points} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} barGap={2} barCategoryGap="20%">
+        <BarChart data={bars.points} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} barGap={0} barCategoryGap="12%">
           <defs>
             {PLOTTED.map((key) => (
               <BarGradient key={key} id={`bar-${key}-${uid}`} color={`var(--color-${key})`} />
             ))}
           </defs>
           <CartesianGrid {...gridProps} />
-          <XAxis dataKey="bucket" tickFormatter={bucketTickFormatter(interval)} minTickGap={24} {...axisProps} />
+          <XAxis dataKey="bucket" tickFormatter={bucketTickFormatter(interval, points.length > 24)} minTickGap={24} {...axisProps} />
           <YAxis width={32} allowDecimals={false} {...axisProps} />
           <ChartTooltip
             cursor={barCursor}
             content={
               <ChartTooltipContent
                 labelFormatter={(_, payload) =>
-                  bucketLabelFormatter(interval)(payload?.[0]?.payload?.bucket ?? "")
+                  payload?.[0]
+                    ? bucketLabelFormatter(interval)(payload[0].payload.bucket, payload[0].payload.until)
+                    : ""
                 }
               />
             }
           />
           {PLOTTED.map((key) => (
-            <Bar key={key} dataKey={key} fill={`url(#bar-${key}-${uid})`} radius={[4, 4, 0, 0]} maxBarSize={14} />
+            <Bar key={key} dataKey={key} fill={`url(#bar-${key}-${uid})`} radius={[3, 3, 0, 0]} maxBarSize={14} />
           ))}
         </BarChart>
       </ChartContainer>
+      <BarNote each={bars.each} what="group of bars" />
     </div>
   )
 }

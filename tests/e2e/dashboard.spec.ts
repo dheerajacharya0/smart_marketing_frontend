@@ -67,9 +67,16 @@ test.describe("on a phone", () => {
   test("Revenue fits, for the staff who can see it", async ({ page }) => {
     await useSampleApi(page, { platformAdmin: true })
     await page.goto("/dashboard/revenue")
-    await expect(page.getByRole("heading", { name: "Day by day" })).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByRole("heading", { name: "Spend and sales over time" })).toBeVisible({ timeout: 20_000 })
     await page.waitForLoadState("networkidle")
     expect((await overflowing(page)).wide).toBe(false)
+    const tabs = page.getByRole("tablist").last()
+    expect(await tabs.evaluate((el) => el.scrollWidth - el.clientWidth), "no tab is cut off").toBe(0)
+    // Two bars a day for a month, wide enough to see on a phone.
+    const thinnest = await page.locator(".recharts-bar path").evaluateAll((all) =>
+      Math.min(...all.map((p) => (p as SVGGraphicsElement).getBBox()).filter((b) => b.height > 0).map((b) => b.width)),
+    )
+    expect(thinnest).toBeGreaterThanOrEqual(2)
   })
 
   test("More lists every section and setup page", async ({ page }) => {
@@ -112,28 +119,96 @@ test("an agent isn't offered pages they can't open", async ({ page }) => {
 
 test("waiting customers are cleared one by one on Home", async ({ page }) => {
   const sent: string[] = []
+  const opened: string[] = []
   await useSampleApi(page)
   page.on("request", (r) => {
+    if (/\/(read|typing)$|\/messages(\?|$)/.test(r.url())) opened.push(r.url())
     if (r.method() === "POST" && r.url().endsWith("/whatsapp/send")) sent.push(r.postDataJSON().message)
   })
   await page.goto("/dashboard")
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("3 customers are waiting for you.", { timeout: 20_000 })
+  const title = page.getByRole("heading", { level: 1 })
+  await expect(title).toHaveText("3 customers waiting", { timeout: 20_000 })
 
-  // Least time left comes first.
-  await page.getByRole("button", { name: "Reply", exact: true }).click()
-  await page.getByRole("textbox", { name: "Reply to Sample Meera" }).fill("Yes, it is in stock.")
-  await page.getByRole("button", { name: "Send reply" }).click()
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("2 customers are waiting for you.")
+  // Least time left is open first. Nothing here may tell the customer it was read.
+  const box = (name: string) => page.getByRole("textbox", { name: `Reply to ${name}` })
+  await box("Sample Meera").fill("Yes, it is in stock.")
+  await page.keyboard.press("Enter")
+  await expect(title).toHaveText("2 customers waiting")
   expect(sent).toEqual(["Yes, it is in stock."])
+  // Straight on to the next one, which has the newest message.
+  await expect(box("Sample Kabir")).toBeFocused()
 
   for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Skip", exact: true }).click()
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("You're done for now.")
+  await expect(title).toHaveText("You're done for now")
   await expect(page.getByText("You replied to 1 customer and skipped 3.")).toBeVisible()
+  // With nobody waiting, the last campaign is open.
+  await expect(page.getByRole("link", { name: "Open campaign" })).toBeVisible()
 
   // Skips survive a reload; they can be brought back.
   await page.reload()
   await page.getByRole("button", { name: "Show the 3 you skipped" }).click({ timeout: 20_000 })
   await expect(page.getByRole("button", { name: "Skip", exact: true })).toBeVisible()
+  expect(opened).toEqual([])
+})
+
+test("a reply started on Home waits in the chat itself", async ({ page }) => {
+  await useSampleApi(page)
+  await page.goto("/dashboard?open=c3")
+  await page.getByRole("textbox", { name: "Reply to Sample Kabir" }).fill("Half a tho", { timeout: 20_000 })
+  await page.getByRole("link", { name: "Open full chat" }).click()
+  await expect(page.getByRole("textbox", { name: "Message" })).toHaveValue("Half a tho", { timeout: 20_000 })
+})
+
+test("Home's campaign opens at the people who read it", async ({ page }) => {
+  await useSampleApi(page)
+  await page.goto("/dashboard?open=campaign-g2")
+  await page.getByRole("button", { name: /^Read/ }).click({ timeout: 20_000 })
+  await expect(page).toHaveURL(/campaigns\/g2\?people=read/)
+  await expect(page.getByRole("button", { name: "Read", exact: true })).toHaveAttribute("aria-pressed", "true", { timeout: 20_000 })
+})
+
+test("on a phone a chat on Home opens over the list, and back closes it", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await useSampleApi(page)
+  await page.goto("/dashboard")
+  await page.getByRole("link", { name: "Sample Meera" }).click({ timeout: 20_000 })
+  await expect(page.getByRole("textbox", { name: "Reply to Sample Meera" })).toBeVisible()
+  await expect(page.getByRole("heading", { level: 1 })).toBeHidden()
+  // The chat has the whole screen: no tab bar between its box and the keyboard.
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeHidden()
+  await page.goBack()
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible()
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("3 customers waiting")
+})
+
+test("a reply half written on Home stays put when someone more urgent turns up", async ({ page }) => {
+  await useSampleApi(page)
+  await page.goto("/dashboard")
+  await page.getByRole("button", { name: "Skip", exact: true }).click({ timeout: 20_000 })
+  const kabir = page.getByRole("textbox", { name: "Reply to Sample Kabir" })
+  await kabir.fill("Glad to hear")
+  await page.getByRole("button", { name: "Show the one you skipped" }).click()
+  await expect(page.getByRole("list", { name: "Waiting for a reply" }).getByRole("link").first()).toHaveText("Sample Meera")
+  await expect(kabir).toHaveValue("Glad to hear")
+})
+
+test("a reply Home couldn't send stays in the box", async ({ page }) => {
+  await useSampleApi(page, { fail: /\/whatsapp\/send/ })
+  await page.goto("/dashboard")
+  const box = page.getByRole("textbox", { name: "Reply to Sample Meera" })
+  await box.fill("Yes, it is in stock.", { timeout: 20_000 })
+  await page.getByRole("button", { name: "Send reply" }).click()
+  await expect(page.getByText("Sample failure")).toBeVisible()
+  await expect(box).toHaveValue("Yes, it is in stock.")
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("3 customers waiting")
+})
+
+test("Home says what it couldn't load, and never that there is nothing", async ({ page }) => {
+  await useSampleApi(page, { fail: /conversations|\/campaigns/ })
+  await page.goto("/dashboard")
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("We couldn't check your inbox", { timeout: 30_000 })
+  await expect(page.getByText("Couldn't load your campaigns.")).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText(/No campaign has gone out|Every customer has a reply|No customer chats/)).toHaveCount(0)
 })
 
 test("a chat shows who is answering and hides the rest behind the customer's name", async ({ page }) => {

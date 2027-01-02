@@ -217,7 +217,7 @@ export function CallButton({
           onClick={() => void onClick()}
           className={cn("gap-1.5", className)}
         >
-          {checking ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Phone className="h-3.5 w-3.5" />}
+          {checking ? <Loader2 className="h-4 w-4 animate-spin" /> : <Phone className="h-3.5 w-3.5" />}
           {label}
         </Button>
       )}

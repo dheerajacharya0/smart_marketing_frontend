@@ -764,12 +764,11 @@ schedule-for-later. Live delivery tracking: sent / delivered / read / replied /
 failed / skipped, a read-rate and a funnel, plus a per-recipient table. Cancel a
 running or scheduled campaign anytime.
 
-**Page top:** `campaign-stage.tsx` shows the campaign sending now, or the last one
-finished, as threads from sent to replied, with account totals under it. Its ask
+**Nothing open yet:** `campaign-ideas.tsx` offers ways to start. Its ask
 box (`audience-ask.tsx`) hands a plain-words audience to the AI segment builder
 through `lib/audience-ask.ts`, which runs it once on arrival. The goals from
 `lib/campaign-starters.ts` are chips under the box. The list is
-`campaign-list.tsx`: rows, not a table, with sorting in a menu.
+`campaign-sidebar.tsx`: rows, not a table, with sorting in a menu.
 
 **Business example:** For Diwali, Priya schedules a "20% off festive boxes"
 broadcast to her `premium` segment for 9am, then watches 240 of 250 deliver and
@@ -799,14 +798,20 @@ broadcast to her `premium` segment for 9am, then watches 240 of 250 deliver and
 
 ## 8. Analytics dashboard **[Live] [Planned]**
 
-**What it does:** The landing page after login. Opens with a **daily briefing**
-(`components/home/daily-briefing.tsx`): which customers are waiting for a reply,
-how long is left in WhatsApp's 24-hour window, what the AI noted on chats it
-handed over, and what campaigns and AI replies are doing. Its sentences come from
-fixed rules in `lib/briefing.ts` over live data, not from an AI model.
+**What it does:** The landing page after login, laid out as WhatsApp is
+(`components/home/home.tsx`). On the left, customers waiting for a reply: those
+running out of WhatsApp's 24-hour window first, then the newest message. Under them
+the business's own rows: the AI assistant, the latest campaign and the next one. The
+most urgent chat is open beside the list with a reply box; on a phone a tap opens it.
+What is open is in the address (`?open=`). Rules are in `lib/briefing.ts`, over live
+data, not from an AI model.
+
+Home shows only the last message, which the list already has. It never reads the chat
+itself, so the customer's ticks turn blue only when someone opens the full chat.
 
 Waiting customers are cleared one by one right there: reply, or skip. A skip is kept
-in the browser and ends when the customer writes again (`lib/cleared-chats.ts`).
+in the browser and ends when the customer writes again (`lib/cleared-chats.ts`). With
+nobody waiting, the latest campaign is open as the message it sent.
 
 The numbers live on their own page, **Results** (`/dashboard/results`). A
 date-range picker drives them: headline stats (sent, delivered, read, replies, failed with

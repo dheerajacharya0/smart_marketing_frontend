@@ -173,7 +173,8 @@ export default function NotificationsPage() {
             {isLoading ? (
               // Skeletons shaped like the rows they replace, so the card
               // doesn't resize when the alerts land.
-              <div className="divide-y divide-border-subtle">
+              <div className="divide-y divide-border-subtle" role="status" aria-busy="true">
+            <span className="sr-only">Loading alerts</span>
                 {Array.from({ length: 3 }).map((_, i) => (
                   <div key={i} className="flex items-start gap-3 py-4">
                     <Skeleton className="h-5 w-5 shrink-0 rounded-full" />
@@ -261,7 +262,7 @@ export default function NotificationsPage() {
                             onClick={() => ack(a.id)}
                           >
                             {busyId === a.id ? (
-                              <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                              <Loader2 className="h-4 w-4 animate-spin mr-1" />
                             ) : null}
                             Mark as read
                           </Button>

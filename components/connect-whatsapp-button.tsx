@@ -754,7 +754,7 @@ function WaitingView({
 function FinishingView({ mode }: { mode: EmbeddedSignupMode }) {
   return (
     <StatusBlock
-      icon={<Loader2 className="h-6 w-6 animate-spin" />}
+      icon={<Loader2 className="h-5 w-5 animate-spin" />}
       tone="primary"
       title="Setting up your number"
       description={

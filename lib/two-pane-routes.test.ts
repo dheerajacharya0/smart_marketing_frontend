@@ -3,10 +3,10 @@ import { isOpenItem, isSettings, isSheet, isTwoPane, isWideItem } from "./two-pa
 
 describe("two-pane routes", () => {
   it("knows the pages with a list beside what is open", () => {
-    for (const path of ["/dashboard/chat", "/dashboard/contacts/k1", "/dashboard/whatsapp/a1/templates", "/dashboard/templates", "/dashboard/automation", "/dashboard/whatsapp-flows/wf1"]) {
+    for (const path of ["/dashboard", "/dashboard/", "/dashboard/chat", "/dashboard/contacts/k1", "/dashboard/whatsapp/a1/templates", "/dashboard/templates", "/dashboard/automation", "/dashboard/whatsapp-flows/wf1"]) {
       expect(isTwoPane(path), path).toBe(true)
     }
-    for (const path of ["/dashboard", "/dashboard/whatsapp/new", "/dashboard/whatsapp/a1/step-2", "/dashboard/linkspage", "/dashboard/admin/accounts", null]) {
+    for (const path of ["/dashboard/whatsapp/new", "/dashboard/whatsapp/a1/step-2", "/dashboard/linkspage", "/dashboard/admin/accounts", null]) {
       expect(isTwoPane(path), String(path)).toBe(false)
     }
   })
@@ -32,10 +32,10 @@ describe("two-pane routes", () => {
   })
 
   it("knows the pages of figures", () => {
-    for (const path of ["/dashboard", "/dashboard/", "/dashboard/results", "/dashboard/ads", "/dashboard/revenue", "/dashboard/ai", "/dashboard/more"]) {
+    for (const path of ["/dashboard/results", "/dashboard/ads", "/dashboard/revenue", "/dashboard/ai", "/dashboard/more"]) {
       expect(isSheet(path), path).toBe(true)
     }
-    for (const path of ["/dashboard/chat", "/dashboard/settings", "/dashboard/airy", "/login", null]) {
+    for (const path of ["/dashboard", "/dashboard/chat", "/dashboard/settings", "/dashboard/airy", "/login", null]) {
       expect(isSheet(path), String(path)).toBe(false)
     }
   })

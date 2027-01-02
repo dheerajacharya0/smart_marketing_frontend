@@ -38,7 +38,7 @@ export function TokenCheck({ accountId }: { accountId: string }) {
   return (
     <div className="space-y-2">
       <Button variant="outline" size="sm" onClick={check} disabled={loading}>
-        {loading ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <KeyRound className="mr-1.5 h-3.5 w-3.5" />}
+        {loading ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <KeyRound className="mr-1.5 h-3.5 w-3.5" />}
         {result ? "Check token again" : "Check Facebook token"}
       </Button>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

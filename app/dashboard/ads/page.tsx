@@ -4,11 +4,12 @@ import { useMemo, useState } from "react"
 import Link from "next/link"
 import { Bot, ChevronRight, ExternalLink, MessageSquare, Target, Users } from "lucide-react"
 
+import { LinesSkeleton } from "@/components/ui/skeleton"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { Bundle } from "@/components/bundle"
+import { ShareBar } from "@/components/share-bar"
 import { LoadFailed } from "@/components/load-failed"
 import { DetailSection } from "@/components/detail-pane"
 import { ListSkeleton } from "@/components/list-pane"
@@ -152,7 +153,7 @@ export default function AdsPage() {
                       {ad.mediaType ? `, ${ad.mediaType}` : ""}. Last chat {formatDate(ad.lastClickAt)}
                     </p>
                   </div>
-                  <Bundle value={ad.clicks} max={rows[0].clicks} className="hidden h-10 md:block" />
+                  <ShareBar value={ad.clicks} max={rows[0].clicks} className="hidden md:block" />
                   <p className="text-right">
                     <span className="block text-xl font-semibold leading-tight tabular-nums">{ad.clicks.toLocaleString()}</span>
                     <span className="text-sm text-foreground-secondary">{ad.clicks === 1 ? "chat" : "chats"}</span>
@@ -225,7 +226,7 @@ function AdSheet({
             <div className="space-y-2">
               <h3 className="text-sm font-medium">People who messaged</h3>
               {isLoading ? (
-                <p className="text-sm text-muted-foreground">Loading…</p>
+                <LinesSkeleton label="Loading who messaged" />
               ) : error ? (
                 <p className="text-sm text-destructive">
                   {getErrorMessage(error, "Couldn't load who messaged from this ad.")}

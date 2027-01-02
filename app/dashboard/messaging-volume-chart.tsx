@@ -9,19 +9,21 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart"
-import { BarGradient, ChartSummary, axisProps, barCursor, gridProps } from "@/components/charts/chart-fx"
+import { BarGradient, BarNote, ChartSummary, SERIES, axisProps, barCursor, gridProps } from "@/components/charts/chart-fx"
 import type { MessagingAnalytics } from "@/services/api"
-import { bucketLabelFormatter, bucketTickFormatter, fillBuckets } from "./analytics-utils"
+import { bucketLabelFormatter, bucketTickFormatter, fillBuckets, joinBuckets } from "@/lib/analytics-utils"
 
 /**
  * Series colours come from the active palette's chart slots, so the chart
- * restyles with the theme instead of carrying hardcoded hexes. Inbound takes
- * slot 2, the palette's cool companion to slot 1, so the stacks separate by hue.
+ * restyles with the theme instead of carrying hardcoded hexes.
  */
 const chartConfig = {
-  outbound: { label: "Outbound", color: "hsl(var(--chart-1))" },
-  inbound: { label: "Inbound", color: "hsl(var(--chart-2))" },
+  outbound: { label: "Outbound", color: SERIES.main },
+  inbound: { label: "Inbound", color: SERIES.other },
 } satisfies ChartConfig
+
+/** More than this and the bars are too thin to see on a phone. */
+const MOST_BARS = 45
 
 /**
  * Daily volume as stacked bars. It was two smoothed, glowing lines, which on
@@ -35,6 +37,10 @@ export function MessagingVolumeChart({ data }: { data: MessagingAnalytics }) {
   const points = useMemo(
     () => fillBuckets(data.points || [], data.interval, { inbound: 0, outbound: 0 }, data.range),
     [data]
+  )
+  const bars = useMemo(
+    () => joinBuckets(points, data.interval, MOST_BARS, "bucket", ["inbound", "outbound"]),
+    [points, data.interval],
   )
   const totals = useMemo(
     () =>
@@ -77,7 +83,7 @@ export function MessagingVolumeChart({ data }: { data: MessagingAnalytics }) {
         />
       </div>
       <ChartContainer config={chartConfig} className="aspect-auto h-60 w-full">
-        <BarChart data={points} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} barCategoryGap="22%">
+        <BarChart data={bars.points} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} barCategoryGap="15%">
           <defs>
             <BarGradient id={`bar-out-${uid}`} color="var(--color-outbound)" />
             <BarGradient id={`bar-in-${uid}`} color="var(--color-inbound)" />
@@ -85,7 +91,7 @@ export function MessagingVolumeChart({ data }: { data: MessagingAnalytics }) {
           <CartesianGrid {...gridProps} />
           <XAxis
             dataKey="bucket"
-            tickFormatter={bucketTickFormatter(data.interval)}
+            tickFormatter={bucketTickFormatter(data.interval, points.length > 24)}
             minTickGap={24}
             {...axisProps}
           />
@@ -95,7 +101,9 @@ export function MessagingVolumeChart({ data }: { data: MessagingAnalytics }) {
             content={
               <ChartTooltipContent
                 labelFormatter={(_, payload) =>
-                  bucketLabelFormatter(data.interval)(payload?.[0]?.payload?.bucket ?? "")
+                  payload?.[0]
+                    ? bucketLabelFormatter(data.interval)(payload[0].payload.bucket, payload[0].payload.until)
+                    : ""
                 }
               />
             }
@@ -106,6 +114,7 @@ export function MessagingVolumeChart({ data }: { data: MessagingAnalytics }) {
           <Bar dataKey="inbound" stackId="volume" fill={`url(#bar-in-${uid})`} radius={[5, 5, 0, 0]} maxBarSize={22} />
         </BarChart>
       </ChartContainer>
+      <BarNote each={bars.each} />
     </div>
   )
 }

@@ -3,8 +3,7 @@
  * every palette defines (primary, its soft and emphasis steps, ring, sidebar
  * primary, and the vivid accent the gradients run into) — for light and dark.
  *
- * Only the brand tokens: neutrals, status colours and charts stay the chosen
- * palette's, so a garish pick can recolour the product's voice but never make
+ * Only the brand tokens: neutrals and status colours stay the chosen palette's, so a garish pick can recolour the product's voice but never make
  * text unreadable or turn errors into the brand colour.
  *
  * The output is a stylesheet string. It is computed once when the colour is
@@ -60,6 +59,12 @@ export function luminance({ h, s, l }: Hsl): number {
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
 const fmt = ({ h, s, l }: Hsl) => `${Math.round(h)} ${Math.round(s)}% ${Math.round(l)}%`
 
+/** The second colour on a chart: amber, or blue when the brand itself is warm. */
+function chartOther(hue: number, dark: boolean): Hsl {
+  const warm = Math.min(Math.abs(hue - 38), 360 - Math.abs(hue - 38)) < 60
+  return warm ? { h: 210, s: 60, l: dark ? 66 : 46 } : { h: 36, s: 62, l: dark ? 62 : 44 }
+}
+
 /** Text colour that stays readable on `bg`: white, or a near-black of its hue. */
 function onColor(bg: Hsl): string {
   // 0.18 is where white and near-black give the same contrast; above it,
@@ -92,6 +97,7 @@ export function brandTokens(hex: string): { light: Record<string, string>; dark:
       "--sidebar-primary-foreground": on,
       "--accent-vivid": fmt(accentVivid),
       "--chart-1": fmt(primary),
+      "--chart-5": fmt(chartOther(h, dark)),
     }
   }
   return { light: set(lightPrimary, false), dark: set(darkPrimary, true) }

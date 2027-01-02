@@ -845,7 +845,7 @@ export default function ChatDetailPage({ params }: { params: Promise<{ chatId: s
                 Couldn&apos;t load older messages. Try again
               </Button>
             ) : loadingOlder ? (
-              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label="Loading older messages" />
+              <Loader2 className="h-5 w-5 animate-spin text-primary" aria-label="Loading older messages" />
             ) : null}
           </div>
         )}

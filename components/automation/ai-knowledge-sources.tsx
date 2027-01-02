@@ -177,7 +177,7 @@ export function AiKnowledgeSources({ accountId, phoneNumberId, settings, onChang
                         The AI may send this file to customers
                       </Label>
                       {working && busy?.kind === "send" && (
-                        <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" aria-hidden />
+                        <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden />
                       )}
                     </div>
                   )}

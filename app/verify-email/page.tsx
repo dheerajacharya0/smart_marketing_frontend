@@ -54,7 +54,7 @@ function VerifyEmailInner() {
   if (status === "verifying") {
     return (
       <div className="flex flex-col items-center gap-4 py-6 text-center">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <Loader2 className="h-5 w-5 animate-spin text-primary" />
         <p className="text-sm text-muted-foreground">Verifying your email…</p>
       </div>
     )

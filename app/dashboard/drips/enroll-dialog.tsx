@@ -1,5 +1,6 @@
 "use client"
 
+import { LinesSkeleton } from "@/components/ui/skeleton"
 import { swallow } from "@/lib/observability"
 import { useEffect, useMemo, useState } from "react"
 import { getErrorMessage } from "@/lib/errors"
@@ -215,9 +216,7 @@ export function EnrollDialog({
             </div>
             <div className="rounded-md border max-h-56 overflow-y-auto divide-y">
               {loadingContacts ? (
-                <div className="flex items-center justify-center py-6 text-muted-foreground">
-                  <Loader2 className="h-4 w-4 animate-spin mr-2" /> Loading…
-                </div>
+                <LinesSkeleton label="Loading contacts" className="p-3" />
               ) : contactsQuery.isError && !contactsQuery.data ? (
                 <LoadFailed message="Couldn't load contacts." onRetry={() => void contactsQuery.refetch()} />
               ) : contacts.length === 0 ? (

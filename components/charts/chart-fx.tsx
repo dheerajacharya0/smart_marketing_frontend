@@ -20,7 +20,7 @@ export function BarGradient({ id, color }: { id: string; color: string }) {
   return (
     <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stopColor={color} stopOpacity={1} />
-      <stop offset="100%" stopColor={color} stopOpacity={0.55} />
+      <stop offset="100%" stopColor={color} stopOpacity={0.7} />
     </linearGradient>
   )
 }
@@ -42,11 +42,28 @@ export const gridProps = {
   strokeOpacity: 0.45,
 } as const
 
+/** Said under a chart whose bars each hold more than one hour or day. */
+export function BarNote({ each, what = "bar" }: { each: string | null; what?: string }) {
+  return each && <p className="mt-2 text-sm text-foreground-secondary">Each {what} covers {each}.</p>
+}
+
+/**
+ * Two or three things on one chart: the main one in the palette's own colour,
+ * the other in its opposite, what they are measured against in grey. Slots 1
+ * and 2 are neighbours in most palettes and can't be told apart.
+ */
+export const SERIES = {
+  main: "hsl(var(--chart-1))",
+  other: "hsl(var(--chart-5))",
+  base: "hsl(var(--muted-foreground) / 0.55)",
+} as const
+
 export interface SummaryItem {
   key: string
   label: string
   value: ReactNode
-  color: string
+  /** Left out when the chart has no bar for it. */
+  color?: string
 }
 
 /**
@@ -61,7 +78,7 @@ export function ChartSummary({ items, className }: { items: SummaryItem[]; class
           key={item.key}
           className="flex items-center gap-2 rounded-full border border-border-subtle bg-surface-2/60 px-3 py-1"
         >
-          <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: item.color }} />
+          {item.color && <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: item.color }} />}
           <span className="text-xs text-muted-foreground">{item.label}</span>
           <span className="text-sm font-semibold tabular-nums">{item.value}</span>
         </div>

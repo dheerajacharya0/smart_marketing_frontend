@@ -289,16 +289,13 @@ Read and Done are different on purpose: an approved template has not been read b
 
 Outgoing bubbles are a 16% green tint, not solid green, so long threads stay readable and ticks keep their own color. Incoming bubbles are neutral. A pending bubble fades to 70%; a failed one turns red as a whole.
 
-### Threads
+### Bars
 
-The product's own signature: a line per customer, or per equal share of customers, drawn from real numbers.
+A share or an amount is one plain bar, `components/share-bar.tsx`: `BarRows` for the parts of a whole (Results, Revenue), `ShareBar` beside a number in a list (Ads, Revenue).
 
-- **`components/stream-picture.tsx`**: sent to replied, on Campaigns, Results and the landing hero card.
-- **`components/home/waiting-desk.tsx`**: one thread per waiting customer, as long as their reply time.
-- **`components/chat/reply-ring.tsx`**: the same reply time as a ring around a customer's initials.
-- **`components/thread-list.tsx`**: a vertical thread with knots, for a customer's history, a follow-up series and a chatbot.
+**The Plain Bar Rule.** The number always stands beside the bar as text, the bar is `aria-hidden`, and it is never drawn from a figure the backend doesn't send. If the numbers already say it, leave the bar out. Time left is words ("2 h left"), never a line. No flowing lines, strands or bundles anywhere: people could not read them.
 
-**The Real Thread Rule.** One thread picture per screen. It always has the same numbers beside it as text, is `aria-hidden`, and is never drawn from a figure the backend doesn't send. Strands take their width and light from `strand()`; colors come from `.stream`.
+**Charts over time** take their colours from `SERIES` in `components/charts/chart-fx.tsx`: the main thing in the palette's own colour, the other in its opposite (`--chart-5`), what they are measured against in grey. `joinBuckets` adds days or hours together when bars would be too thin for a phone, and `BarNote` says so.
 
 ### Lists
 
@@ -306,7 +303,7 @@ An ask box is only for a place where AI really answers.
 
 Lists are rows split by hairlines, with no card and no table. A row shows what the thing does, not its columns:
 
-- **Ads, segments, links, revenue**: `components/bundle.tsx`, a bundle of threads as thick as the number beside it. **Calls**: a line as long as the talk.
+- **Ads, revenue**: a plain bar as long as the number beside it, on computers only.
 
 `DataTable` is for lists that need selection and paging; pass `listEverywhere` to keep its list look at every width.
 

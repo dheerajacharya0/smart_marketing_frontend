@@ -246,7 +246,7 @@ export function TagAudiencePicker({
 
           {breakdownLoading && breakdown == null ? (
             <p className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" /> Looking at their other labels...
+              <Loader2 className="h-4 w-4 animate-spin" /> Looking at their other labels...
             </p>
           ) : others.length === 0 ? (
             <p className="text-xs text-muted-foreground">These people carry no other labels.</p>

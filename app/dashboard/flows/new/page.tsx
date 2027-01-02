@@ -26,7 +26,7 @@ function NewFlow() {
 /** `useSearchParams` needs a Suspense boundary, or the production build fails. */
 export default function NewFlowPage() {
   return (
-    <Suspense fallback={<DetailSkeleton label="Loading the builder…" />}>
+    <Suspense fallback={<DetailSkeleton label="Loading the builder…" plain />}>
       <NewFlow />
     </Suspense>
   )

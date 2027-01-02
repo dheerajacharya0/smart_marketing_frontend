@@ -197,7 +197,7 @@ export function ReportedSales({ accountId }: { accountId: string }) {
                           aria-label={`Void the sale of ${formatMoney(c.value, c.currency)} from +${c.waId}`}
                         >
                           {voidingId === c.id ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            <Loader2 className="h-4 w-4 animate-spin" />
                           ) : (
                             <Undo2 className="h-3.5 w-3.5" />
                           )}

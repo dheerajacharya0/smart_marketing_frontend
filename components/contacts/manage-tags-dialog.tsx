@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { Check, Loader2, Pencil, Tag, Trash2, X } from "lucide-react"
 import { toast } from "react-hot-toast"
+import { LinesSkeleton } from "@/components/ui/skeleton"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -112,9 +113,7 @@ export function ManageTagsDialog({
         </DialogHeader>
 
         {isLoading ? (
-          <div className="flex items-center justify-center py-8 text-sm text-muted-foreground">
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading…
-          </div>
+          <LinesSkeleton label="Loading your labels" className="py-4" />
         ) : isError && !data ? (
           <LoadFailed message="Couldn't load your labels." onRetry={() => void refetch()} />
         ) : tags.length === 0 ? (

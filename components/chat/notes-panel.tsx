@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
+import { LinesSkeleton } from "@/components/ui/skeleton"
 import { getErrorMessage } from "@/lib/errors"
 import { Loader2, Lock, Send, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -107,9 +108,7 @@ export function NotesPanel({
 
       <div className="mt-3 space-y-2">
         {loading ? (
-          <div className="flex items-center py-2 text-sm text-foreground-secondary">
-            <Loader2 className="h-4 w-4 animate-spin mr-2" /> Loading…
-          </div>
+          <LinesSkeleton label="Loading notes" rows={2} />
         ) : loadError && notes.length === 0 ? (
           <LoadFailed className="py-3" message={loadError} onRetry={() => void fetchNotes()} />
         ) : notes.length === 0 ? (
@@ -139,7 +138,7 @@ export function NotesPanel({
                     className="text-muted-foreground hover:text-destructive shrink-0"
                   >
                     {deletingId === note.id ? (
-                      <Loader2 className="h-3 w-3 animate-spin" />
+                      <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
                       <Trash2 className="h-3 w-3" />
                     )}

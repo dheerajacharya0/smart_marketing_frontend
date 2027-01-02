@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { Campaign, Conversation } from "@/services/api"
-import { briefingHeadline, briefingNotes, clearedHeadline, formatTimeLeft, waitingChats } from "./briefing"
+import { aiLine, briefingHeadline, clearedHeadline, formatTimeLeft, homeCampaigns, waitingChats } from "./briefing"
 
 const NOW = new Date("2026-12-27T10:00:00Z").getTime()
 const hoursAgo = (h: number) => new Date(NOW - h * 3_600_000).toISOString()
@@ -114,50 +114,45 @@ describe("formatTimeLeft", () => {
 
 describe("briefingHeadline", () => {
   it("names a single waiting customer", () => {
-    const h = briefingHeadline(waitingChats([chat({ lastMessageAt: hoursAgo(21) })], NOW), 1)
-    expect(h.title).toBe("Meera is waiting for you.")
-    expect(h.detail).toContain("You have 3 h left")
+    expect(briefingHeadline(waitingChats([chat({})], NOW), 1)).toEqual({ title: "Meera is waiting", detail: undefined })
   })
 
-  it("speaks of several handed-over chats in the plural", () => {
-    const handed = { lastMessageDirection: "outbound" as const, lastMessageAt: hoursAgo(2), aiHandoffAt: hoursAgo(2) }
-    const h = briefingHeadline(waitingChats([chat({ id: "a", ...handed }), chat({ id: "b", ...handed })], NOW), 2)
-    expect(h.detail).toContain("The AI passed these chats to your team.")
-  })
-
-  it("counts only chats that can still be answered freely", () => {
+  it("counts only chats that can still be answered freely, and says how many can't", () => {
     const h = briefingHeadline(
       waitingChats([chat({ id: "a" }), chat({ id: "b" }), chat({ id: "c", lastMessageAt: hoursAgo(40) })], NOW),
       3,
     )
-    expect(h.title).toBe("2 customers are waiting for you.")
+    expect(h).toEqual({ title: "2 customers waiting", detail: "1 more is past 24 hours." })
   })
 
   it("tells an empty inbox apart from an answered one", () => {
-    expect(briefingHeadline([], 0).title).toBe("No customer chats yet.")
-    expect(briefingHeadline([], 12).title).toBe("Every customer has a reply.")
+    expect(briefingHeadline([], 0).title).toBe("No customer chats yet")
+    expect(briefingHeadline([], 12).title).toBe("Every customer has a reply")
   })
 })
 
-describe("briefingNotes", () => {
-  it("reports the latest finished campaign in people", () => {
-    const [n] = briefingNotes({ campaigns: [campaign({})], ai: null, now: NOW })
-    expect(n.text).toBe('"Diwali offer" reached 80 people. 40 read it and 5 replied.')
+describe("homeCampaigns", () => {
+  it("shows the last campaign that went out, however long ago", () => {
+    const old = campaign({ id: "old", startedAt: hoursAgo(24 * 90) })
+    const older = campaign({ id: "older", startedAt: hoursAgo(24 * 91) })
+    expect(homeCampaigns([older, old], NOW).latest?.id).toBe("old")
   })
 
-  it("ignores a campaign that finished over a week ago", () => {
-    expect(briefingNotes({ campaigns: [campaign({ completedAt: hoursAgo(24 * 9) })], ai: null, now: NOW })).toEqual([])
+  it("has nothing to show for a campaign that sent nothing", () => {
+    expect(homeCampaigns([campaign({ status: "cancelled", sentCount: 0 })], NOW)).toEqual({})
   })
 
-  it("doesn't call a held campaign sending", () => {
-    const held = campaign({ status: "running", completedAt: null, deferredReason: "meta_payment" })
-    expect(briefingNotes({ campaigns: [held], ai: null, now: NOW })).toEqual([])
+  it("picks the next scheduled one, not a missed one", () => {
+    const at = (id: string, h: number) => campaign({ id, status: "scheduled", sentCount: 0, scheduledAt: hoursAgo(h) })
+    expect(homeCampaigns([at("late", 2), at("far", -50), at("near", -5)], NOW).next?.id).toBe("near")
   })
+})
 
+describe("aiLine", () => {
   it("offers AI replies only where the plan has them", () => {
     const off = { enabled: false, usage: null }
-    expect(briefingNotes({ campaigns: [], ai: { ...off, planAllows: true }, now: NOW })[0].id).toBe("ai-off")
-    expect(briefingNotes({ campaigns: [], ai: { ...off, planAllows: false }, now: NOW })).toEqual([])
+    expect(aiLine({ ...off, planAllows: true })).toMatch(/^Off/)
+    expect(aiLine({ ...off, planAllows: false })).toBeNull()
   })
 })
 

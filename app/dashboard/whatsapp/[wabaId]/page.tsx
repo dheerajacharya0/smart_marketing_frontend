@@ -59,7 +59,7 @@ function NumberPageContent() {
       </DetailMissing>
     )
   }
-  if (numbers.isLoading || accounts.isLoading) return <DetailSkeleton label="Loading this number" />
+  if (numbers.isLoading || accounts.isLoading) return <DetailSkeleton label="Loading this number" plain />
   if (!number) {
     return (
       <DetailMissing alone back={BACK.href} backLabel={BACK.label} title="No number here yet">
@@ -303,7 +303,7 @@ function Door({ href, title, hint }: { href: string; title: string; hint: string
 export default function NumberPage() {
   // useSearchParams needs a Suspense boundary or the production build fails.
   return (
-    <Suspense fallback={<DetailSkeleton label="Loading this number" />}>
+    <Suspense fallback={<DetailSkeleton label="Loading this number" plain />}>
       <NumberPageContent />
     </Suspense>
   )

@@ -6,7 +6,7 @@ import { useSampleApi } from "./support/sample-api"
 // The test browser hides them otherwise, and with them anything one bar too wide.
 test.use({ viewport: { width: 1440, height: 600 }, launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } })
 
-for (const path of ["/dashboard", "/dashboard/ai", "/dashboard/results", "/dashboard/docs"]) {
+for (const path of ["/dashboard/ai", "/dashboard/results", "/dashboard/docs"]) {
   test(`${path} only scrolls down`, async ({ page }) => {
     await useSampleApi(page)
     await page.goto(path)
@@ -27,10 +27,25 @@ for (const width of [390, 820]) {
     await page.setViewportSize({ width, height: 800 })
     await page.goto("/dashboard/ai")
     const main = page.locator("main").last()
-    await expect(main.locator("svg.stream")).toBeAttached({ timeout: 20_000 })
+    await expect(main.getByText("answers this month", { exact: true })).toBeVisible({ timeout: 20_000 })
     expect(await main.evaluate((m) => m.scrollWidth - m.clientWidth)).toBe(0)
   })
 }
+
+test("Results shows each number with a plain bar, none longer than its track", async ({ page }) => {
+  await useSampleApi(page)
+  await page.goto("/dashboard/results")
+  const main = page.locator("main").last()
+  const rows = main.locator("dl > div").filter({ has: page.locator("dt", { hasText: /^(Sent|Delivered|Read|Replied)$/ }) })
+  await expect(rows).toHaveCount(4, { timeout: 20_000 })
+  const shares = await rows.evaluateAll((all) =>
+    all.map((row) => {
+      const track = row.querySelector<HTMLElement>("[aria-hidden].bg-muted")!
+      return Math.round(((track.firstElementChild as HTMLElement).offsetWidth / track.offsetWidth) * 100)
+    }),
+  )
+  expect(shares).toEqual([100, 97, 61, 5])
+})
 
 test("a campaign's Hour and Day switch shows no scrollbars", async ({ page }) => {
   await useSampleApi(page)

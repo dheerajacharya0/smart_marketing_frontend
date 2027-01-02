@@ -140,6 +140,7 @@ export function MobileTabBar() {
     <>
       <nav
         aria-label="Main"
+        data-phone-bar
         className={cn(
           // In flow at the bottom of the dashboard column (see dashboard layout),
           // raised so the create button's lift paints over the page above it.

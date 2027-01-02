@@ -296,7 +296,7 @@ export function ChatSidebar() {
           starred.isError ? (
             <LoadFailed className="px-4 py-10" message="Couldn't load your starred messages." onRetry={() => void starred.refetch()} />
           ) : !starred.data ? (
-            <p className="px-4 py-3 text-sm text-muted-foreground">Loading…</p>
+            <ListSkeleton label="Loading starred messages" />
           ) : starred.data.length === 0 ? (
             <EmptyState
               plain

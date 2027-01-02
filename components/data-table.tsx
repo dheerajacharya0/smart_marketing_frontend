@@ -80,7 +80,7 @@ function LoadMoreSentinel({ onVisible, loading }: { onVisible: () => void; loadi
     <div ref={setNode} className="flex h-12 items-center justify-center text-xs text-muted-foreground">
       {loading && (
         <span className="inline-flex items-center gap-2">
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          <Loader2 className="h-4 w-4 animate-spin" />
           Loading more…
         </span>
       )}

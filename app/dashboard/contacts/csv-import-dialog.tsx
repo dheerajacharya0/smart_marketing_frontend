@@ -275,7 +275,7 @@ export function CsvImportDialog({
               }}
             >
               {isReading ? (
-                <Loader2 className="mb-2 h-8 w-8 animate-spin text-muted-foreground" />
+                <Loader2 className="mb-3.5 mt-1.5 h-5 w-5 animate-spin text-primary" />
               ) : (
                 <FileUp className="mb-2 h-8 w-8 text-muted-foreground" />
               )}
