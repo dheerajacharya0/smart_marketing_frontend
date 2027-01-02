@@ -113,5 +113,6 @@ describe("describeCondition — clicked", () => {
     expect(
       describeCondition({ type: "campaign", event: "clicked", operator: "not_within", days: 7 })
     ).toBe("didn't click a link in any campaign within 7 days")
+    expect(describeCondition({ type: "activity", operator: "active_within", days: 1 })).toBe("active in last 1 day")
   })
 })

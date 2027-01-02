@@ -35,6 +35,16 @@ export const axisProps = {
   tick: { fill: "hsl(var(--muted-foreground))", fontSize: 11 },
 } as const
 
+/**
+ * Short labels for a scale that ends at `top`: "1.5K", and enough decimals
+ * below ten that no two lines read the same (a day's spend can be a few paise).
+ */
+export function scaleLabel(top: number) {
+  const decimals = top > 0 && top < 10 ? Math.min(8, 2 - Math.floor(Math.log10(top))) : 1
+  const format = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: decimals })
+  return (v: number) => format.format(v)
+}
+
 /** Grid: horizontal hairlines only, barely there. */
 export const gridProps = {
   vertical: false,

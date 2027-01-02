@@ -8,7 +8,7 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart"
-import { BarGradient, BarNote, ChartSummary, SERIES, axisProps, barCursor, gridProps } from "@/components/charts/chart-fx"
+import { BarGradient, BarNote, ChartSummary, SERIES, axisProps, barCursor, gridProps, scaleLabel } from "@/components/charts/chart-fx"
 import type { CampaignTimelinePoint } from "@/services/api"
 import { bucketLabelFormatter, bucketTickFormatter, fillBuckets, joinBuckets } from "@/lib/analytics-utils"
 
@@ -78,7 +78,8 @@ export function CampaignTimelineChart({
           </defs>
           <CartesianGrid {...gridProps} />
           <XAxis dataKey="bucket" tickFormatter={bucketTickFormatter(interval, points.length > 24)} minTickGap={24} {...axisProps} />
-          <YAxis width={32} allowDecimals={false} {...axisProps} />
+          {/* Counts: short, or six digits would be cut off. */}
+          <YAxis width={36} allowDecimals={false} tickFormatter={scaleLabel(Infinity)} {...axisProps} />
           <ChartTooltip
             cursor={barCursor}
             content={

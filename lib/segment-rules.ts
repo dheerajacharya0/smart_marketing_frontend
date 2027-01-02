@@ -253,6 +253,8 @@ export function fromApiCondition(c: SegmentCondition): ConditionDraft {
   return draft
 }
 
+const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`
+
 const EVENT_VERBS: Record<string, string> = {
   received: "received",
   read: "read",
@@ -299,19 +301,19 @@ export function describeCondition(
       return c.operator === "has" ? `label has ${c.value}` : `doesn't have label ${c.value}`
     case "activity":
       return c.operator === "active_within"
-        ? `active in last ${c.days} days`
-        : `inactive for ${c.days} days`
+        ? `active in last ${days(c.days)}`
+        : `inactive for ${days(c.days)}`
     case "campaign": {
       const target = c.campaignId ? campaignName?.(c.campaignId) || "a campaign" : "any campaign"
       const negation = c.operator === "not_within" ? "didn't " : ""
       const verb = negation ? EVENT_VERBS_NEGATED[c.event] : EVENT_VERBS[c.event]
-      return `${negation}${verb} ${target} within ${c.days} days`
+      return `${negation}${verb} ${target} within ${days(c.days)}`
     }
     case "ad": {
       const target = c.adKey ? `the ad “${adName?.(c.adKey) || "selected ad"}”` : "an ad"
       return c.operator === "within"
-        ? `messaged from ${target} within ${c.days} days`
-        : `didn't message from ${target} within ${c.days} days`
+        ? `messaged from ${target} within ${days(c.days)}`
+        : `didn't message from ${target} within ${days(c.days)}`
     }
   }
 }

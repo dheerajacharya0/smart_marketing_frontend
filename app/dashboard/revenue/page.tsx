@@ -81,7 +81,7 @@ export default function RevenuePage() {
     onSuccess: (next) => {
       queryClient.setQueryData(queryKeys.ledgerSettings(accountId as string), next)
       void queryClient.invalidateQueries({ queryKey: queryKeys.ledger(accountId as string) })
-      toast.success(`Sales from now on are credited within ${next.attributionWindowDays} days`)
+      toast.success(`Sales from now on are credited within ${next.attributionWindowDays} ${next.attributionWindowDays === 1 ? "day" : "days"}`)
     },
     onError: (err) => toast.error(getErrorMessage(err) || "Couldn't change the window"),
   })

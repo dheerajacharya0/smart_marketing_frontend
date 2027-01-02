@@ -110,3 +110,36 @@ describe("MetaSpendCard INR billing notice", () => {
     expect(notice()).toBeNull()
   })
 })
+
+describe("MetaSpendCard bars", () => {
+  it("draws each category as the percent written beside it", () => {
+    const { container } = renderCard([
+      waba({
+        total: { cost: 4.77, volume: 22 },
+        byCategory: [
+          { category: "marketing", cost: 2.58, volume: 1 },
+          { category: "utility", cost: 2.19, volume: 21 },
+        ],
+      }),
+    ])
+    const rows = [...container.querySelectorAll('[aria-label="By message category"] li')]
+    expect(rows.map((row) => Math.round(parseFloat(row.querySelector<HTMLElement>("[style]")!.style.width)))).toEqual([54, 46])
+    expect(rows[0].textContent).toContain("1 msg · 54%")
+    expect(rows[1].textContent).toContain("21 msgs · 46%")
+  })
+
+  it("doesn't call a small charge 0%", () => {
+    renderCard([
+      waba({
+        total: { cost: 1000, volume: 9001 },
+        byCategory: [
+          { category: "marketing", cost: 999.9, volume: 9000 },
+          { category: "utility", cost: 0.1, volume: 1 },
+          { category: "service", cost: 0, volume: 3 },
+        ],
+      }),
+    ])
+    expect(screen.getByText(/1 msg · <1%/)).toBeTruthy()
+    expect(screen.getByText(/3 msgs · 0%/)).toBeTruthy()
+  })
+})
