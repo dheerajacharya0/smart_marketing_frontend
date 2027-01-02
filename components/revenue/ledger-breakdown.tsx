@@ -2,8 +2,8 @@
 
 import type { ReactNode } from "react"
 import Link from "next/link"
-import { Bundle } from "@/components/bundle"
 import { OpenList, OpenListSkeleton } from "@/components/open-list"
+import { ShareBar } from "@/components/share-bar"
 import { formatDate } from "@/lib/format-date"
 import { formatReturn, senderHref, senderKind, sourceLabel } from "@/lib/ledger"
 import { formatMoney } from "@/lib/money"
@@ -22,7 +22,7 @@ interface Line {
   returned: string
 }
 
-/** What went out and what came back, one line each. The line of threads is as thick as the money that came back. */
+/** What went out and what came back, one line each. The bar is as long as the money that came back. */
 function Lines({ lines, isLoading, empty, currency }: { lines: Line[] | undefined; isLoading: boolean; empty: string; currency: string }) {
   if (isLoading) return <OpenListSkeleton rows={3} className="h-4" />
   if (!lines?.length) return <p className="py-12 text-center text-sm text-foreground-secondary">{empty}</p>
@@ -39,7 +39,7 @@ function Lines({ lines, isLoading, empty, currency }: { lines: Line[] | undefine
               {l.spent}
             </p>
           </div>
-          <Bundle value={l.earnedUnits} max={most} className="hidden md:block" />
+          <ShareBar value={l.earnedUnits} max={most} className="hidden md:block" />
           <p className="text-right md:col-start-3">
             <span className="block font-display text-xl font-semibold tabular-nums">{formatMoney(l.earnedUnits, currency)}</span>
             <span className="text-sm text-foreground-secondary">{l.earned}</span>

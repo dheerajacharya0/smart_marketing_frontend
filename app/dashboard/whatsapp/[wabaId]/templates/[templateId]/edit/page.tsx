@@ -12,7 +12,7 @@ import { useTemplates } from "../../templates-context"
 export default function EditTemplatePage() {
   const { templates, failed, refetch, open, href } = useTemplates()
   if (open) return <Editing key={templateKey(open)} template={open} />
-  if (!templates && !failed) return <DetailSkeleton label="Loading template…" />
+  if (!templates && !failed) return <DetailSkeleton label="Loading template…" plain />
   return (
     <DetailMissing
       back={href()}

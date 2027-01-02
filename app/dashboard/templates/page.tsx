@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { FileText, Store } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { ListIcon, ListPane, ListRow, ListSkeleton } from "@/components/list-pane"
+import { ListIcon, ListPane, ListRow, ListSkeleton, ListTopSkeleton } from "@/components/list-pane"
 import { LoadFailed } from "@/components/load-failed"
 import { TwoPane } from "@/components/two-pane"
 import { EmptyState } from "@/components/empty-state"
@@ -208,7 +208,7 @@ function TemplatesEntry() {
 
 function Opening() {
   return (
-    <TwoPane open={false} list={<ListPane top={null}><ListSkeleton label="Opening your templates" /></ListPane>}>
+    <TwoPane open={false} list={<ListPane top={<ListTopSkeleton />}><ListSkeleton label="Opening your templates" /></ListPane>}>
       <Resting />
     </TwoPane>
   )

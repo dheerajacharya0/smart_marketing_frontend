@@ -1,5 +1,5 @@
 import { DetailSkeleton } from "@/components/detail-pane"
 
 export default function Loading() {
-  return <DetailSkeleton label="Loading segment…" />
+  return <DetailSkeleton label="Loading the segment" plain />
 }

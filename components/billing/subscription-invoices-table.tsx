@@ -126,7 +126,7 @@ export function SubscriptionInvoicesTable({
           disabled={loadingId === invoice.id}
           onClick={() => openInvoice(invoice)}
         >
-          {loadingId === invoice.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "View"}
+          {loadingId === invoice.id ? <Loader2 className="h-4 w-4 animate-spin" /> : "View"}
         </Button>
       ),
     },

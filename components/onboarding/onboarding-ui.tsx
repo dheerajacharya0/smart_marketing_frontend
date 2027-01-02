@@ -243,10 +243,24 @@ export function ActionPanel({
   )
 }
 
+/** A `StepHeader` on its way. */
+export function StepHeaderSkeleton() {
+  return (
+    <div className="flex items-start gap-4">
+      <Skeleton className="h-12 w-12 shrink-0 rounded-xl" />
+      <div className="min-w-0 flex-1 space-y-2">
+        <Skeleton className="h-3 w-24" />
+        <Skeleton className="h-6 w-56 max-w-full" />
+        <Skeleton className="h-4 w-full max-w-md" />
+      </div>
+    </div>
+  )
+}
+
 /** Placeholder rows while a list loads, with what's happening said out loud. */
 export function OptionListSkeleton({ label, rows = 2 }: { label: string; rows?: number }) {
   return (
-    <div className="space-y-3" aria-busy>
+    <div className="space-y-3" role="status" aria-busy="true">
       <p className="flex items-center gap-2 text-sm text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" />
         {label}

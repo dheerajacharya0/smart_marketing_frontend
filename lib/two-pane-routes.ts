@@ -6,7 +6,7 @@ const SETTINGS =
   /^\/dashboard\/((settings|integrations|notifications|api-usage|profile|docs|glossary|support|users)(\/.*)?|whatsapp(\/(?!new\/?$)[^/]+)?\/?)$/
 
 /** One page of figures, sections from edge to edge: no list beside it. */
-const SHEET = /^\/dashboard(\/(more|results|ads|revenue|ai))?\/?$/
+const SHEET = /^\/dashboard\/(more|results|ads|revenue|ai)\/?$/
 
 export function isSettings(pathname: string | null | undefined): boolean {
   return SETTINGS.test(pathname ?? "")
@@ -17,7 +17,7 @@ export function isSheet(pathname: string | null | undefined): boolean {
 }
 
 export function isTwoPane(pathname: string | null | undefined): boolean {
-  return SECTION.test(pathname ?? "") || isSettings(pathname)
+  return /^\/dashboard\/?$/.test(pathname ?? "") || SECTION.test(pathname ?? "") || isSettings(pathname)
 }
 
 /** The chatbot and follow-up builders: they need the list's room too, so it steps aside on a computer as well. */

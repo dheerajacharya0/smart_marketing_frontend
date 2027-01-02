@@ -1001,7 +1001,7 @@ export function NewCampaignDialog({
               <Users className="h-5 w-5 shrink-0 text-muted-foreground" />
               {audienceLoading ? (
                 <span className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Counting the audience...
+                  <Loader2 className="h-4 w-4 animate-spin" /> Counting the audience...
                 </span>
               ) : audienceCount == null ? (
                 <span className="text-sm text-muted-foreground">

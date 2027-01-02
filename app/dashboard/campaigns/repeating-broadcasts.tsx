@@ -225,7 +225,7 @@ export function SeriesRow({ series, accountId }: { series: CampaignSeries; accou
                   disabled={!!busy}
                   onClick={() => skip(run.id)}
                 >
-                  {busy === run.id && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}
+                  {busy === run.id && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
                   Skip
                 </Button>
               )}

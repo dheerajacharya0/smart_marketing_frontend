@@ -174,7 +174,7 @@ export function LocationDialog({
       <li key={key}>
         <button type="button" disabled={!!sending} onClick={run} className="focus-ring flex min-h-14 w-full items-center gap-4 rounded-md px-2 text-left hover:bg-accent disabled:opacity-60">
           <span className={strong ? "text-primary-emphasis" : "text-foreground-secondary"}>
-            {sending === key ? <Loader2 className="h-6 w-6 animate-spin" aria-label="Sending" /> : <Icon className="h-6 w-6" aria-hidden />}
+            {sending === key ? <Loader2 className="h-5 w-5 animate-spin" aria-label="Sending" /> : <Icon className="h-6 w-6" aria-hidden />}
           </span>
           <span className="min-w-0 flex-1 py-1.5">
             <span className="block truncate text-base">{title}</span>
@@ -234,7 +234,7 @@ export function LocationDialog({
             </MapView>
           ) : (
             <div className="flex h-[38%] min-h-44 shrink-0 items-center justify-center bg-muted px-8 text-center text-sm text-foreground-secondary">
-              {locating ? <Loader2 className="h-6 w-6 animate-spin" aria-label="Finding where you are" /> : "Search for a place to see it here."}
+              {locating ? <Loader2 className="h-5 w-5 animate-spin" aria-label="Finding where you are" /> : "Search for a place to see it here."}
             </div>
           ))}
 

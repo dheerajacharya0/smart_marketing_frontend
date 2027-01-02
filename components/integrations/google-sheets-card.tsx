@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { AlertTriangle, ExternalLink, FileSpreadsheet, Loader2, RefreshCw, Unplug } from "lucide-react"
 import { toast } from "react-hot-toast"
+import { LinesSkeleton } from "@/components/ui/skeleton"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DetailSection } from "@/components/detail-pane"
@@ -101,7 +102,7 @@ export function GoogleSheetsCard({ accountId }: { accountId: string | null }) {
     >
       <div className="space-y-4">
         {isLoading || !accountId ? (
-          <Loader2 className="h-5 w-5 animate-spin text-primary" />
+          <LinesSkeleton label="Loading Google Sheets" />
         ) : error && !data ? (
           <LoadFailed message={getErrorMessage(error, "Couldn't load Google Sheets.")} onRetry={() => void refetch()} />
         ) : !data?.configured && !c ? (

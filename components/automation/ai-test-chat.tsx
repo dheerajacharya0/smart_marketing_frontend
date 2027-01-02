@@ -271,7 +271,7 @@ export function AiTestChat({
           )}
           {asking && (
             <p className="flex items-center justify-end gap-2 text-xs text-muted-foreground">
-              <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
               The AI is answering…
             </p>
           )}

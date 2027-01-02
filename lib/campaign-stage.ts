@@ -13,7 +13,7 @@ export function featuredCampaign(campaigns: readonly Campaign[]): Campaign | nul
   )
 }
 
-export interface StreamStage {
+export interface CampaignStage {
   label: string
   value: number
   /** Whole percent of messages sent. */
@@ -21,10 +21,10 @@ export interface StreamStage {
 }
 
 /** Sent, delivered, read, replied. Replies are left out when the backend didn't send them. */
-export function streamStages(
+export function campaignStages(
   c: Pick<Campaign, "sentCount" | "deliveredCount" | "readCount" | "repliedCount">,
-): StreamStage[] {
-  const stage = (label: string, value: number): StreamStage => ({
+): CampaignStage[] {
+  const stage = (label: string, value: number): CampaignStage => ({
     label,
     value,
     // Clamped: a late webhook can briefly count more delivered than sent.
@@ -36,58 +36,6 @@ export function streamStages(
     stage("Read", c.readCount),
     ...(c.repliedCount == null ? [] : [stage("Replied", c.repliedCount)]),
   ]
-}
-
-export interface Thread {
-  /** The part everyone in this thread reached. */
-  path: string
-  /** Where it falls away, and the join it falls in. Absent when it runs to the end. */
-  fall?: { path: string; join: number }
-}
-
-/**
- * The same shares drawn as `count` threads, each an equal slice of the people
- * sent to. A thread runs level through every step it reached, then falls away
- * before the next. Outer threads fall first, so what is left stays centred.
- * Any share above zero keeps at least one thread.
- */
-export function streamThreads(shares: readonly number[], count: number, width: number, height: number): Thread[] {
-  if (shares.length === 0) return []
-  const n = (v: number) => Number(v.toFixed(1))
-  const col = width / shares.length
-  const mid = height / 2
-  const alive = shares.map((s) => (s > 0 ? Math.max(1, Math.round((s / 100) * count)) : 0))
-  // Room above and below for the falling threads.
-  const gap = (height * 0.72) / count
-  // A slow drift, so level threads still read as moving.
-  const drift = (stage: number) => mid + Math.sin(stage * 1.9) * height * 0.06
-  const x = (stage: number) => col * (stage + 0.5)
-
-  return Array.from({ length: count }, (_, rank) => {
-    const side = rank % 2 === 0 ? -1 : 1
-    const offset = side * (Math.floor(rank / 2) + 0.5) * gap
-    const y = (stage: number) => drift(stage) + offset
-    // Last step this thread reached; counts only ever narrow.
-    let last = 0
-    while (last + 1 < alive.length && rank < alive[last + 1]) last++
-
-    let path = `M0,${n(y(0))} L${n(x(0))},${n(y(0))}`
-    for (let i = 1; i <= last; i++) {
-      const cx = n(x(i) - col / 2)
-      path += ` C${cx},${n(y(i - 1))} ${cx},${n(y(i))} ${n(x(i))},${n(y(i))}`
-    }
-    if (last === alive.length - 1) return { path: `${path} L${width},${n(y(last))}` }
-
-    const end = Math.min(height - 1, Math.max(1, y(last) + side * height * 0.22))
-    const cx = n(x(last) + col * 0.45)
-    return {
-      path,
-      fall: {
-        path: `M${n(x(last))},${n(y(last))} C${cx},${n(y(last))} ${cx},${n(end)} ${n(x(last) + col * 0.9)},${n(end)}`,
-        join: last,
-      },
-    }
-  })
 }
 
 const people = (n: number) => `${n.toLocaleString()} ${n === 1 ? "person" : "people"}`
@@ -128,17 +76,4 @@ export function sortCampaigns(campaigns: readonly Campaign[], sort: CampaignSort
     name: (a, b) => a.name.localeCompare(b.name),
   }
   return [...campaigns].sort(by[sort])
-}
-
-/**
- * How one strand catches the light in a bundle of `count`, lit from the top:
- * bright on top, darker underneath, and never two neighbours quite alike.
- */
-export function strand(i: number, count: number): { strokeWidth: number; opacity: number } {
-  const depth = count > 1 ? i / (count - 1) : 0
-  const grain = ((i * 7) % 5) / 5
-  return {
-    strokeWidth: Math.round((1.1 + grain * 0.9) * 100) / 100,
-    opacity: Math.round((1 - depth * 0.34 - grain * 0.22) * 100) / 100,
-  }
 }

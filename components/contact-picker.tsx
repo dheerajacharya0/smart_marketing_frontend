@@ -1,7 +1,8 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { Loader2, Search, X } from "lucide-react"
+import { Search, X } from "lucide-react"
+import { LinesSkeleton } from "@/components/ui/skeleton"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -128,9 +129,7 @@ export function ContactPicker({
 
       <div className="max-h-64 space-y-1 overflow-y-auto rounded-md border p-2">
         {loading ? (
-          <div className="flex items-center justify-center py-6 text-sm text-muted-foreground">
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading…
-          </div>
+          <LinesSkeleton label="Loading contacts" className="p-2" />
         ) : contactsQuery.isError && !contactsQuery.data ? (
           <LoadFailed message="Couldn't load contacts." onRetry={() => void contactsQuery.refetch()} />
         ) : contacts.length === 0 ? (

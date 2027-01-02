@@ -51,7 +51,7 @@ function Viewed({ message, accountId }: { message: ConversationMessage; accountI
   const { src, state, load } = useMediaSource(media, accountId, false)
   useEffect(load, [load])
   if (state === "error") return <LoadFailed message="This file isn't available any more." onRetry={load} />
-  if (!src) return <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-label="Loading" />
+  if (!src) return <Loader2 className="h-5 w-5 animate-spin text-primary" aria-label="Loading" />
   return media.type === "video" ? (
     <video src={src} controls autoPlay playsInline className="max-h-full max-w-full" />
   ) : (
@@ -137,7 +137,7 @@ export function SharedMedia({
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
         {isPending ? (
-          <Loader2 className="mx-auto mt-10 h-6 w-6 animate-spin text-muted-foreground" aria-label="Loading" />
+          <Loader2 className="mx-auto mt-10 h-5 w-5 animate-spin text-primary" aria-label="Loading" />
         ) : isError && !data ? (
           <LoadFailed message="Couldn't load these." onRetry={() => void refetch()} />
         ) : !items.length ? (
@@ -181,7 +181,7 @@ export function SharedMedia({
               Couldn&apos;t load more. Try again
             </Button>
           ) : isFetchingNextPage ? (
-            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label="Loading more" />
+            <Loader2 className="h-5 w-5 animate-spin text-primary" aria-label="Loading more" />
           ) : null}
         </div>
       </div>

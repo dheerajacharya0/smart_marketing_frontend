@@ -30,6 +30,8 @@ export interface WaitingChat {
   name: string
   /** The customer's last message; null when the last one was ours (an AI handoff). */
   message: string | null
+  /** Messages the signed-in person hasn't opened. */
+  unread: number
   /** What the AI says the customer wants, when it handed the chat over. */
   wants: string | null
   handedOver: boolean
@@ -44,7 +46,8 @@ function time(value: string | null | undefined): number {
 }
 
 /**
- * Chats where the team has the next move, most pressing first.
+ * Chats where the team has the next move: those running out of time, then the
+ * newest message first as in WhatsApp, then those only a template can reach.
  *
  * Usually the customer wrote last. The exception is an AI handoff: the AI tells
  * the customer someone will reply, so the last message is ours although nobody
@@ -82,6 +85,7 @@ export function waitingChats(conversations: readonly Conversation[], now: number
         lastAt,
         name: contactLabel(c.contactName, c.contactWaId),
         message: customerWroteLast ? readablePreview(c.lastMessagePreview) || null : null,
+        unread: customerWroteLast ? c.unreadCount : 0,
         wants: recentHandoff || onlyHandoffSince ? c.aiHandoffSummary?.trim() || null : null,
         handedOver: recentHandoff || onlyHandoffSince,
         timeLeft: customerWroteLast && !templateOnly ? endsAt - now : null,
@@ -90,12 +94,10 @@ export function waitingChats(conversations: readonly Conversation[], now: number
     })
   }
 
+  // 0: time is running out, 1: still open, 2: the 24 hours are over.
+  const group = ({ chat, endsAt }: (typeof rows)[number]) => (chat.templateOnly ? 2 : endsAt - now < URGENT_MS ? 0 : 1)
   return rows
-    .sort((a, b) => {
-      if (a.chat.templateOnly !== b.chat.templateOnly) return a.chat.templateOnly ? 1 : -1
-      // Still open: least time first. Already closed: most recent first.
-      return a.chat.templateOnly ? b.endsAt - a.endsAt : a.endsAt - b.endsAt
-    })
+    .sort((a, b) => group(a) - group(b) || (group(a) === 0 ? a.endsAt - b.endsAt : b.chat.lastAt - a.chat.lastAt))
     .map((row) => row.chat)
 }
 
@@ -107,7 +109,7 @@ export function formatTimeLeft(ms: number): string {
 
 export interface BriefingHeadline {
   title: string
-  detail: string
+  detail?: string
 }
 
 export function briefingHeadline(waiting: readonly WaitingChat[], totalChats: number): BriefingHeadline {
@@ -115,27 +117,24 @@ export function briefingHeadline(waiting: readonly WaitingChat[], totalChats: nu
   const late = waiting.length - open.length
 
   if (open.length > 0) {
-    const next = open.find((c) => c.timeLeft != null)
-    const title =
-      open.length === 1 ? `${open[0].name} is waiting for you.` : `${open.length} customers are waiting for you.`
-    const detail = next?.timeLeft
-        ? `${open.length === 1 ? "You have" : `${next.name} has the least time:`} ${formatTimeLeft(next.timeLeft)} left before WhatsApp only allows a template.`
-        : `The AI passed ${open.length === 1 ? "this chat" : "these chats"} to your team. Reply within 24 hours of the customer's last message.`
-    return { title, detail: late > 0 ? `${detail} ${late} more ${late === 1 ? "is" : "are"} past 24 hours.` : detail }
+    return {
+      title: open.length === 1 ? `${open[0].name} is waiting` : `${open.length} customers waiting`,
+      detail: late > 0 ? `${late} more ${late === 1 ? "is" : "are"} past 24 hours.` : undefined,
+    }
   }
   if (late > 0) {
     return {
-      title: late === 1 ? `${waiting[0].name} never got a reply.` : `${late} customers never got a reply.`,
+      title: late === 1 ? `${waiting[0].name} never got a reply` : `${late} customers never got a reply`,
       detail: "Their 24 hours are over, so WhatsApp only allows an approved template now.",
     }
   }
   if (totalChats === 0) {
     return {
-      title: "No customer chats yet.",
+      title: "No customer chats yet",
       detail: "When someone messages your number, they show up here first.",
     }
   }
-  return { title: "Every customer has a reply.", detail: "New messages show up here as they arrive." }
+  return { title: "Every customer has a reply", detail: "New messages show up here as they arrive." }
 }
 
 /** When the last waiting chat has been replied to or skipped. */
@@ -144,89 +143,32 @@ export function clearedHeadline(replied: number, skipped: number): BriefingHeadl
     replied > 0 ? `You replied to ${count(replied, "customer")}` : null,
     skipped > 0 ? `${replied > 0 ? "" : "You "}skipped ${skipped.toLocaleString()}` : null,
   ].filter(Boolean)
-  return { title: "You're done for now.", detail: `${parts.join(" and ")}. New messages show up here as they arrive.` }
-}
-
-export interface BriefingNote {
-  id: "sending" | "finished" | "scheduled" | "ai" | "ai-off"
-  text: string
-  href: string
+  return { title: "You're done for now", detail: `${parts.join(" and ")}. New messages show up here as they arrive.` }
 }
 
 function count(n: number, one: string, many = `${one}s`): string {
   return `${n.toLocaleString()} ${n === 1 ? one : many}`
 }
 
-export function briefingNotes({
-  campaigns,
-  ai,
-  now,
-}: {
-  campaigns: readonly Campaign[]
-  /** Null when this person may not see it, or it couldn't be read. */
-  ai: Pick<AiAutoReplySettings, "enabled" | "planAllows" | "usage"> | null
-  now: number
-}): BriefingNote[] {
-  const notes: BriefingNote[] = []
-
-  // Not one held back by Meta or a daily limit: that is not "sending".
-  const sending = campaigns.find((c) => c.status === "running" && !c.deferredReason)
-  if (sending) {
-    notes.push({
-      id: "sending",
-      text: `"${sending.name}" is sending: ${sending.sentCount.toLocaleString()} of ${sending.totalRecipients.toLocaleString()} so far.`,
-      href: `/dashboard/campaigns/${sending.id}`,
-    })
+/** The campaigns worth a row on Home: the one going out, the last one that went out, and the next one. */
+export function homeCampaigns(campaigns: readonly Campaign[], now: number): { running?: Campaign; latest?: Campaign; next?: Campaign } {
+  const went = (c: Campaign) => time(c.startedAt ?? c.completedAt ?? c.createdAt)
+  return {
+    running: campaigns.filter((c) => c.status === "running").sort((a, b) => went(b) - went(a))[0],
+    latest: campaigns.filter((c) => c.status !== "running" && c.sentCount > 0).sort((a, b) => went(b) - went(a))[0],
+    next: campaigns
+      .filter((c) => c.status === "scheduled" && c.sentCount === 0 && time(c.scheduledAt) > now)
+      .sort((a, b) => time(a.scheduledAt) - time(b.scheduledAt))[0],
   }
+}
 
-  const finished = campaigns
-    .filter((c) => c.status === "completed" && c.sentCount > 0 && now - time(c.completedAt) <= LOOK_BACK_MS)
-    .sort((a, b) => time(b.completedAt) - time(a.completedAt))[0]
-  if (finished) {
-    const parts = [`"${finished.name}" reached ${count(finished.deliveredCount, "person", "people")}.`]
-    if (finished.deliveredCount > 0) {
-      const replied = finished.repliedCount ?? 0
-      // Counts, not a rate: the campaigns page gives rates as a share of sent.
-      parts.push(`${finished.readCount.toLocaleString()} read it${replied > 0 ? ` and ${replied.toLocaleString()} replied` : ""}.`)
-    }
-    notes.push({ id: "finished", text: parts.join(" "), href: `/dashboard/campaigns/${finished.id}` })
-  }
-
-  const scheduled = campaigns
-    .filter((c) => c.status === "scheduled" && time(c.scheduledAt) > now)
-    .sort((a, b) => time(a.scheduledAt) - time(b.scheduledAt))[0]
-  if (scheduled) {
-    const when = new Date(time(scheduled.scheduledAt)).toLocaleString(undefined, {
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-      hour: "numeric",
-      minute: "2-digit",
-    })
-    notes.push({
-      id: "scheduled",
-      text: `"${scheduled.name}" goes out ${when}.`,
-      href: `/dashboard/campaigns/${scheduled.id}`,
-    })
-  }
-
-  if (ai?.enabled && ai.usage) {
-    const { replies, handoffs } = ai.usage
-    notes.push({
-      id: "ai",
-      text:
-        replies + handoffs === 0
-          ? "AI replies are on. No customer has needed one yet this month."
-          : `The AI sent ${count(replies, "answer")} this month and passed ${count(handoffs, "chat")} to your team.`,
-      href: "/dashboard/ai",
-    })
-  } else if (ai && !ai.enabled && ai.planAllows) {
-    notes.push({
-      id: "ai-off",
-      text: "AI replies are off. Turn them on to answer customers when your team is away.",
-      href: "/dashboard/ai",
-    })
-  }
-
-  return notes
+/** The AI assistant's line, or null when there is nothing to offer this person. */
+export function aiLine(ai: Pick<AiAutoReplySettings, "enabled" | "planAllows" | "usage"> | null): string | null {
+  if (!ai) return null
+  if (!ai.enabled) return ai.planAllows ? "Off. Turn it on to answer when your team is away" : null
+  if (!ai.usage) return "On"
+  const { replies, handoffs } = ai.usage
+  return replies + handoffs === 0
+    ? "On. No customer has needed it yet this month"
+    : `${count(replies, "answer")} this month, passed ${handoffs.toLocaleString()} to you`
 }

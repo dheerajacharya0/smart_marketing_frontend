@@ -99,7 +99,7 @@ export function AudioPlayer({
         }}
         className="focus-ring flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-foreground-secondary"
       >
-        {loading ? <Loader2 className="h-6 w-6 animate-spin" /> : running ? <Pause className="h-7 w-7 fill-current" /> : <Play className="h-7 w-7 fill-current" />}
+        {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : running ? <Pause className="h-7 w-7 fill-current" /> : <Play className="h-7 w-7 fill-current" />}
       </button>
       <span className="relative min-w-0 flex-1">
         {peaks && <Wave peaks={peaks} done={length ? at / length : 0} />}

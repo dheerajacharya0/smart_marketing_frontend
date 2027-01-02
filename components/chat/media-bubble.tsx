@@ -113,7 +113,7 @@ function MediaErrorPlaceholder({
 function LoadingPlaceholder({ className }: { className: string }) {
   return (
     <div className={`flex items-center justify-center rounded-md bg-muted ${className}`}>
-      <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+      <Loader2 className="h-5 w-5 animate-spin text-primary" />
     </div>
   )
 }
@@ -199,7 +199,7 @@ function VideoBubble({ media, accountId, expiredDays }: BubbleProps) {
           title="Load video"
         >
           {state === "loading" ? (
-            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            <Loader2 className="h-5 w-5 animate-spin text-primary" />
           ) : (
             <span className="flex h-12 w-12 items-center justify-center rounded-full bg-background/80">
               <Play className="h-6 w-6" />

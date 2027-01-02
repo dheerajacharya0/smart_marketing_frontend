@@ -168,7 +168,7 @@ export function ContactCardDialog({
             </div>
             <div className="flex shrink-0 justify-end p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
               <Button type="submit" size="icon" aria-label="Send contact" disabled={!ready || sending} className="h-14 w-14 rounded-full !bg-primary !bg-none">
-                {sending ? <Loader2 className="h-6 w-6 animate-spin" /> : <SendHorizontal className="h-6 w-6" />}
+                {sending ? <Loader2 className="h-5 w-5 animate-spin" /> : <SendHorizontal className="h-6 w-6" />}
               </Button>
             </div>
           </form>

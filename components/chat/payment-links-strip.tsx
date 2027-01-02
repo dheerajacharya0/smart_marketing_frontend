@@ -110,7 +110,7 @@ function LinkRow({
               disabled={busy !== null}
               onClick={() => run("refresh")}
             >
-              {busy === "refresh" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+              {busy === "refresh" ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
             </Button>
           )}
           {open && (
@@ -135,7 +135,7 @@ function LinkRow({
               disabled={busy !== null}
               onClick={() => run("cancel")}
             >
-              {busy === "cancel" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <X className="h-3.5 w-3.5" />}
+              {busy === "cancel" ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-3.5 w-3.5" />}
             </Button>
           )}
         </span>

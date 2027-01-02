@@ -40,6 +40,7 @@ export function TopBar({
 
   return (
     <header
+      data-phone-bar
       className={cn(
         "on-stage relative z-30",
         className,

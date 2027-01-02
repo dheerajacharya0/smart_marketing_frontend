@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react"
 import { AlertTriangle, Loader2, Phone, RefreshCw, Search, UserX } from "lucide-react"
+import { LinesSkeleton } from "@/components/ui/skeleton"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -215,9 +216,7 @@ export default function AdminAccountsPage() {
           <AlertDescription>{getErrorMessage(error, "Couldn't load accounts")}</AlertDescription>
         </Alert>
       ) : isLoading || !data ? (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading accounts…
-        </p>
+        <LinesSkeleton label="Loading accounts" rows={6} />
       ) : (
         <>
           <Summary data={data} />

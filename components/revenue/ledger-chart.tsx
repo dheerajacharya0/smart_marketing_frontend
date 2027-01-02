@@ -8,23 +8,23 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart"
-import { BarGradient, ChartSummary, axisProps, barCursor, gridProps } from "@/components/charts/chart-fx"
+import { joinBuckets } from "@/lib/analytics-utils"
+import { BarGradient, BarNote, ChartSummary, SERIES, axisProps, barCursor, gridProps } from "@/components/charts/chart-fx"
 import { formatMoney } from "@/lib/money"
 import type { LedgerTimeseries } from "@/services/api"
 
-/**
- * Spend in slot 2 (the cool companion), attributed revenue in slot 1 — the
- * figure the page exists for takes the palette's lead colour.
- */
 const chartConfig = {
-  attributed: { label: "Revenue from WhatsApp", color: "hsl(var(--chart-1))" },
-  spend: { label: "Spent on WhatsApp", color: "hsl(var(--chart-2))" },
+  attributed: { label: "Revenue from WhatsApp", color: SERIES.main },
+  spend: { label: "Spent on WhatsApp", color: SERIES.other },
 } satisfies ChartConfig
 
 const dayTick = (day: string) => {
   const d = new Date(`${day}T00:00:00`)
   return d.toLocaleDateString(undefined, { day: "numeric", month: "short" })
 }
+
+/** Two bars a day: more than this and they are too thin to see on a phone. */
+const MOST_BARS = 31
 
 /**
  * Daily spend next to the revenue it earned, as paired bars. Side by side, not
@@ -57,6 +57,7 @@ export function LedgerChart({
       ),
     [points]
   )
+  const bars = useMemo(() => joinBuckets(points, "day", MOST_BARS, "day", ["attributed", "spend"]), [points])
   const money = (v: number) => formatMoney(v, currency)
 
   return (
@@ -78,7 +79,7 @@ export function LedgerChart({
         ]}
       />
       <ChartContainer config={chartConfig} className="aspect-auto h-60 w-full">
-        <BarChart data={points} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} barCategoryGap="18%">
+        <BarChart data={bars.points} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} barGap={0} barCategoryGap="10%">
           <defs>
             <BarGradient id={`bar-rev-${uid}`} color="var(--color-attributed)" />
             <BarGradient id={`bar-spend-${uid}`} color="var(--color-spend)" />
@@ -86,7 +87,7 @@ export function LedgerChart({
           <CartesianGrid {...gridProps} />
           <XAxis dataKey="day" tickFormatter={dayTick} minTickGap={24} {...axisProps} />
           <YAxis
-            width={56}
+            width={44}
             tickFormatter={(v: number) =>
               new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(v)
             }
@@ -97,18 +98,20 @@ export function LedgerChart({
             content={
               <ChartTooltipContent
                 labelFormatter={(_, payload) => {
-                  const day = payload?.[0]?.payload?.day as string | undefined
-                  return day
-                    ? new Date(`${day}T00:00:00`).toLocaleDateString(undefined, {
-                        weekday: "short",
-                        day: "numeric",
-                        month: "short",
-                      })
-                    : ""
+                  const bar = payload?.[0]?.payload as { day: string; until: string } | undefined
+                  if (!bar) return ""
+                  const say = (day: string) =>
+                    new Date(`${day}T00:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })
+                  return bar.until === bar.day ? say(bar.day) : `${say(bar.day)} to ${say(bar.until)}`
                 }}
                 formatter={(value, name) => (
                   <div className="flex w-full justify-between gap-4">
-                    <span className="text-muted-foreground">
+                    <span className="flex items-center gap-2 text-muted-foreground">
+                      <span
+                        aria-hidden
+                        className="h-2.5 w-2.5 rounded-[2px]"
+                        style={{ background: chartConfig[name as keyof typeof chartConfig]?.color }}
+                      />
                       {chartConfig[name as keyof typeof chartConfig]?.label ?? name}
                     </span>
                     <span className="font-mono tabular-nums">{money(Number(value))}</span>
@@ -117,10 +120,11 @@ export function LedgerChart({
               />
             }
           />
-          <Bar dataKey="attributed" fill={`url(#bar-rev-${uid})`} radius={[5, 5, 0, 0]} maxBarSize={18} />
-          <Bar dataKey="spend" fill={`url(#bar-spend-${uid})`} radius={[5, 5, 0, 0]} maxBarSize={18} />
+          <Bar dataKey="attributed" fill={`url(#bar-rev-${uid})`} radius={[3, 3, 0, 0]} maxBarSize={18} />
+          <Bar dataKey="spend" fill={`url(#bar-spend-${uid})`} radius={[3, 3, 0, 0]} maxBarSize={18} />
         </BarChart>
       </ChartContainer>
+      <BarNote each={bars.each} what="pair of bars" />
     </div>
   )
 }

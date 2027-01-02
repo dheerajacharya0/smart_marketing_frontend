@@ -21,7 +21,8 @@ export function ChatThreadSkeleton() {
   ]
 
   return (
-    <div className="flex h-full flex-col" aria-busy="true" aria-live="polite">
+    <div className="flex h-full flex-col" role="status" aria-busy="true">
+      <span className="sr-only">Loading conversation</span>
       {/* Contact header */}
       <div className="flex items-center gap-3 min-h-[3.75rem] border-b border-border-subtle bg-card px-4">
         <Skeleton className="h-10 w-10 rounded-full" />
@@ -43,8 +44,6 @@ export function ChatThreadSkeleton() {
       <div className="chat-thread-ground p-2">
         <Skeleton className="h-11 w-full rounded-full" />
       </div>
-
-      <span className="sr-only">Loading conversation…</span>
     </div>
   )
 }

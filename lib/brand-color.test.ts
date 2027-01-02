@@ -35,6 +35,15 @@ describe("brandTokens", () => {
     expect(hsl(dark["--primary"]).l).toBeGreaterThan(hsl(light["--primary"]).l)
   })
 
+  it("keeps the second chart colour far from any brand", () => {
+    for (const hex of ["#f59e0b", "#e11d48", "#22c55e", "#2563eb", "#7c3aed", "#ff0000", "#ec4899"]) {
+      for (const set of Object.values(brandTokens(hex))) {
+        const apart = Math.abs(hsl(set["--chart-1"]).h - hsl(set["--chart-5"]).h)
+        expect(Math.min(apart, 360 - apart)).toBeGreaterThanOrEqual(60)
+      }
+    }
+  })
+
   it("gives a near-grey pick enough colour to read as a brand", () => {
     const { light } = brandTokens("#777777")
     expect(hsl(light["--primary"]).s).toBeGreaterThanOrEqual(35)

@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { LinesSkeleton } from "@/components/ui/skeleton"
 import { getErrorMessage } from "@/lib/errors"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
@@ -269,9 +270,7 @@ function ConfirmationContent({ params }: { params: Promise<{ wabaId: string }> }
                   automation.
                 </p>
               ) : isLoadingAutomation ? (
-                <div className="flex items-center py-4">
-                  <Loader2 className="animate-spin h-4 w-4 mr-2" /> Loading automation settings...
-                </div>
+                <LinesSkeleton label="Loading automation settings" className="py-4" />
               ) : automationFailed && !automation ? (
                 // No blank form: saving one would wipe what is set on the number.
                 <LoadFailed

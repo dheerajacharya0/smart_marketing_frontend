@@ -346,7 +346,7 @@ export function AITemplateGeneratorDialog({
 
         {stage === "generating" && (
           <div className="space-y-4 py-6 text-center">
-            <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />
+            <Loader2 className="mx-auto h-5 w-5 animate-spin text-primary" />
             <p className="text-sm font-medium">
               {complianceStage ? "Checking WhatsApp policy compliance…" : "Drafting your templates…"}
             </p>

@@ -204,7 +204,7 @@ export function ApiKeysCard({
                         className="-mr-2 h-11 shrink-0 text-destructive hover:text-destructive sm:h-9"
                       >
                         {revokingId === key.id ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          <Loader2 className="h-4 w-4 animate-spin" />
                         ) : (
                           "Revoke"
                         )}

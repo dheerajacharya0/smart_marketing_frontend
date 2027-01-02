@@ -2,7 +2,7 @@
 
 import { DetailSection } from "@/components/detail-pane"
 import { LoadFailed } from "@/components/load-failed"
-import { StreamPicture } from "@/components/stream-picture"
+import { BarRows } from "@/components/share-bar"
 import { AnimatedNumber } from "@/components/ui/animated-number"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
@@ -13,12 +13,12 @@ import {
   REPLY_BENCHMARK,
   rateHint,
 } from "@/lib/benchmarks"
-import { streamStages } from "@/lib/campaign-stage"
+import { campaignStages } from "@/lib/campaign-stage"
 import type { AnalyticsOverview } from "@/services/api"
 
 /**
- * Every campaign message in the chosen dates as one bundle of threads,
- * with what is normal said beside each number.
+ * Every campaign message in the chosen dates, sent to replied, with what is
+ * normal said under each number.
  */
 export function ResultsFlow({
   overview,
@@ -33,7 +33,7 @@ export function ResultsFlow({
 }) {
   const r = overview?.recipients
   const rates = overview?.rates
-  const stages = r ? streamStages(r) : []
+  const stages = r ? campaignStages(r) : []
   const hints = rates
     ? [
       null,
@@ -54,26 +54,31 @@ export function ResultsFlow({
       {error ? (
         <LoadFailed message={error} onRetry={onRetry} />
       ) : loading || !r || !rates ? (
-        <Skeleton className="h-44 w-full rounded-md" aria-hidden />
+        <div className="max-w-3xl space-y-4" aria-hidden>
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="space-y-2">
+              <div className="flex justify-between">
+                <Skeleton className="h-5 w-24" />
+                <Skeleton className="h-5 w-14" />
+              </div>
+              <Skeleton className="h-2 w-full rounded-full" />
+              {i > 0 && <Skeleton className="h-4 w-48" />}
+            </div>
+          ))}
+        </div>
       ) : r.sentCount === 0 ? (
         <p className="text-sm">No campaign message went out in these dates. Try a longer range.</p>
       ) : (
-        <div className="stream">
-          <StreamPicture stages={stages} className="h-28 sm:h-40" />
-          <dl className="mt-3 grid grid-cols-4 sm:mt-4">
-            {stages.map((s, i) => (
-              <div key={s.label} className="flex flex-col px-1 text-center">
-                <dt className="text-foreground-secondary text-xs sm:text-sm">
-                  {s.label}
-                  {i > 0 && <span className="block tabular-nums sm:hidden">{s.share}%</span>}
-                  {hints[i] && <span className="mx-auto hidden max-w-[22ch] sm:block">{hints[i]}</span>}
-                </dt>
-                <dd className="order-first text-lg font-semibold tabular-nums sm:text-2xl">
-                  <AnimatedNumber value={s.value} className="font-sans" />
-                </dd>
-              </div>
-            ))}
-          </dl>
+        <div>
+          <BarRows
+            rows={stages.map((s, i) => ({
+              label: s.label,
+              value: <AnimatedNumber value={s.value} className="font-sans" />,
+              // Not the rounded percent: a few replies among thousands still show.
+              share: (s.value / r.sentCount) * 100,
+              note: hints[i],
+            }))}
+          />
           <p className="text-foreground-secondary mt-5 border-t border-border-subtle pt-4 text-sm tabular-nums">
             {r.failedCount.toLocaleString()} failed ({rateHint(FAILURE_BENCHMARK, rates.failureRate)}).
             {/* Only once a tracked link was tapped: a standing "0" would read as

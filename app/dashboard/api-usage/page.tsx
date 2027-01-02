@@ -30,7 +30,7 @@ import {
 } from "@/services/api"
 import { DateRangePicker, DEFAULT_RANGE, type AnalyticsRange } from "../date-range-picker"
 import { MessagingVolumeChart } from "../messaging-volume-chart"
-import { intervalForRange } from "../analytics-utils"
+import { intervalForRange } from "@/lib/analytics-utils"
 
 /**
  * Message usage. Previously this page rendered entirely fabricated numbers —
@@ -239,7 +239,8 @@ export default function ApiUsagePage() {
             </Button>
           </div>
         ) : loading || !m ? (
-          <div className="flex gap-10" aria-hidden>
+          <div className="flex gap-10" role="status" aria-busy="true">
+            <span className="sr-only">Loading your usage</span>
             {[0, 1, 2].map((i) => (
               <div key={i} className="space-y-2">
                 <Skeleton className="h-8 w-16" />

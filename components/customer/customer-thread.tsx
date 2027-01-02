@@ -6,7 +6,6 @@ import { useQuery } from "@tanstack/react-query"
 import { ChevronDown, IndianRupee, Mails, Megaphone, MessageSquare, StickyNote, UserPlus, type LucideIcon } from "lucide-react"
 
 import { LoadFailed } from "@/components/load-failed"
-import { Fibre } from "@/components/thread-list"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { mapChatEvents } from "@/hooks/use-chat-messages"
@@ -29,8 +28,8 @@ const LOOK: Record<Knot["kind"], { icon: LucideIcon; tone: string }> = {
 }
 
 /**
- * One customer as a single thread, from today back to the day they were
- * added, with a knot for everything that happened. Tap a knot to open it.
+ * Everything that happened with one customer, from today back to the day they
+ * were added. Tap a row to open it.
  */
 export function CustomerThread({
   accountId,
@@ -153,7 +152,7 @@ function KnotRow({ knot, last }: { knot: Knot; last: boolean }) {
 
   return (
     <li className="relative flex gap-3 pb-4">
-      {!last && <Fibre />}
+      {!last && <span aria-hidden className="absolute left-[17px] top-4 h-full w-0.5 bg-border" />}
       <span className={cn("relative z-10 mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full shadow-sm ring-4 ring-card", tone)}>
         <Icon aria-hidden className="h-4 w-4" />
       </span>

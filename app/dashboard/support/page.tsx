@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { LifeBuoy, Mail, Send, Ticket } from "lucide-react"
+import { LinesSkeleton } from "@/components/ui/skeleton"
 import { Button } from "@/components/ui/button"
 import { DetailSection } from "@/components/detail-pane"
 import { Input } from "@/components/ui/input"
@@ -182,7 +183,7 @@ export default function SupportPage() {
           description="Status updates as we work through them."
         >
           {isLoadingTickets ? (
-            <p className="text-sm text-muted-foreground">Loading…</p>
+            <LinesSkeleton label="Loading your tickets" />
           ) : ticketsFailed && !tickets ? (
             <LoadFailed message="Couldn't load your tickets. Any you filed are safe." onRetry={() => void refetchTickets()} />
           ) : !tickets || tickets.length === 0 ? (

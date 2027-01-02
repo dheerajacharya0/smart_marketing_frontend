@@ -177,7 +177,7 @@
     --chart-2: 199 55% 48%;
     --chart-3: 152 38% 45%;
     --chart-4: 258 40% 60%;
-    --chart-5: 36 58% 54%;
+    --chart-5: 36 58% 47%;
     --chart-6: 340 42% 58%;
 
     /* WhatsApp brand */
@@ -268,7 +268,7 @@
     --chart-2: 168 30% 46%;
     --chart-3: 104 24% 44%;
     --chart-4: 192 34% 44%;
-    --chart-5: 38 52% 52%;
+    --chart-5: 38 52% 47%;
     --chart-6: 18 38% 52%;
 
     /* WhatsApp brand */
@@ -359,7 +359,7 @@
     --chart-2: 292 34% 56%;
     --chart-3: 224 48% 58%;
     --chart-4: 180 34% 46%;
-    --chart-5: 332 40% 60%;
+    --chart-5: 36 56% 47%;
     --chart-6: 38 52% 54%;
 
     /* WhatsApp brand */
@@ -450,7 +450,7 @@
     --chart-2: 192 48% 48%;
     --chart-3: 208 44% 48%;
     --chart-4: 156 38% 42%;
-    --chart-5: 38 52% 52%;
+    --chart-5: 38 52% 47%;
     --chart-6: 268 32% 56%;
 
     /* WhatsApp brand */
@@ -632,7 +632,7 @@
     --chart-2: 206 44% 48%;
     --chart-3: 154 34% 42%;
     --chart-4: 232 32% 54%;
-    --chart-5: 36 50% 52%;
+    --chart-5: 36 50% 48%;
     --chart-6: 320 30% 54%;
 
     /* WhatsApp brand */
@@ -723,7 +723,7 @@
     --chart-2: 190 82% 44%;
     --chart-3: 316 64% 58%;
     --chart-4: 152 50% 42%;
-    --chart-5: 38 86% 54%;
+    --chart-5: 38 86% 41%;
     --chart-6: 222 70% 58%;
 
     /* WhatsApp brand */
@@ -814,7 +814,7 @@
     --chart-2: 196 80% 44%;
     --chart-3: 172 70% 40%;
     --chart-4: 84 56% 42%;
-    --chart-5: 38 86% 52%;
+    --chart-5: 38 86% 42%;
     --chart-6: 262 50% 60%;
 
     /* WhatsApp brand */
@@ -993,10 +993,10 @@
 
     /* Data visualisation */
     --chart-1: 220 92% 34%;
-    --chart-2: 146 92% 22%;
-    --chart-3: 30 96% 32%;
+    --chart-2: 196 92% 28%;
+    --chart-3: 146 92% 22%;
     --chart-4: 290 74% 38%;
-    --chart-5: 196 92% 28%;
+    --chart-5: 30 96% 32%;
     --chart-6: 356 84% 38%;
 
     /* WhatsApp brand */
@@ -1180,7 +1180,7 @@
     --chart-2: 168 36% 56%;
     --chart-3: 104 30% 54%;
     --chart-4: 192 40% 56%;
-    --chart-5: 38 56% 60%;
+    --chart-5: 30 64% 60%;
     --chart-6: 18 44% 58%;
 
     /* WhatsApp brand */
@@ -1271,7 +1271,7 @@
     --chart-2: 292 42% 68%;
     --chart-3: 224 52% 68%;
     --chart-4: 180 38% 56%;
-    --chart-5: 332 46% 68%;
+    --chart-5: 38 62% 68%;
     --chart-6: 38 56% 62%;
 
     /* WhatsApp brand */
@@ -1726,7 +1726,7 @@
     --chart-2: 190 86% 58%;
     --chart-3: 172 80% 48%;
     --chart-4: 84 64% 56%;
-    --chart-5: 38 90% 60%;
+    --chart-5: 24 92% 60%;
     --chart-6: 262 70% 72%;
 
     /* WhatsApp brand */
@@ -1905,10 +1905,10 @@
 
     /* Data visualisation */
     --chart-1: 205 96% 70%;
-    --chart-2: 146 76% 60%;
-    --chart-3: 44 96% 64%;
+    --chart-2: 180 84% 60%;
+    --chart-3: 146 76% 60%;
     --chart-4: 290 84% 74%;
-    --chart-5: 180 84% 60%;
+    --chart-5: 44 96% 64%;
     --chart-6: 356 92% 72%;
 
     /* WhatsApp brand */
@@ -2226,55 +2226,6 @@
 
 
 /* ==========================================================================
-   Stream — messages drawn as a bundle of threads, in the palette's own three
-   colours. Screens that can show wide colour (P3, most phones since 2020) get
-   more of the same hue; the rest get the plain version.
-   ========================================================================== */
-
-@layer components {
-  .stream {
-    --stream-1: hsl(var(--whatsapp));
-    --stream-2: hsl(var(--accent-vivid));
-    --stream-3: hsl(var(--primary));
-  }
-
-  /* Threads run in from the left once, on arrival. */
-  .stream-in {
-    animation: stream-in 1100ms var(--ease-out-soft) both;
-  }
-}
-
-@keyframes stream-in {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-  to {
-    clip-path: inset(0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .stream-in {
-    animation: none;
-  }
-}
-
-@supports (color: oklch(from red l c h)) {
-  .stream {
-    --stage-chroma: 1;
-    --stream-1: oklch(from hsl(var(--whatsapp)) 0.76 calc(c * 1.2 * var(--stage-chroma)) h);
-    --stream-2: oklch(from hsl(var(--accent-vivid)) 0.72 calc(c * 1.1 * var(--stage-chroma)) h);
-    --stream-3: oklch(from hsl(var(--primary)) 0.58 calc(c * 1.15 * var(--stage-chroma)) h);
-  }
-
-  @media (color-gamut: p3) {
-    .stream {
-      --stage-chroma: 1.3;
-    }
-  }
-}
-
-/* ==========================================================================
    Frame — the menu, the top bar and the section tabs are one deep surface;
    what you work on lies on a light sheet in front of it.
    ========================================================================== */
@@ -2365,22 +2316,6 @@
   background-image: linear-gradient(90deg, hsl(var(--primary)), hsl(var(--accent-vivid)));
 }
 
-/* BroadcastLoader (components/broadcast-loader.tsx): each wave fades in near
-   the megaphone and drifts outward, staggered, so the signal travels. */
-@keyframes broadcast-wave {
-  0% { opacity: 0; transform: translateX(-4px); }
-  35% { opacity: 1; }
-  100% { opacity: 0; transform: translateX(6px); }
-}
-
-.broadcast-wave {
-  animation: broadcast-wave 1.4s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .broadcast-wave { animation: none; opacity: 0.6; }
-}
-
 /* ==========================================================================
    Motion
    ========================================================================== */
@@ -2460,10 +2395,23 @@
   background-image: linear-gradient(
     90deg,
     transparent,
-    hsl(var(--foreground) / 0.06),
+    hsl(var(--foreground) / 0.1),
     transparent
   );
   animation: signal-shimmer 1.8s var(--ease-in-out-soft) infinite;
+}
+
+/* A chat opened on Home has the phone's whole screen, as one in the inbox has.
+   It is in the address's query, which the frame around the page doesn't read. */
+@media (max-width: 767.98px) {
+  body:has([data-home-open="true"]) [data-phone-bar] {
+    display: none;
+  }
+}
+
+/* On the wallpaper a see-through block would let its drawings show. */
+.chat-thread-ground .signal-shimmer {
+  background-color: color-mix(in srgb, hsl(var(--foreground)) 11%, hsl(var(--muted)));
 }
 
 .focus-ring {
@@ -2620,6 +2568,18 @@ body:has(.wa-look) :is([data-radix-popper-content-wrapper], [role="dialog"], [ro
 
 .wa-look .chat-bubble-out.chat-bubble-failed {
   --bubble: color-mix(in srgb, hsl(var(--destructive)) 12%, hsl(var(--card)));
+}
+
+/* A customer's own colour (--hue), as readable in every theme: only light and
+   dark matter to it. */
+.chat-avatar {
+  background-color: hsl(var(--hue) 62% 86%);
+  color: hsl(var(--hue) 60% 24%);
+}
+
+.dark .chat-avatar {
+  background-color: hsl(var(--hue) 38% 28%);
+  color: hsl(var(--hue) 75% 90%);
 }
 
 /* A sticker stands on the wallpaper itself. */

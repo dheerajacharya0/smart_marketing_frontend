@@ -21,7 +21,7 @@ export default function NewTemplatePage() {
   const mine = writing?.target === "new" ? writing : null
   // A draft is in this browser only, which the server's first drawing can't know.
   const inBrowser = useSyncExternalStore(never, () => true, () => false)
-  if (!inBrowser) return <DetailSkeleton label="Loading the editor…" />
+  if (!inBrowser) return <DetailSkeleton label="Loading the editor…" plain />
 
   return (
     <TemplateEditor

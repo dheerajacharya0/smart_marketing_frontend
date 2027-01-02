@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation"
 import { FileText, PencilLine, SearchX } from "lucide-react"
 import { EmptyState } from "@/components/empty-state"
 import { Chip, FilterChips, FilterGroup, MoreFilters, PickedChip } from "@/components/filter-chips"
-import { ListIcon, ListNew, ListPane, ListRow, ListRowMenu, ListSearch, ListShortcut, ListSkeleton } from "@/components/list-pane"
+import { ListIcon, ListNew, ListPane, ListRow, ListRowMenu, ListSearch, ListShortcut, ListSkeleton, ListTopSkeleton } from "@/components/list-pane"
 import { LoadFailed } from "@/components/load-failed"
 import { Button } from "@/components/ui/button"
 import { useFormDraftIds } from "@/hooks/use-form-draft"
@@ -19,7 +19,7 @@ const ANY = "all"
 
 /** `still`: nothing is coming, so nothing pulses. */
 export function TemplateListLoading({ still }: { still?: boolean }) {
-  return <ListPane top={null}>{!still && <ListSkeleton label="Loading templates" />}</ListPane>
+  return <ListPane top={still ? null : <ListTopSkeleton />}>{!still && <ListSkeleton label="Loading templates" />}</ListPane>
 }
 
 /** Every template on this account. Lives in the layout, so scroll, search and filters stay while one is open. */

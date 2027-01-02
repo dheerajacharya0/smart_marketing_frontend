@@ -8,3 +8,11 @@ export function chatInitials(name: string): string {
     .map((w) => [...w][0].toUpperCase())
     .join("")
 }
+
+/** A colour for a name: always the same one for the same name. */
+export function avatarHue(name: string): number {
+  let sum = 0
+  for (const char of name) sum = (sum * 31 + (char.codePointAt(0) ?? 0)) % 9973
+  // Twelve steps round the wheel: closer ones look alike.
+  return (sum % 12) * 30
+}

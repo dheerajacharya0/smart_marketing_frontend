@@ -51,7 +51,7 @@ export function StickerTray({
           onClick={() => picker.current?.click()}
           className="focus-ring flex aspect-square flex-col items-center justify-center gap-1 rounded-md bg-foreground/5 text-xs text-foreground-secondary hover:bg-accent disabled:opacity-50"
         >
-          {sending ? <Loader2 className="h-6 w-6 animate-spin" /> : <ImagePlus className="h-6 w-6" aria-hidden />}
+          {sending ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImagePlus className="h-6 w-6" aria-hidden />}
           {sending ? "Sending" : "From photo"}
         </button>
         {data?.map((sticker) => (

@@ -145,15 +145,19 @@ export function DetailMissing({
   )
 }
 
-/** An open item while it loads. `message`: one that starts with a WhatsApp message. */
-export function DetailSkeleton({ label, message }: { label: string; message?: boolean }) {
+/**
+ * An open item while it loads. `message`: one that starts with a WhatsApp
+ * message. `plain`: one whose header has only a title, no picture.
+ */
+export function DetailSkeleton({ label, message, plain }: { label: string; message?: boolean; plain?: boolean }) {
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-muted" aria-busy="true" aria-live="polite">
+    <div className="flex h-full flex-col overflow-hidden bg-muted" role="status" aria-busy="true">
+      <span className="sr-only">{label}</span>
       <div className="flex min-h-[3.75rem] items-center gap-3 border-b border-border-subtle bg-card px-4">
-        <Skeleton className="h-10 w-10 rounded-full" />
+        {!plain && <Skeleton className="h-10 w-10 rounded-full" />}
         <div className="space-y-2">
           <Skeleton className="h-4 w-36" />
-          <Skeleton className="h-3 w-24" />
+          {!plain && <Skeleton className="h-3 w-24" />}
         </div>
       </div>
       {message && (
@@ -161,12 +165,32 @@ export function DetailSkeleton({ label, message }: { label: string; message?: bo
           <Skeleton className="h-28 w-64 max-w-[85%] rounded-lg" />
         </div>
       )}
-      <div className="mt-2 flex-1 space-y-5 bg-card p-6">
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="mx-auto h-8 w-full max-w-3xl" />
-        ))}
-      </div>
-      <span className="sr-only">{label}</span>
+      {/* Sections under each other, each with its title, as they will be. */}
+      {[3, 4].map((rows, i) => (
+        <div key={i} className={cn("bg-card px-4 py-4 last:flex-1 sm:px-6", (i > 0 || message) && "mt-2")}>
+          <div className="mx-auto max-w-3xl space-y-4">
+            <Skeleton className="h-5 w-32" />
+            {Array.from({ length: rows }, (_, row) => (
+              <div key={row} className="flex items-center justify-between gap-6">
+                <Skeleton className={cn("h-4", ["w-2/5", "w-1/3", "w-1/2"][row % 3])} />
+                <Skeleton className="h-4 w-16" />
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** The same place while it is on its way. */
+export function RestSkeleton() {
+  return (
+    <div className="chat-thread-ground flex h-full flex-col items-center justify-center px-4" role="status" aria-busy="true">
+      <span className="sr-only">Loading</span>
+      <Skeleton className="h-16 w-16 rounded-full" />
+      <Skeleton className="mt-5 h-5 w-44" />
+      <Skeleton className="mt-3 h-4 w-72 max-w-full" />
     </div>
   )
 }

@@ -2,7 +2,7 @@
 
 import { Suspense, type ReactNode } from "react"
 import { usePathname } from "next/navigation"
-import { ListPane, ListSkeleton } from "@/components/list-pane"
+import { ListPane, ListSkeleton, ListTopSkeleton } from "@/components/list-pane"
 import { TwoPane } from "@/components/two-pane"
 import { CampaignSidebar } from "./campaign-sidebar"
 
@@ -13,7 +13,7 @@ export default function CampaignsLayout({ children }: { children: ReactNode }) {
       open={usePathname() !== "/dashboard/campaigns"}
       list={
         // The list reads the address's parameters.
-        <Suspense fallback={<ListPane top={null}><ListSkeleton label="Loading campaigns" /></ListPane>}>
+        <Suspense fallback={<ListPane top={<ListTopSkeleton />}><ListSkeleton label="Loading campaigns" /></ListPane>}>
           <CampaignSidebar />
         </Suspense>
       }

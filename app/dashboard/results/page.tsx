@@ -35,7 +35,7 @@ import {
 import { DateRangePicker, DEFAULT_RANGE, type AnalyticsRange } from "../date-range-picker"
 import { ResultsFlow } from "./results-flow"
 import { MessagingVolumeChart } from "../messaging-volume-chart"
-import { intervalForRange } from "../analytics-utils"
+import { intervalForRange } from "@/lib/analytics-utils"
 import { formatMoney, FALLBACK_CURRENCY } from "@/lib/money"
 import { useIsPlatformAdmin } from "@/hooks/use-queries"
 import { useAccountRole } from "@/hooks/use-account-role"
@@ -279,7 +279,10 @@ export default function ResultsPage() {
         {messagingError ? (
           <CardError message={messagingError} onRetry={fetchMessaging} />
         ) : messagingLoading || !messaging ? (
-          <Skeleton className="h-64 w-full rounded-lg" />
+          <div role="status" aria-busy="true">
+            <span className="sr-only">Loading messages</span>
+            <Skeleton className="h-64 w-full rounded-lg" />
+          </div>
         ) : (
           <MessagingVolumeChart data={messaging} />
         )}
@@ -300,7 +303,8 @@ export default function ResultsPage() {
         {overviewError ? (
           <CardError message={overviewError} onRetry={fetchOverview} />
         ) : overviewLoading || !overview ? (
-          <div className="space-y-3">
+          <div className="space-y-3" role="status" aria-busy="true">
+            <span className="sr-only">Loading campaigns</span>
             <Skeleton className="h-10 w-20" />
             {Array.from({ length: 4 }).map((_, i) => (
               <Skeleton key={i} className="h-6 w-full" />
