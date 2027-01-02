@@ -130,11 +130,11 @@ export default function NewChatPage() {
       toast("Conversation will appear in the list shortly", { icon: "⏳" })
       router.push("/dashboard/chat")
     } catch (err) {
+      // Only now: once it is saved, the button stays off until the next page is there.
+      setIsSending(false)
       const toError = getFieldError(err, "to")
       if (toError) setPhoneError(toError)
       else toast.error(getErrorMessage(err) || "Failed to send template")
-    } finally {
-      setIsSending(false)
     }
   }
 

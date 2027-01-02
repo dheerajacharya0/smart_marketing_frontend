@@ -260,6 +260,8 @@ test("a form's design typed over survives checking with Meta, and waits to be up
 })
 
 test("long names stay inside a phone, open and in the list", async ({ page }) => {
+  // Fourteen pages, one after another.
+  test.setTimeout(90_000)
   await page.setViewportSize(PHONE)
   await page.addInitScript((long) => {
     const real = window.fetch

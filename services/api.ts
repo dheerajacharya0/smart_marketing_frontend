@@ -5,6 +5,7 @@ import type { MetaErrorCategory } from "@/lib/meta-errors"
 import type { GoogleSheetsStatus } from "@/lib/google-sheets"
 import { isPushActive, setPushActive } from "@/lib/push-state"
 import { clearDrafts } from "@/lib/chat-drafts"
+import { forgetFlowAiDraft } from "@/lib/flow-ai-draft"
 import { formDrafts } from "@/lib/form-drafts"
 import { clearCachedMedia } from "@/lib/media-device-cache"
 
@@ -429,7 +430,11 @@ export async function signup(name: string, email: string, password: string): Pro
   })
 
   if (response.id) {
-    localStorage.setItem("userData", JSON.stringify(toSessionUser(response)))
+    try {
+      localStorage.setItem("userData", JSON.stringify(toSessionUser(response)))
+    } catch {
+      // Storage is full or blocked. The account exists, so this must not read as a failed sign-up.
+    }
     return response
   } else {
     throw new Error("Signup failed")
@@ -502,6 +507,7 @@ export async function logout(): Promise<void> {
   // Nor may replies this person started and didn't send.
   clearDrafts()
   formDrafts.clear()
+  forgetFlowAiDraft()
 }
 
 // The real session lives in the httpOnly access_token cookie, which JS cannot
@@ -847,6 +853,8 @@ export interface PlanLimits {
   aiTagsPerMonth?: number | null
   /** AI segment drafts per month. Missing from an older backend. */
   aiSegmentDraftsPerMonth?: number | null
+  /** AI chatbot drafts per month. Missing from an older backend. */
+  aiFlowDraftsPerMonth?: number | null
   aiCalling: boolean
   support: "self_serve" | "priority_email" | "priority_dedicated"
 }
@@ -867,6 +875,7 @@ export interface EntitlementUsage {
     aiAutoRepliesThisMonth?: number
     aiTagsThisMonth?: number
     aiSegmentDraftsThisMonth?: number
+    aiFlowDraftsThisMonth?: number
   }
 }
 
@@ -3892,6 +3901,27 @@ export interface FlowDetails {
   definition: FlowDefinition
 }
 
+export interface FlowDraft {
+  /** Null when nothing could be built; `notes` say why. */
+  flow: Pick<Flow, "name" | "triggerMatchType" | "triggerKeywords" | "definition"> & { description: string } | null
+  /** For the owner to read before saving. */
+  notes: string[]
+  /** AI chatbot drafts used this month, this one included. */
+  used: number
+  /** Monthly allowance; null when unlimited. */
+  limit: number | null
+}
+
+/** A chatbot from a plain-words description. Nothing is saved. */
+export async function draftFlowWithAi(accountId: string, prompt: string): Promise<FlowDraft> {
+  return apiRequest<FlowDraft>(FLOWS_ENDPOINTS.AI_DRAFT, {
+    method: "POST",
+    body: JSON.stringify({ accountId, prompt }),
+    // The backend answers within about 55s.
+    timeoutMs: 65_000,
+  })
+}
+
 export async function createFlow(details: FlowDetails): Promise<Flow> {
   return apiRequest<Flow>(FLOWS_ENDPOINTS.CREATE, {
     method: "POST",
@@ -5420,14 +5450,28 @@ export async function getAvailableWhatsappContexts(): Promise<WhatsappContext[]>
   })
 }
 
+/** The pick, for as long as this page is open, when the browser refuses to store it. */
+let unstoredPhoneNumberId: string | null = null
+
 export function getActiveWhatsappPhoneNumberId(): string | null {
   if (typeof window === "undefined") return null
-  return localStorage.getItem(ACTIVE_PHONE_NUMBER_KEY)
+  if (unstoredPhoneNumberId) return unstoredPhoneNumberId
+  try {
+    return localStorage.getItem(ACTIVE_PHONE_NUMBER_KEY)
+  } catch {
+    return null
+  }
 }
 
 export function setActiveWhatsappPhoneNumberId(phoneNumberId: string): void {
   if (typeof window === "undefined") return
-  localStorage.setItem(ACTIVE_PHONE_NUMBER_KEY, phoneNumberId)
+  try {
+    localStorage.setItem(ACTIVE_PHONE_NUMBER_KEY, phoneNumberId)
+    unstoredPhoneNumberId = null
+  } catch {
+    // Storage is full or blocked. Thrown, it would take the whole dashboard down with it.
+    unstoredPhoneNumberId = phoneNumberId
+  }
 }
 
 // Resolves which WhatsApp number is "active" for chat/templates: the user's

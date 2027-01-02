@@ -7,8 +7,10 @@ import { AutomationPickerNote } from "@/components/automation-picker-note"
 import { RestPane } from "@/components/detail-pane"
 import { Explain } from "@/components/explain"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { useActiveNumber } from "@/hooks/use-active-number"
 import { FLOW_STARTERS } from "@/lib/flow-starters"
 import { INDUSTRIES, type IndustryId } from "@/lib/industry-flows"
+import { AiFlowPrompt } from "./ai-flow-prompt"
 
 type Filter = IndustryId | "all"
 
@@ -25,8 +27,9 @@ function readSaved(): Filter {
   return "all"
 }
 
-/** Beside the list while no chatbot is open: working ones to begin from, for the owner's line of business. */
+/** Beside the list while no chatbot is open: the AI to describe one to, and working ones for the owner's line of business. */
 export function FlowIdeas() {
+  const { active } = useActiveNumber()
   const [filter, setFilter] = useState<Filter>("all")
   // After mount: localStorage isn't there during the server render.
   useEffect(() => setFilter(readSaved()), [])
@@ -51,11 +54,12 @@ export function FlowIdeas() {
       description={
         <>
           A customer writes, the <Explain term="flow">chatbot</Explain> answers, asks and offers buttons, and passes them to your
-          team when it should. Begin with a working one and change it.
+          team when it should. Describe yours, or begin with a working one and change it.
         </>
       }
     >
-      <div className="mt-6 w-full rounded-lg bg-card text-left shadow-xs">
+      {active && <AiFlowPrompt key={active.phoneNumberId} context={active} />}
+      <div className="mt-4 w-full rounded-lg bg-card text-left shadow-xs">
         <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-3">
           <h3 id="flow-business" className="text-sm font-medium text-foreground-secondary">
             Your business

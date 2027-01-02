@@ -91,7 +91,8 @@ const DialogContent = React.forwardRef<
           // under a finger. Pin the column to the sheet and never scroll on x.
           "grid-cols-[minmax(0,1fr)] overflow-x-hidden",
           "surface-float rounded-xl",
-          "duration-base ease-out-soft data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-top-[46%] data-[state=open]:slide-in-from-top-[46%]",
+          // Fading out, it takes no more taps: a second one would send the same thing again.
+          "data-[state=closed]:!pointer-events-none duration-base ease-out-soft data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-top-[46%] data-[state=open]:slide-in-from-top-[46%]",
           // A phone gets a bottom sheet: the actions land in thumb reach instead
           // of mid-screen, and it rises from the edge it's anchored to. Media
           // variants are emitted after the plain ones, so these win below `sm`

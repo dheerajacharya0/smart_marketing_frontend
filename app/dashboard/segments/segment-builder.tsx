@@ -322,6 +322,8 @@ function Builder({ accountId, segment, starter, from, onSaved, onDiscarded }: Bu
       kept.forget(form)
       onSaved(saved)
     } catch (err) {
+      // Only now: once it is saved, the button stays off until the next page is there.
+      setIsSaving(false)
       const message = getErrorMessage(err) || "Failed to save segment"
       const index = parseRulesErrorIndex(message)
       if (index != null) {
@@ -329,8 +331,6 @@ function Builder({ accountId, segment, starter, from, onSaved, onDiscarded }: Bu
       } else {
         toast.error(message)
       }
-    } finally {
-      setIsSaving(false)
     }
   }
 

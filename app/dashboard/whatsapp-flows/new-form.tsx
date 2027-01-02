@@ -85,9 +85,9 @@ function Builder({ context, onDiscarded }: { context: WhatsappContext; onDiscard
       void queryClient.invalidateQueries({ queryKey: queryKeys.whatsappFlows(context.accountId) })
       if (stillHere()) router.push(`/dashboard/whatsapp-flows/${made.id}`)
     } catch (err) {
-      setError(getErrorMessage(err) || "Meta rejected this form")
-    } finally {
+      // Only now: once it is saved, the button stays off until the next page is there.
       setSaving(false)
+      setError(getErrorMessage(err) || "Meta rejected this form")
     }
   }
 

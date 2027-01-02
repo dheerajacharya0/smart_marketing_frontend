@@ -386,8 +386,8 @@ function answer(path: string, query: URLSearchParams, options: SampleOptions): u
     [/^\/entitlements\/usage/, {
       plan: "growth",
       trialEndsAt: null,
-      limits: { numbers: 3, broadcastsPerMonth: null, activeDrips: 10, chatbotJourneys: 10, publishedFlows: 10, api: true, aiDraftsPerMonth: 100, aiCalling: true, support: "priority_email" },
-      usage: { numbers: 1, broadcastsThisMonth: 4, activeDrips: 1, chatbotJourneys: 1, publishedFlows: 0, aiDraftsThisMonth: 2 },
+      limits: { numbers: 3, broadcastsPerMonth: null, activeDrips: 10, chatbotJourneys: 10, publishedFlows: 10, api: true, aiDraftsPerMonth: 100, aiFlowDraftsPerMonth: 100, aiCalling: true, support: "priority_email" },
+      usage: { numbers: 1, broadcastsThisMonth: 4, activeDrips: 1, chatbotJourneys: 1, publishedFlows: 0, aiDraftsThisMonth: 2, aiFlowDraftsThisMonth: 3 },
     }],
   ]
   return routes.find(([re]) => re.test(path))?.[1] ?? []

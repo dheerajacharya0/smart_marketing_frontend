@@ -172,6 +172,14 @@ function featureLines(entry: PlanCatalogEntry): FeatureLine[] {
           included: true,
         },
       ]),
+    ...(l.aiFlowDraftsPerMonth === undefined
+      ? []
+      : [
+        {
+          text: `${l.aiFlowDraftsPerMonth?.toLocaleString("en-IN") ?? "Unlimited"} AI chatbot drafts / month`,
+          included: true,
+        },
+      ]),
     { text: l.api ? "API & webhooks" : "No API access", included: l.api },
     { text: l.aiCalling ? "WhatsApp Calling" : "No calling", included: l.aiCalling },
     { text: SUPPORT_LABEL[l.support] ?? l.support, included: true },

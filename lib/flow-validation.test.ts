@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { parseFlowErrorNodeId, availableTokens, generateNodeId, validateFlow, evaluateBranch, formatDelayMinutes, emptyNode, MAX_DELAY_MINUTES } from "./flow-validation"
+import { parseFlowErrorNodeId, availableTokens, generateNodeId, validateFlow, evaluateBranch, fillAnswers, sentText, formatDelayMinutes, emptyNode, MAX_DELAY_MINUTES } from "./flow-validation"
 import type { FlowNode } from "@/services/api"
 
 describe("parseFlowErrorNodeId", () => {
@@ -182,4 +182,38 @@ it("asks for a step behind every button, which the server refuses to go without"
   })
   expect(validateFlow(menu()).map((i) => i.message)).toEqual([expect.stringContaining("Every button needs a step")])
   expect(validateFlow(menu("bye"))).toEqual([])
+})
+
+describe("what the preview says, as the chatbot engine does", () => {
+  const branch = (operator: "gt" | "lt" | "equals", value: string) => ({ variable: "budget", operator, value, next: "x" })
+
+  it("reads commas inside a number", () => {
+    expect(evaluateBranch(branch("gt", "1,00,000"), { budget: "1,50,000" })).toBe(true)
+    expect(evaluateBranch(branch("lt", "100000"), { budget: "1,50,000" })).toBe(false)
+    expect(evaluateBranch(branch("gt", "1"), { budget: "5, 6" })).toBe(false)
+  })
+
+  it("doesn't count no answer as zero", () => {
+    expect(evaluateBranch(branch("lt", "5"), {})).toBe(false)
+    expect(evaluateBranch({ variable: "constructor", operator: "is_set", next: "x" }, {})).toBe(false)
+  })
+
+  it("fills the name, or leaves it out with its space", () => {
+    expect(fillAnswers("Hi {{name}}, ok", { name: "Asha" })).toBe("Hi Asha, ok")
+    expect(fillAnswers("Hi {{ name }}, ok", {})).toBe("Hi, ok")
+    expect(fillAnswers("{{name}}, hello\n{{name}}! again", {})).toBe("hello\nagain")
+    expect(fillAnswers("{{name}}, hello", { name: "Asha" })).toBe("Asha, hello")
+    expect(fillAnswers("For {{day}}.", {})).toBe("For .")
+    expect(fillAnswers("{{a}}{{constructor}}", { a: "$1 $&" })).toBe("$1 $&")
+  })
+
+  it("shortens long answers, so the message fits", () => {
+    const long = { note: "a".repeat(5000) }
+    const message = sentText({ id: "m", type: "message", text: "You said: {{note}} Thank you." }, long)
+    expect(message.length).toBeLessThan(300)
+    expect(message.endsWith("… Thank you.")).toBe(true)
+    expect(sentText({ id: "m", type: "message", text: "{{note}}" }, { note: "a".repeat(900) })).toHaveLength(900)
+    const buttons = sentText({ id: "b", type: "buttons", text: "{{note}}", buttons: [] }, { note: "a".repeat(198) + "😀".repeat(900) })
+    expect(buttons).toBe("a".repeat(198) + "…")
+  })
 })
