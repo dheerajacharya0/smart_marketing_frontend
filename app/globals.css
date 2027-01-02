@@ -2468,6 +2468,17 @@ body:has(.wa-look) :is([data-radix-popper-content-wrapper], [role="dialog"], [ro
   }
 }
 
+/* An iPhone zooms the page when a text box under 16px is tapped. By touch and not
+   by width: a phone held sideways is as wide as a small computer window.
+   Important, as a box may ask for a smaller size. */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: max(16px, 1rem) !important;
+  }
+}
+
 /* On a phone, holding a message opens its menu, which has Copy, and not the
    phone's text selection. Safari only knows the prefixed name. */
 @media (pointer: coarse) {
