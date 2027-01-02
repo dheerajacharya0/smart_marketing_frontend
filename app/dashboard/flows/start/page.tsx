@@ -5,7 +5,7 @@ import { FlowIdeas } from "../flow-ideas"
 export default function StartFlowPage() {
   return (
     <div className="flex h-full flex-col">
-      <DetailHeader back="/dashboard/flows" backLabel="Back to chatbots" title="Ready-made chatbots" />
+      <DetailHeader back="/dashboard/flows" backLabel="Back to chatbots" title="Start a chatbot" />
       <div className="min-h-0 flex-1">
         <FlowIdeas />
       </div>

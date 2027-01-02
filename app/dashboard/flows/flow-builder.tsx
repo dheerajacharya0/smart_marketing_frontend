@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useMemo, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { getErrorMessage } from "@/lib/errors"
 import { useRouter } from "next/navigation"
 import { useQueryClient } from "@tanstack/react-query"
@@ -15,12 +15,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useFormDraft, useKeepForm } from "@/hooks/use-form-draft"
 import { queryKeys } from "@/hooks/use-queries"
 import { useStillHere } from "@/hooks/use-still-here"
+import { forgetFlowAiDraft, noteParts, renameInNote, type FlowAiDraft } from "@/lib/flow-ai-draft"
 import { saveFlowLayout } from "@/lib/flow-layout"
-import { flowDraftId } from "@/lib/form-drafts"
+import { flowAskDraftId, flowDraftId, formDrafts } from "@/lib/form-drafts"
 import { toastActionError } from "@/lib/plan-limit-toast"
 import { toast } from "react-hot-toast"
 import {
   createFlow,
+  getUserDataFromCookie,
   updateFlow,
   type Flow,
   type FlowDefinition,
@@ -51,6 +53,8 @@ interface Form {
   priority: string
   isActive: boolean
   definition: FlowDefinition
+  /** Only on one the AI wrote: what it left for the owner to check. Empty once dismissed. */
+  aiNotes?: string[]
 }
 
 interface Props {
@@ -62,9 +66,11 @@ interface Props {
    * id that doesn't exist. Ignored when editing.
    */
   starter?: FlowStarter | null
+  /** Opens a new flow with what the AI wrote. */
+  ai?: FlowAiDraft | null
 }
 
-function formOf(flow: Flow | null | undefined, seed: FlowStarter | null | undefined): Form {
+function formOf(flow: Flow | null | undefined, seed: FlowStarter | FlowAiDraft["flow"] | null | undefined): Form {
   return {
     name: flow?.name || seed?.name || "",
     description: flow?.description || seed?.description || "",
@@ -80,18 +86,28 @@ function formOf(flow: Flow | null | undefined, seed: FlowStarter | null | undefi
 
 export function FlowBuilder(props: Props) {
   const [discarded, setDiscarded] = useState(0)
-  return <Builder key={discarded} {...props} onDiscarded={() => setDiscarded((n) => n + 1)} />
+  // Thrown away, an AI draft doesn't come back: what is left is a blank chatbot.
+  const ai = discarded ? null : props.ai
+  return <Builder key={discarded} {...props} ai={ai} onDiscarded={() => setDiscarded((n) => n + 1)} />
 }
 
-function Builder({ context, flow, starter, onDiscarded }: Props & { onDiscarded: () => void }) {
+function Builder({ context, flow, starter, ai, onDiscarded }: Props & { onDiscarded: () => void }) {
   const router = useRouter()
   const queryClient = useQueryClient()
   const stillHere = useStillHere()
   const isEdit = !!flow
 
   const [base] = useState(() => formOf(flow, isEdit ? null : starter))
-  const kept = useFormDraft(flowDraftId(context.phoneNumberId, flow?.id), base, isEdit ? "" : (starter?.id ?? ""))
-  const [first] = useState(() => kept.saved ?? base)
+  const [from] = useState(isEdit ? "" : (starter?.id ?? ai?.id ?? ""))
+  const kept = useFormDraft(flowDraftId(context.phoneNumberId, flow?.id), base, from)
+  // What the AI wrote counts as typed: looked at and left, it is still there. Off, so nobody
+  // gets a message the owner hasn't read.
+  const [first] = useState<Form>(() => {
+    if (kept.saved || !ai || isEdit) return kept.saved ?? base
+    // Cards dragged in an earlier unsaved chatbot would pull same-named steps out of place.
+    saveFlowLayout("new", {})
+    return { ...formOf(null, ai.flow), isActive: false, aiNotes: ai.notes }
+  })
 
   const [name, setName] = useState(first.name)
   const [description, setDescription] = useState(first.description)
@@ -100,6 +116,7 @@ function Builder({ context, flow, starter, onDiscarded }: Props & { onDiscarded:
   const [priority, setPriority] = useState(first.priority)
   const [isActive, setIsActive] = useState(first.isActive)
   const [definition, setDefinition] = useState<FlowDefinition>(first.definition)
+  const [aiNotes, setAiNotes] = useState(first.aiNotes)
   const [isSaving, setIsSaving] = useState(false)
   const [serverError, setServerError] = useState<{ nodeId: string | null; message: string } | null>(null)
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null)
@@ -122,6 +139,7 @@ function Builder({ context, flow, starter, onDiscarded }: Props & { onDiscarded:
     priority,
     isActive,
     definition: arranged ? { ...definition, layout: arranged } : definition,
+    ...(aiNotes ? { aiNotes } : {}),
   }
   useKeepForm(kept, form)
 
@@ -175,6 +193,7 @@ function Builder({ context, flow, starter, onDiscarded }: Props & { onDiscarded:
     }
     setServerError(null)
     setDefinition((prev) => renameNode(prev, oldId, trimmed))
+    setAiNotes((prev) => prev?.map((note) => renameInNote(note, oldId, trimmed)))
     layout.renameNodeKey(oldId, trimmed)
     setSelectedNodeId((current) => (current === oldId ? trimmed : current))
     return true
@@ -219,8 +238,12 @@ function Builder({ context, flow, starter, onDiscarded }: Props & { onDiscarded:
         definition: { ...definition, layout: layout.layoutForSave() },
       }
       const saved = isEdit && flow ? await updateFlow(flow.id, payload) : await createFlow(payload)
-      toast.success(isEdit ? "Chatbot updated" : "Chatbot created")
+      toast.success(isEdit ? "Chatbot updated" : isActive ? "Chatbot created" : "Chatbot created. It is switched off.")
       kept.forget(form)
+      if (aiNotes) {
+        forgetFlowAiDraft()
+        formDrafts.save(getUserDataFromCookie()?.id, flowAskDraftId(context.phoneNumberId), "")
+      }
       // Saved with it now. Left here, the next new chatbot would take these places over.
       saveFlowLayout(flow?.id ?? "new", {})
       // Read anew when it opens, not shown as it was before.
@@ -229,13 +252,13 @@ function Builder({ context, flow, starter, onDiscarded }: Props & { onDiscarded:
       void queryClient.invalidateQueries({ queryKey: queryKeys.entitlementUsage(context.accountId) })
       if (stillHere()) router.push(`/dashboard/flows/${saved.id}`)
     } catch (err) {
+      // Only now: once it is saved, the button stays off until the next page is there.
+      setIsSaving(false)
       const message = getErrorMessage(err) || "Failed to save this chatbot"
       const nodeId = parseFlowErrorNodeId(message)
       setServerError({ nodeId, message })
       if (nodeId) setSelectedNodeId(nodeId)
       else toastActionError(err, "Failed to save this chatbot")
-    } finally {
-      setIsSaving(false)
     }
   }
 
@@ -249,6 +272,20 @@ function Builder({ context, flow, starter, onDiscarded }: Props & { onDiscarded:
   )
   const issueCountFor = useCallback((id: string) => nodeIssues(id).length, [nodeIssues])
   const selectedNode = definition.nodes.find((n) => n.id === selectedNodeId) || null
+
+  // The notes are at the top, and the step's own words can be a screen or two below.
+  const stepRef = useRef<HTMLDivElement>(null)
+  const [opened, setOpened] = useState(0)
+  const openStep = (id: string) => {
+    setSelectedNodeId(id)
+    setOpened((n) => n + 1)
+  }
+  useEffect(() => {
+    if (!opened) return
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    stepRef.current?.scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" })
+  }, [opened])
+  const stepIds = new Set(definition.nodes.map((n) => n.id))
 
   return (
     <DetailPane
@@ -273,10 +310,47 @@ function Builder({ context, flow, starter, onDiscarded }: Props & { onDiscarded:
           outdated={isEdit && kept.outdated}
           onDiscard={() => {
             kept.discard()
+            forgetFlowAiDraft()
             saveFlowLayout(flow?.id ?? "new", {})
             onDiscarded()
           }}
         />
+      )}
+
+      {aiNotes && (
+        <Block title="Written by AI">
+          <p className="text-sm">
+            Read every message before you save. The AI may have worded something in a way you wouldn&apos;t.
+            {!isActive && " It stays off until you switch it on."}
+          </p>
+          {aiNotes.length > 0 && (
+            <>
+              <ul aria-label="Notes from the AI" className="mt-3 list-disc space-y-1.5 break-words pl-5 text-sm text-foreground-secondary">
+                {aiNotes.map((note, i) => (
+                  <li key={i}>
+                    {noteParts(note, stepIds).map(({ text, stepId }, part) =>
+                      stepId ? (
+                        <button
+                          key={part}
+                          type="button"
+                          className="focus-ring rounded-sm text-left font-medium text-primary-emphasis hover:underline"
+                          onClick={() => openStep(stepId)}
+                        >
+                          {text}
+                        </button>
+                      ) : (
+                        <span key={part}>{text}</span>
+                      ),
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <Button variant="ghost" className="-ml-2 mt-1 h-11 px-2 sm:h-9" onClick={() => setAiNotes([])}>
+                Hide these notes
+              </Button>
+            </>
+          )}
+        </Block>
       )}
 
       <Block title="What starts it" hint="A message that matches starts it. Chatbots go before rules, and between chatbots the lower priority number goes first.">
@@ -357,22 +431,24 @@ function Builder({ context, flow, starter, onDiscarded }: Props & { onDiscarded:
         </Block>
 
         <div className="min-w-0 space-y-2">
-          <Block title={selectedNode ? "This step" : "No step picked"} hint={selectedNode ? undefined : "Tap one to edit what it says and where it goes."}>
-            {selectedNode && (
-              <FlowNodeEditor
-                node={selectedNode}
-                definition={definition}
-                isEntry={definition.entryNodeId === selectedNode.id}
-                issues={nodeIssues(selectedNode.id)}
-                tokens={tokens}
-                onPatch={patchNode}
-                onRename={handleRename}
-                onRemove={removeNode}
-                onSetEntry={setEntry}
-                onAddNode={addNode}
-              />
-            )}
-          </Block>
+          <div ref={stepRef}>
+            <Block title={selectedNode ? "This step" : "No step picked"} hint={selectedNode ? undefined : "Tap one to edit what it says and where it goes."}>
+              {selectedNode && (
+                <FlowNodeEditor
+                  node={selectedNode}
+                  definition={definition}
+                  isEntry={definition.entryNodeId === selectedNode.id}
+                  issues={nodeIssues(selectedNode.id)}
+                  tokens={tokens}
+                  onPatch={patchNode}
+                  onRename={handleRename}
+                  onRemove={removeNode}
+                  onSetEntry={setEntry}
+                  onAddNode={addNode}
+                />
+              )}
+            </Block>
+          </div>
 
           <Block title={issues.length === 0 ? "Ready" : "Before you can save"}>
             {issues.length === 0 ? (

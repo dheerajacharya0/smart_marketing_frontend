@@ -64,7 +64,7 @@ export function FlowSidebar() {
         {/* On a computer these are already beside the list. */}
         {!wanted && number.active && (
           <ListShortcut icon={Sparkles} href="/dashboard/flows/start" className="lg:hidden">
-            Start from a ready-made one
+            Describe one, or pick a ready-made one
           </ListShortcut>
         )}
         {!wanted && phoneNumberId && drafts.has(flowDraftId(phoneNumberId)) && (

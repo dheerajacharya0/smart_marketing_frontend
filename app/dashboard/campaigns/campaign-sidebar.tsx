@@ -210,7 +210,11 @@ export function CampaignSidebar() {
   const dismissBanner = () => {
     setBannerDismissed(true)
     if (flaggedNumber && typeof window !== "undefined") {
-      sessionStorage.setItem(`quality-banner-dismissed:${flaggedNumber.id}`, "1")
+      try {
+        sessionStorage.setItem(`quality-banner-dismissed:${flaggedNumber.id}`, "1")
+      } catch {
+        // Storage is full or blocked: it stays away on this visit only.
+      }
     }
   }
 

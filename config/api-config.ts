@@ -492,6 +492,8 @@ export const DRIPS_ENDPOINTS = {
 
 export const FLOWS_ENDPOINTS = {
   CREATE: `${API_BASE_URL}/flows`,
+  /** A chatbot from a plain-words description; nothing is saved. */
+  AI_DRAFT: `${API_BASE_URL}/ai-flows/draft`,
   LIST: (accountId: string) => `${API_BASE_URL}/flows?accountId=${accountId}`,
   GET: (flowId: string, accountId: string) => `${API_BASE_URL}/flows/${flowId}?accountId=${accountId}`,
   UPDATE: (flowId: string) => `${API_BASE_URL}/flows/${flowId}`,

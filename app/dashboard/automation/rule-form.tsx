@@ -153,9 +153,9 @@ function Builder({ context, rule, onDiscarded }: Props & { onDiscarded: () => vo
       void queryClient.invalidateQueries({ queryKey: queryKeys.automationRules(accountId) })
       if (stillHere()) router.push(`/dashboard/automation/${saved.id}`)
     } catch (err) {
-      toast.error(getErrorMessage(err) || "Failed to save rule")
-    } finally {
+      // Only now: once it is saved, the button stays off until the next page is there.
       setSaving(false)
+      toast.error(getErrorMessage(err) || "Failed to save rule")
     }
   }
 

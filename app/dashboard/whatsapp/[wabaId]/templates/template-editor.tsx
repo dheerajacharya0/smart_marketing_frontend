@@ -268,10 +268,10 @@ function Editor({
       kept.forget(form)
       onDone(templateName, templateLanguage)
     } catch (err) {
+      // Only now: once it is saved, the button stays off until the next page is there.
+      setSubmitting(false)
       if (err instanceof ApiError && err.metaCode === 100) askForAccess(() => void submit())
       else toast.error(getErrorMessage(err) || "Failed to save template")
-    } finally {
-      setSubmitting(false)
     }
   }
 

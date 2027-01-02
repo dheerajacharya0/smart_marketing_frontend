@@ -278,12 +278,12 @@ function Builder({ context, drip, onDiscarded }: Props & { onDiscarded: () => vo
       void queryClient.invalidateQueries({ queryKey: queryKeys.entitlementUsage(context.accountId) })
       if (stillHere()) router.push(`/dashboard/drips/${saved.id}`)
     } catch (err) {
+      // Only now: once it is saved, the button stays off until the next page is there.
+      setIsSaving(false)
       const message = getErrorMessage(err) || "Failed to save this follow-up"
       const index = parseDripErrorStepIndex(message)
       if (index != null) setServerError({ index, message })
       else toastActionError(err, "Failed to save this follow-up")
-    } finally {
-      setIsSaving(false)
     }
   }
 

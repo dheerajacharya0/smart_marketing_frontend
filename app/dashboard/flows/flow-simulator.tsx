@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import type { FlowDefinition, FlowNode } from "@/services/api"
-import { evaluateBranch, fillAnswers, formatDelayMinutes, operatorTakesValue } from "@/lib/flow-validation"
+import { evaluateBranch, fillAnswers, formatDelayMinutes, operatorTakesValue, sentText } from "@/lib/flow-validation"
 
 // Client-only walk of the definition — nothing is sent anywhere. Lets authors
 // sanity-check branching before going live.
@@ -66,16 +66,17 @@ export function FlowSimulator({ definition }: { definition: FlowDefinition }) {
         break
       }
       visited.push(node.id)
-      const text = "text" in node && node.text ? fillAnswers(node.text, { ...vars, ...SAMPLE_CONTACT }) : ""
+      const text = sentText(node, { ...vars, ...SAMPLE_CONTACT })
 
       if (node.type === "message") {
-        entries.push({ from: "bot", text })
+        // As the engine: nothing but an empty answer is not sent at all.
+        entries.push(text.trim() ? { from: "bot", text } : { from: "bot", text: "nothing to say here, so no message is sent", meta: true })
         currentId = node.next
         if (!currentId) setStatus("completed")
         continue
       }
       if (node.type === "buttons") {
-        entries.push({ from: "bot", text, buttons: node.buttons })
+        entries.push({ from: "bot", text: text.trim() || "👇", buttons: node.buttons })
         setWaitingNode(node)
         setStatus("waiting_buttons")
         break

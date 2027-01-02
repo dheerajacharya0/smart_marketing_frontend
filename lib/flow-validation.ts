@@ -359,7 +359,7 @@ export function evaluateBranch(
   branch: FlowConditionBranch,
   variables: Record<string, string>
 ): boolean {
-  const raw = variables[branch.variable]
+  const raw = answerOf(variables, branch.variable)
   const left = (raw ?? "").trim()
 
   if (branch.operator === "is_set") return left.length > 0
@@ -372,9 +372,10 @@ export function evaluateBranch(
     case "gte":
     case "lt":
     case "lte": {
-      const a = Number(left)
-      const b = Number(right)
-      if (!Number.isFinite(a) || !Number.isFinite(b)) return false
+      // "1,50,000" is how a budget is usually typed.
+      const a = Number(left.replace(/(\d),(?=\d)/g, "$1"))
+      const b = Number(right.replace(/(\d),(?=\d)/g, "$1"))
+      if (!Number.isFinite(a) || !Number.isFinite(b) || left === "") return false
       if (branch.operator === "gt") return a > b
       if (branch.operator === "gte") return a >= b
       if (branch.operator === "lt") return a < b
@@ -403,10 +404,44 @@ export function evaluateBranch(
   }
 }
 
-/** `{{token}}` substitution for a compared value — how one answer is compared to another. */
-/** `{{answer}}` in a chatbot's text. One nobody gave is left out, as the engine does. */
+/** Given answers only: "constructor" is not one. */
+function answerOf(variables: Record<string, string>, token: string): string | undefined {
+  return Object.prototype.hasOwnProperty.call(variables, token) ? variables[token] : undefined
+}
+
+/**
+ * `{{answer}}` in a chatbot's text, or in a compared value. One nobody gave is
+ * left out, as the engine does, and a missing name takes the space before it
+ * along, or at the start of a line the comma after it: "Hi {{name}}," is "Hi,".
+ */
 export function fillAnswers(text: string, variables: Record<string, string>): string {
-  return text.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (_m, token: string) => variables[token] ?? "")
+  const nameless = answerOf(variables, "name") ? text : text.replace(/^\{\{\s*name\s*\}\}[ \t]*[,!][ \t]*/gm, "")
+  return nameless.replace(/( ?)\{\{\s*([\w.]+)\s*\}\}/g, (_m, space: string, token: string) => {
+    const value = answerOf(variables, token) ?? ""
+    return token === "name" && !value ? "" : space + value
+  })
+}
+
+/** WhatsApp's own limits once the answers are filled in. */
+const SENT_TEXT_MAX = 4096
+const SENT_BUTTONS_TEXT_MAX = 1024
+/** Longest single answer shown back when a message would be too long. */
+const SHOWN_ANSWER_MAX = 200
+
+function clip(text: string, length: number): string {
+  if (text.length <= length) return text
+  // Never half of an emoji.
+  return `${text.slice(0, length - 1).replace(/[\uD800-\uDBFF]$/, "")}…`
+}
+
+/** What the customer gets from a step. Long answers are shortened to fit, not the business's own words. */
+export function sentText(node: FlowNode, variables: Record<string, string>): string {
+  const text = ("text" in node && node.text) || ""
+  const max = node.type === "buttons" ? SENT_BUTTONS_TEXT_MAX : SENT_TEXT_MAX
+  const full = fillAnswers(text, variables)
+  if (full.length <= max) return full
+  const short = Object.fromEntries(Object.entries(variables).map(([key, value]) => [key, clip(value, SHOWN_ANSWER_MAX)]))
+  return clip(fillAnswers(text, short), max)
 }
 
 /** "2h 30m" from a minute count, for delay summaries. */

@@ -239,7 +239,7 @@ export default function ApiUsagePage() {
             </Button>
           </div>
         ) : loading || !m ? (
-          <div className="flex gap-10" role="status" aria-busy="true">
+          <div className="flex flex-wrap gap-x-10 gap-y-3" role="status" aria-busy="true">
             <span className="sr-only">Loading your usage</span>
             {[0, 1, 2].map((i) => (
               <div key={i} className="space-y-2">

@@ -10,6 +10,8 @@ export const segmentDraftId = (accountId: string, key = "new") => `segment:${acc
 const ownedDraftId = (kind: string) => (ownerId: string, key = "new") => `${kind}:${ownerId}:${key}`
 export const ruleDraftId = ownedDraftId("rule")
 export const flowDraftId = ownedDraftId("flow")
+/** What someone asked the AI to build, until that chatbot is saved. */
+export const flowAskDraftId = ownedDraftId("flow-ask")
 export const dripDraftId = ownedDraftId("drip")
 export const formDraftId = ownedDraftId("form")
 
